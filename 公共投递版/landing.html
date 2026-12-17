@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="云枢网盘 · 纸本档案美学的自托管网盘。双版本（账户空间 / 公共投递）、零 npm 依赖、分片续传、访客分享页 2.0、调阅台 ⌘K 与流转账本。">
+<meta name="theme-color" content="#f3ecdf">
+<title>云枢 YUNSHU · 把文件收进有秩序的档案馆</title>
+<script>document.documentElement.classList.add('js');</script>
+<style>
+/* ===== 云枢官网 · 纸本档案视觉系统 ===== */
+:root{
+  --paper:#f3ecdf; --paper-2:#ede4d4; --paper-3:#e4d8c4; --card:#faf5eb;
+  --ink:#211c16; --ink-2:#554c40; --ink-3:#7e7466; --rule:rgba(33,28,22,.13); --rule-2:rgba(33,28,22,.23);
+  --seal:#b4472e; --seal-deep:#8f3421; --pine:#446357; --gold:#a67a32; --indigo:#4f6179;
+  --dark:#241f19; --dark-2:#2d2720; --cream:#f5ecdc;
+  --serif:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC","Noto Serif SC",SimSun,Georgia,serif;
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Helvetica Neue",Arial,sans-serif;
+  --mono:"SFMono-Regular","Cascadia Code",Consolas,"Liberation Mono",monospace;
+  --ease:cubic-bezier(.22,1,.36,1); --ease-io:cubic-bezier(.65,0,.35,1);
+  --max:1200px; --pad:clamp(20px,4.6vw,56px);
+}
+*{ box-sizing:border-box; }
+code{ font-family:var(--mono); font-size:.86em; background:rgba(33,28,22,.065); border:1px solid var(--rule); border-radius:4px; padding:.08em .36em; white-space:nowrap; }
+.versions code, .site-footer code{ background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.14); color:#ecdfcd; }
+.nowrap{ white-space:nowrap; }
+html{ scroll-behavior:smooth; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--sans); font-size:16px; line-height:1.75;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+body::before{
+  content:""; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.5;
+  background:
+    radial-gradient(1100px 520px at 82% -8%, rgba(180,71,46,.09), transparent 62%),
+    radial-gradient(900px 520px at -8% 32%, rgba(68,99,87,.08), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(33,28,22,.022) 0 1px, transparent 1px 5px);
+}
+a{ color:inherit; text-decoration:none; }
+button{ font:inherit; color:inherit; }
+svg{ display:block; }
+::selection{ background:rgba(180,71,46,.22); }
+:focus-visible{ outline:2px solid var(--seal); outline-offset:3px; border-radius:4px; }
+.skip-link{
+  position:fixed; left:16px; top:-60px; z-index:100; background:var(--ink); color:var(--cream);
+  padding:10px 16px; border-radius:8px; transition:top .2s var(--ease);
+}
+.skip-link:focus{ top:12px; }
+.wrap{ width:min(var(--max),100% - var(--pad)*2); margin-inline:auto; position:relative; z-index:1; }
+section[id]{ scroll-margin-top:84px; }
+.kicker{
+  display:inline-flex; align-items:center; gap:9px; margin:0; color:var(--ink-2);
+  font-size:12.5px; letter-spacing:.12em; font-weight:500;
+}
+.kicker::before{ content:""; width:7px; height:7px; background:var(--seal); transform:rotate(45deg); flex:none; }
+.section-title{
+  margin:12px 0 0; font-family:var(--serif); font-weight:600;
+  font-size:clamp(2rem,4vw,3.3rem); line-height:1.22; letter-spacing:-.01em;
+}
+.section-sub{ margin:16px 0 0; color:var(--ink-2); max-width:44em; font-size:1.02rem; line-height:1.9; }
+
+/* ===== 顶部导航 ===== */
+.site-header{
+  position:sticky; top:0; z-index:60; border-bottom:1px solid var(--rule);
+  background:color-mix(in srgb, var(--paper) 86%, transparent);
+  backdrop-filter:blur(14px) saturate(1.08); -webkit-backdrop-filter:blur(14px) saturate(1.08);
+}
+.nav{ width:min(var(--max),100% - var(--pad)*2); height:70px; margin:auto; display:flex; align-items:center; gap:28px; }
+.brand{ display:flex; align-items:center; gap:11px; flex:none; }
+.seal{
+  width:36px; height:36px; border-radius:8px; background:var(--seal); color:#fbf2e4;
+  display:grid; place-items:center; font-family:var(--serif); font-size:14px; font-weight:600;
+  line-height:1.02; letter-spacing:0; text-align:center;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16), 0 8px 18px -10px rgba(143,52,33,.7);
+}
+.brand-text{ display:flex; flex-direction:column; line-height:1.15; }
+.brand-text b{ font-family:var(--serif); font-size:18px; letter-spacing:.06em; }
+.brand-text small{ font-family:var(--mono); font-size:9.5px; letter-spacing:.18em; color:var(--ink-3); margin-top:2px; }
+.nav-links{ display:flex; align-items:center; gap:4px; margin-left:auto; }
+.nav-links a{
+  padding:8px 13px; font-size:14px; color:var(--ink-2); border-radius:7px; position:relative;
+  transition:color .2s var(--ease), background .2s var(--ease);
+}
+.nav-links a::after{
+  content:""; position:absolute; left:13px; right:13px; bottom:4px; height:1px;
+  background:var(--seal); transform:scaleX(0); transform-origin:left; transition:transform .28s var(--ease);
+}
+.nav-links a:hover{ color:var(--ink); }
+.nav-links a:hover::after{ transform:scaleX(1); }
+.nav-cta{ margin-left:8px; }
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:9px; white-space:nowrap;
+  padding:11px 18px; border-radius:9px; border:1px solid transparent; cursor:pointer;
+  font-family:var(--sans); font-size:14.5px; font-weight:500; line-height:1.2;
+  transition:transform .16s var(--ease), background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease);
+}
+.btn:active{ transform:translateY(1px) scale(.985); }
+.btn svg{ width:15px; height:15px; transition:transform .22s var(--ease); }
+.btn:hover svg{ transform:translateX(3px); }
+.btn-primary{ background:var(--seal); color:#fbf3e6; box-shadow:0 12px 24px -14px rgba(143,52,33,.75); }
+.btn-primary:hover{ background:var(--seal-deep); }
+.btn-ghost{ border-color:var(--rule-2); color:var(--ink); background:rgba(250,245,235,.45); }
+.btn-ghost:hover{ border-color:var(--ink-3); background:var(--card); }
+.btn-lg{ padding:14px 22px; font-size:15.5px; border-radius:11px; }
+.menu-toggle{
+  display:none; margin-left:auto; width:42px; height:42px; border-radius:9px;
+  border:1px solid var(--rule-2); background:rgba(250,245,235,.5); cursor:pointer;
+  padding:0; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+}
+.menu-toggle span{ display:block; width:18px; height:1.5px; background:var(--ink); transition:transform .25s var(--ease), opacity .2s; }
+.menu-toggle[aria-expanded="true"] span:nth-child(1){ transform:translateY(5.5px) rotate(45deg); }
+.menu-toggle[aria-expanded="true"] span:nth-child(2){ opacity:0; }
+.menu-toggle[aria-expanded="true"] span:nth-child(3){ transform:translateY(-5.5px) rotate(-45deg); }
+.mobile-nav{
+  display:none; border-top:1px solid var(--rule); background:var(--paper);
+  padding:12px var(--pad) 20px;
+}
+.mobile-nav a:not(.btn){ display:block; padding:12px 4px; border-bottom:1px solid var(--rule); font-family:var(--serif); font-size:1.1rem; }
+.mobile-nav .btn{ margin-top:14px; width:100%; }
+
+/* ===== 首屏 ===== */
+.hero{ padding:clamp(44px,6.5vw,92px) 0 clamp(44px,6vw,78px); }
+.hero-grid{ display:grid; grid-template-columns:minmax(0,1.03fr) minmax(0,.97fr); gap:clamp(30px,5vw,72px); align-items:center; }
+.hero-copy{ position:relative; }
+.hero-label{
+  display:inline-flex; align-items:center; gap:9px; color:var(--ink-2);
+  font-size:13px; letter-spacing:.08em; padding-left:11px; border-left:2px solid var(--seal);
+  animation:heroFade .8s .05s var(--ease) both;
+}
+.hero h1{
+  margin:20px 0 24px; font-family:var(--serif); font-weight:600;
+  font-size:clamp(2.55rem,4.6vw,4.15rem); line-height:1.14; letter-spacing:-.015em;
+}
+.hero h1 .line{ display:block; overflow:hidden; padding-bottom:.07em; }
+.hero h1 .line > span{ display:inline-block; animation:heroLine .95s var(--ease) both; }
+.hero h1 .line:nth-child(2) > span{ animation-delay:.12s; }
+.hero h1 .line:nth-child(3) > span{ animation-delay:.24s; }
+.hero-lead{
+  margin:0; max-width:36em; color:var(--ink-2); font-size:clamp(1rem,1.15vw,1.12rem); line-height:1.95;
+  animation:heroFade .9s .32s var(--ease) both;
+}
+.hero-lead strong{ color:var(--ink); font-weight:600; }
+.hero-ctas{ margin-top:30px; display:flex; flex-wrap:wrap; gap:12px; animation:heroFade .9s .44s var(--ease) both; }
+.hero-facts{
+  margin-top:28px; display:flex; flex-wrap:wrap; gap:10px 22px;
+  color:var(--ink-3); font-size:13px; animation:heroFade .9s .56s var(--ease) both;
+}
+.hero-facts span{ display:inline-flex; align-items:center; gap:8px; }
+.hero-facts span::before{ content:""; width:5px; height:5px; border-radius:50%; background:var(--pine); flex:none; }
+.hero-stamp{
+  position:absolute; right:2%; top:-34px; width:58px; height:58px; border:2px solid var(--seal);
+  color:var(--seal); border-radius:8px; display:grid; place-items:center; font-family:var(--serif);
+  font-size:20px; font-weight:600; transform:rotate(7deg); opacity:.88;
+  background:rgba(250,245,235,.55); box-shadow:inset 0 0 0 1px rgba(180,71,46,.25);
+  animation:stampIn .8s .6s var(--ease) both;
+}
+.hero-stamp::after{ content:""; position:absolute; inset:4px; border:1px solid rgba(180,71,46,.45); border-radius:4px; }
+
+/* 首屏纸本界面演示 */
+.hero-stage{ position:relative; min-height:500px; perspective:1200px; animation:heroFade 1s .25s var(--ease) both; }
+.stage-sheet{
+  position:relative; width:88%; margin-left:auto; background:var(--card);
+  border:1px solid var(--rule-2); border-radius:16px; overflow:hidden;
+  box-shadow:0 2px 0 rgba(255,255,255,.6) inset, 0 34px 70px -38px rgba(46,34,20,.55);
+  animation:sheetIn 1s .28s var(--ease) both;
+}
+.stage-head{ display:flex; align-items:center; gap:11px; padding:18px 196px 14px 20px; border-bottom:1px solid var(--rule); }
+.stage-mark{
+  width:31px; height:31px; border-radius:7px; background:var(--seal); color:#fff7ec;
+  display:grid; place-items:center; font-family:var(--serif); font-size:11.5px; line-height:1; flex:none;
+}
+.stage-title{ display:flex; flex-direction:column; line-height:1.25; min-width:0; }
+.stage-title b{ font-family:var(--serif); font-size:16px; }
+.stage-title small{ font-size:10.5px; color:var(--ink-3); margin-top:2px; }
+.stage-upload{ margin-left:auto; background:var(--seal); color:#fff6ea; border-radius:7px; padding:5px 11px; font-size:11.5px; }
+.stage-chips{ display:flex; gap:6px; padding:11px 20px; border-bottom:1px solid var(--rule); }
+.stage-chip{ font-size:11px; padding:3px 10px; border-radius:99px; border:1px solid var(--rule); color:var(--ink-2); }
+.stage-chip.on{ background:rgba(180,71,46,.1); border-color:rgba(180,71,46,.38); color:var(--seal-deep); }
+.stage-rows{ padding:4px 0 54px; }
+.stage-row{
+  display:grid; grid-template-columns:30px minmax(0,1fr) auto; gap:11px; align-items:center;
+  padding:10px 20px; border-bottom:1px solid var(--rule); font-size:12.5px;
+}
+.stage-row:last-child{ border-bottom:0; }
+.stage-row.is-sel{ background:rgba(180,71,46,.065); box-shadow:inset 2px 0 0 var(--seal); }
+.stage-ico{
+  width:28px; height:28px; border-radius:7px; display:grid; place-items:center;
+  background:var(--paper-2); color:var(--ink-2); font-family:var(--mono); font-size:8.5px; font-weight:700; letter-spacing:.02em;
+}
+.stage-ico.pdf{ background:rgba(180,71,46,.12); color:var(--seal-deep); }
+.stage-ico.folder{ background:rgba(166,122,50,.16); color:#8b6322; }
+.stage-ico.img{ background:rgba(68,99,87,.13); color:var(--pine); }
+.stage-ico.doc{ background:rgba(79,97,121,.12); color:var(--indigo); }
+.stage-row b{ font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.stage-row small{ color:var(--ink-3); font-size:10.5px; white-space:nowrap; }
+.stage-toast{
+  position:absolute; left:20px; bottom:14px; display:inline-flex; align-items:center; gap:8px;
+  background:#2a241e; color:#f5ecdc; padding:7px 12px; border-radius:8px; font-size:11px;
+  box-shadow:0 14px 28px -16px rgba(0,0,0,.65);
+}
+.stage-toast i{ width:6px; height:6px; border-radius:50%; background:#7ec39d; }
+.stage-palette{
+  position:absolute; left:0; bottom:20px; width:min(330px,74%); z-index:3;
+  background:var(--dark); color:var(--cream); border:1px solid rgba(255,255,255,.13);
+  border-radius:14px; overflow:hidden; box-shadow:0 30px 54px -26px rgba(24,18,12,.72);
+  animation:sheetIn 1s .45s var(--ease) both, floatY 7s 1.8s ease-in-out infinite;
+}
+.pal-head{ display:flex; align-items:center; justify-content:space-between; padding:11px 14px 7px; font-size:11px; color:rgba(245,236,220,.62); }
+.pal-head kbd{ font-family:var(--mono); font-size:9.5px; border:1px solid rgba(255,255,255,.2); border-radius:4px; padding:1px 5px; }
+.pal-field{ display:flex; align-items:center; gap:8px; margin:0 10px; padding:7px 10px; border:1px solid rgba(255,255,255,.14); border-radius:8px; background:rgba(255,255,255,.055); font-size:12.5px; }
+.pal-field svg{ width:13px; height:13px; flex:none; opacity:.65; }
+.pal-field b{ font-weight:450; white-space:nowrap; overflow:hidden; }
+.pal-caret{ display:inline-block; width:1px; height:14px; background:#e4a48f; animation:caret 1.05s steps(2) infinite; }
+.pal-result{ display:flex; align-items:center; gap:10px; margin:8px 10px 0; padding:8px 10px; border-radius:8px; background:rgba(180,71,46,.22); border:1px solid rgba(224,143,120,.3); }
+.pal-result .pi{ width:25px; height:25px; border-radius:6px; background:rgba(255,255,255,.12); display:grid; place-items:center; font-family:var(--mono); font-size:8px; color:#f1c2b2; flex:none; }
+.pal-result div{ min-width:0; display:flex; flex-direction:column; line-height:1.35; }
+.pal-result b{ font-size:11.5px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:opacity .18s; }
+.pal-result small{ font-size:9.5px; color:rgba(245,236,220,.58); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:opacity .18s; }
+.pal-result em{ margin-left:auto; font-style:normal; font-size:9px; opacity:.5; }
+.pal-foot{ display:flex; gap:12px; padding:10px 14px; margin-top:8px; border-top:1px solid rgba(255,255,255,.09); font-size:9.5px; color:rgba(245,236,220,.48); }
+.stage-share{
+  position:absolute; right:-4px; top:18px; z-index:4; display:flex; align-items:center; gap:9px;
+  background:var(--card); border:1px solid var(--rule-2); border-radius:11px; padding:9px 12px;
+  box-shadow:0 18px 34px -22px rgba(46,34,20,.45);
+  animation:sheetIn 1s .62s var(--ease) both, floatY 8s 2.4s ease-in-out infinite reverse;
+}
+.sc-seal{ width:26px; height:26px; border-radius:6px; background:rgba(68,99,87,.14); color:var(--pine); display:grid; place-items:center; font-family:var(--serif); font-size:12px; font-weight:600; flex:none; }
+.stage-share div{ display:flex; flex-direction:column; line-height:1.35; }
+.stage-share b{ font-size:11.5px; font-weight:600; }
+.stage-share small{ font-size:9.5px; color:var(--ink-3); }
+
+/* ===== 关键词滚动带 ===== */
+.ticker{ border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); background:var(--paper-2); overflow:hidden; position:relative; z-index:1; }
+.ticker-track{ display:flex; width:max-content; animation:ticker 34s linear infinite; }
+.ticker:hover .ticker-track{ animation-play-state:paused; }
+.ticker-group{ display:flex; align-items:center; white-space:nowrap; }
+.ticker-item{ display:inline-flex; align-items:center; gap:28px; padding:13px 28px 13px 0; margin-left:28px; font-family:var(--serif); font-size:1.06rem; color:var(--ink-2); }
+.ticker-item::after{ content:""; width:5px; height:5px; border-radius:50%; background:var(--seal); flex:none; opacity:.75; }
+
+/* ===== 宣言 ===== */
+.manifesto{ padding:clamp(64px,9vw,118px) 0; }
+.manifesto-grid{ display:grid; grid-template-columns:1.05fr .95fr; gap:clamp(28px,6vw,80px); align-items:start; }
+.manifesto-quote{ margin:14px 0 0; font-family:var(--serif); font-weight:600; font-size:clamp(1.86rem,3.6vw,3.05rem); line-height:1.38; letter-spacing:-.01em; }
+.manifesto-side{ padding-top:42px; display:grid; gap:18px; color:var(--ink-2); line-height:1.95; font-size:1.01rem; }
+.manifesto-side p{ margin:0; }
+.manifesto-side .rule{ height:1px; background:var(--rule-2); width:58px; margin:4px 0; }
+
+/* ===== 工作流 ===== */
+.flow{ background:var(--paper-2); border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:clamp(64px,8vw,108px) 0; }
+.flow-grid{ display:grid; grid-template-columns:.84fr 1.16fr; gap:clamp(28px,4.5vw,58px); align-items:start; }
+.flow-tabs{ display:flex; flex-direction:column; gap:8px; margin-top:30px; }
+.flow-tab{
+  display:grid; grid-template-columns:34px 1fr; gap:10px; align-items:center; text-align:left;
+  border:1px solid transparent; border-radius:11px; padding:12px 14px; background:transparent;
+  font-family:var(--serif); font-size:1.08rem; font-weight:600; cursor:pointer; color:var(--ink-2);
+  transition:background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), transform .2s var(--ease);
+}
+.flow-tab:hover{ background:rgba(250,245,235,.65); color:var(--ink); }
+.flow-tab .n{ font-family:var(--mono); font-size:11px; color:var(--ink-3); font-weight:400; letter-spacing:.04em; transition:color .2s; }
+.flow-tab small{ display:block; font-family:var(--sans); font-size:12px; font-weight:400; color:var(--ink-3); margin-top:2px; }
+.flow-tab[aria-selected="true"]{ background:var(--ink); color:var(--cream); border-color:var(--ink); box-shadow:0 16px 30px -22px rgba(33,28,22,.7); }
+.flow-tab[aria-selected="true"] .n, .flow-tab[aria-selected="true"] small{ color:rgba(245,236,220,.62); }
+.flow-stage{
+  position:relative; background:var(--card); border:1px solid var(--rule-2); border-radius:18px;
+  padding:26px; box-shadow:0 26px 54px -36px rgba(46,34,20,.42); overflow:hidden; min-height:390px;
+}
+.flow-stage::before{
+  content:""; position:absolute; inset:0; pointer-events:none; opacity:.55;
+  background:repeating-linear-gradient(0deg, transparent 0 27px, rgba(33,28,22,.028) 27px 28px);
+}
+.flow-panels{ display:grid; position:relative; z-index:1; }
+.flow-panel{
+  grid-area:1/1; display:flex; flex-direction:column; gap:14px;
+  opacity:0; transform:translateY(12px); visibility:hidden; pointer-events:none;
+  transition:opacity .32s var(--ease), transform .4s var(--ease), visibility 0s linear .32s;
+}
+.flow-panel.is-on{ opacity:1; transform:none; visibility:visible; pointer-events:auto; transition:opacity .4s .06s var(--ease), transform .5s .06s var(--ease), visibility 0s; }
+.fp-head{ display:flex; align-items:center; justify-content:space-between; gap:14px; padding-bottom:12px; border-bottom:1px solid var(--rule); }
+.fp-title{ display:flex; align-items:center; gap:10px; min-width:0; }
+.fp-title b{ font-family:var(--serif); font-size:1.08rem; }
+.fp-title small{ font-size:11.5px; color:var(--ink-3); }
+.fp-tag{ font-size:10.5px; color:var(--seal-deep); background:rgba(180,71,46,.1); border:1px solid rgba(180,71,46,.25); padding:3px 9px; border-radius:99px; white-space:nowrap; }
+.fp-upload-row{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 14px; padding:11px 12px; border:1px solid var(--rule); border-radius:10px; background:rgba(255,255,255,.35); }
+.fp-upload-row .nm{ display:flex; align-items:center; gap:8px; min-width:0; font-size:12.5px; font-weight:500; }
+.fp-upload-row .nm .badge{ width:24px; height:24px; border-radius:6px; display:grid; place-items:center; font-size:8px; background:var(--paper-2); color:var(--ink-2); font-family:var(--mono); flex:none; }
+.fp-upload-row .st{ font-size:11px; color:var(--ink-3); font-variant-numeric:tabular-nums; }
+.fp-bar{ grid-column:1/-1; height:4px; border-radius:99px; background:var(--paper-3); overflow:hidden; }
+.fp-bar i{ display:block; height:100%; width:var(--w,0%); border-radius:inherit; background:var(--seal); transform-origin:left; }
+.flow-panel.is-on .fp-bar i{ animation:barIn .9s .15s var(--ease) both; }
+.fp-upload-row.done .fp-bar i{ background:var(--pine); }
+.fp-note{ display:block; color:var(--ink-3); font-size:11.5px; line-height:1.8; margin-top:2px; }
+.fp-note kbd{ font-family:var(--mono); font-size:9.5px; border:1px solid var(--rule-2); border-radius:4px; padding:1px 5px; background:rgba(255,255,255,.45); }
+.fp-dossier{ display:grid; grid-template-columns:auto 1fr; gap:18px; align-items:center; padding:14px; border:1px solid var(--rule); border-radius:12px; background:rgba(255,255,255,.32); }
+.fp-dossier .big{ font-family:var(--serif); font-size:2.2rem; line-height:1; color:var(--ink); }
+.fp-dossier .big small{ font-family:var(--sans); font-size:11px; color:var(--ink-3); margin-left:4px; }
+.fp-bars{ display:flex; height:7px; border-radius:99px; overflow:hidden; gap:2px; margin-top:9px; }
+.fp-bars i{ display:block; height:100%; border-radius:2px; }
+.fp-searchline{ display:flex; align-items:center; gap:9px; padding:10px 12px; border:1px solid var(--rule-2); border-radius:9px; background:var(--card); font-size:12.5px; color:var(--ink-2); }
+.fp-searchline svg{ width:14px; height:14px; flex:none; color:var(--ink-3); }
+.fp-searchline mark{ background:rgba(180,71,46,.16); color:var(--seal-deep); padding:0 2px; border-radius:2px; }
+.fp-result{ display:flex; align-items:center; gap:10px; padding:9px 10px; border-bottom:1px solid var(--rule); font-size:12px; }
+.fp-result:last-child{ border-bottom:0; }
+.fp-result .ri{ width:24px; height:24px; border-radius:6px; background:var(--paper-2); display:grid; place-items:center; font-family:var(--mono); font-size:8px; flex:none; }
+.fp-result b{ font-weight:500; }
+.fp-result small{ margin-left:auto; color:var(--ink-3); font-size:10.5px; white-space:nowrap; }
+.fp-palish{ background:var(--dark); color:var(--cream); border-radius:12px; padding:12px 13px; box-shadow:0 20px 34px -24px rgba(24,18,12,.65); }
+.fp-palish .top{ display:flex; justify-content:space-between; font-size:10.5px; color:rgba(245,236,220,.55); margin-bottom:8px; }
+.fp-palish .field{ display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid rgba(255,255,255,.14); border-radius:8px; background:rgba(255,255,255,.06); font-size:12px; }
+.fp-palish .field kbd{ margin-left:auto; font-family:var(--mono); font-size:9px; border:1px solid rgba(255,255,255,.2); border-radius:4px; padding:1px 5px; }
+.fp-palish .opt{ display:flex; justify-content:space-between; gap:12px; margin-top:6px; padding:7px 9px; border-radius:7px; font-size:11.5px; }
+.fp-palish .opt.on{ background:rgba(180,71,46,.25); color:#fff3e5; }
+.fp-palish .opt small{ color:rgba(245,236,220,.5); font-size:10px; }
+.fp-share{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px 16px; padding:15px; border:1px solid var(--rule); border-radius:12px; background:rgba(255,255,255,.35); }
+.fp-share h4{ margin:0; font-family:var(--serif); font-size:1.05rem; }
+.fp-share p{ margin:4px 0 0; font-size:11.5px; color:var(--ink-3); }
+.fp-code{ font-family:var(--mono); letter-spacing:.18em; font-size:13px; background:var(--paper-2); border:1px solid var(--rule-2); border-radius:8px; padding:8px 11px; align-self:center; }
+.fp-pills{ display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+.fp-pill{ font-size:10.5px; padding:3px 9px; border-radius:99px; border:1px solid var(--rule); color:var(--ink-2); background:rgba(255,255,255,.4); }
+.fp-pill.ok{ color:var(--pine); border-color:rgba(68,99,87,.3); background:rgba(68,99,87,.07); }
+.fp-msg{ margin-top:12px; padding:10px 12px; border-left:2px solid var(--seal); background:rgba(180,71,46,.055); border-radius:0 8px 8px 0; font-size:11.5px; color:var(--ink-2); }
+.fp-msg b{ display:block; font-size:11px; color:var(--ink); margin-bottom:2px; }
+
+/* ===== 能力网格 ===== */
+.features{ padding:clamp(64px,9vw,116px) 0; }
+.features-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:28px; flex-wrap:wrap; }
+.features-grid{ display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:15px; margin-top:38px; }
+.f-card{
+  grid-column:span 4; position:relative; overflow:hidden; display:flex; flex-direction:column;
+  background:var(--card); border:1px solid var(--rule); border-radius:16px; padding:24px 24px 22px; min-height:218px;
+  transition:transform .3s var(--ease), border-color .3s var(--ease), box-shadow .3s var(--ease);
+}
+.f-card:hover{ transform:translateY(-4px); border-color:var(--rule-2); box-shadow:0 24px 46px -32px rgba(46,34,20,.42); }
+.f-card.span6{ grid-column:span 6; }
+.f-card.span3{ grid-column:span 3; }
+.f-card.span5{ grid-column:span 5; }
+.f-card.span7{ grid-column:span 7; }
+.f-card.ink{ background:var(--dark); color:var(--cream); border-color:rgba(255,255,255,.12); }
+.f-card.pined{ background:linear-gradient(145deg, rgba(68,99,87,.09), rgba(250,245,235,.75) 60%); }
+.f-card-top{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.f-ico{ width:34px; height:34px; border-radius:9px; background:var(--paper-2); color:var(--ink-2); display:grid; place-items:center; flex:none; }
+.f-ico svg{ width:17px; height:17px; }
+.f-card.ink .f-ico{ background:rgba(255,255,255,.09); color:#e7c9a4; }
+.f-tag{ font-family:var(--mono); font-size:10px; letter-spacing:.04em; color:var(--ink-3); border:1px solid var(--rule); padding:3px 8px; border-radius:99px; white-space:nowrap; }
+.f-card.ink .f-tag{ color:rgba(245,236,220,.55); border-color:rgba(255,255,255,.16); }
+.f-card h3{ margin:0 0 8px; font-family:var(--serif); font-size:1.32rem; font-weight:600; line-height:1.35; }
+.f-card p{ margin:0; color:var(--ink-2); font-size:.93rem; line-height:1.82; }
+.f-card.ink p{ color:rgba(245,236,220,.7); }
+.f-card .f-foot{ margin-top:auto; padding-top:16px; display:flex; flex-wrap:wrap; gap:6px; }
+.f-chip{ font-size:10.5px; color:var(--ink-3); border:1px solid var(--rule); border-radius:5px; padding:2px 7px; background:rgba(255,255,255,.3); }
+.f-card.ink .f-chip{ color:rgba(245,236,220,.66); border-color:rgba(255,255,255,.14); background:rgba(255,255,255,.04); }
+.split-demo{ display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:4px 0 16px; }
+.split-side{ border:1px solid rgba(255,255,255,.13); border-radius:9px; padding:9px 10px; background:rgba(255,255,255,.035); }
+.split-side b{ display:block; font-size:11.5px; font-weight:500; }
+.split-side small{ display:block; color:rgba(245,236,220,.52); font-size:10px; margin-top:2px; }
+.split-side em{ display:inline-block; margin-top:7px; font-style:normal; font-family:var(--mono); font-size:9.5px; color:#d7a08c; border:1px solid rgba(224,143,120,.25); padding:1px 6px; border-radius:4px; }
+.keys-demo{ display:flex; gap:5px; margin:2px 0 16px; }
+.keycap{ font-family:var(--mono); font-size:11px; border:1px solid var(--rule-2); border-bottom-width:2px; border-radius:6px; padding:4px 8px; color:var(--ink-2); background:rgba(255,255,255,.4); }
+.seal-demo{ display:inline-flex; align-items:center; gap:8px; margin:2px 0 14px; font-family:var(--mono); font-size:11px; letter-spacing:.14em; color:var(--seal-deep); border:1px dashed rgba(180,71,46,.42); padding:5px 10px; border-radius:6px; background:rgba(180,71,46,.05); }
+
+/* ===== 双版本 ===== */
+.versions{ background:var(--dark); color:var(--cream); padding:clamp(64px,8vw,108px) 0; position:relative; z-index:1; overflow:hidden; }
+.versions::before{
+  content:""; position:absolute; inset:0; pointer-events:none; opacity:.5;
+  background:radial-gradient(700px 360px at 88% 0%, rgba(180,71,46,.18), transparent 66%), repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 6px);
+}
+.versions .kicker{ color:rgba(245,236,220,.65); }
+.versions .section-sub{ color:rgba(245,236,220,.68); }
+.version-grid{ display:grid; grid-template-columns:1fr 1fr; margin-top:36px; border:1px solid rgba(255,255,255,.14); border-radius:18px; overflow:hidden; background:rgba(255,255,255,.025); }
+.version-card{ padding:clamp(24px,3.4vw,36px); position:relative; }
+.version-card + .version-card{ border-left:1px solid rgba(255,255,255,.14); }
+.v-badge{ display:inline-flex; align-items:center; gap:7px; font-size:11.5px; letter-spacing:.08em; padding:4px 10px; border-radius:99px; border:1px solid rgba(255,255,255,.18); color:rgba(245,236,220,.75); }
+.v-badge.v-seal{ color:#f2b9a8; border-color:rgba(224,143,120,.35); background:rgba(180,71,46,.16); }
+.version-card h3{ margin:16px 0 7px; font-family:var(--serif); font-size:clamp(1.55rem,2.4vw,2rem); font-weight:600; }
+.version-card .v-line{ color:rgba(245,236,220,.66); font-size:.95rem; margin:0 0 20px; line-height:1.8; }
+.v-list{ list-style:none; padding:0; margin:0; display:grid; gap:11px; }
+.v-list li{ display:grid; grid-template-columns:18px 1fr; gap:9px; font-size:.94rem; color:rgba(245,236,220,.82); line-height:1.65; }
+.v-list li::before{ content:""; width:6px; height:6px; border-radius:50%; background:var(--gold); margin-top:8px; }
+.version-card.seal-side .v-list li::before{ background:#d9876e; }
+.v-foot{ margin-top:22px; padding-top:15px; border-top:1px solid rgba(255,255,255,.1); font-family:var(--mono); font-size:11px; color:rgba(245,236,220,.5); display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.versions-foot{ margin-top:24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; color:rgba(245,236,220,.55); font-size:12.5px; }
+.versions-foot .btn-ghost{ color:var(--cream); border-color:rgba(255,255,255,.22); background:rgba(255,255,255,.04); }
+.versions-foot .btn-ghost:hover{ background:rgba(255,255,255,.1); }
+
+/* ===== 部署 ===== */
+.deploy{ padding:clamp(64px,9vw,112px) 0; }
+.deploy-grid{ display:grid; grid-template-columns:.88fr 1.12fr; gap:clamp(28px,5vw,64px); align-items:center; }
+.steps{ list-style:none; padding:0; margin:28px 0 0; display:grid; gap:16px; }
+.steps li{ display:grid; grid-template-columns:32px 1fr; gap:12px; align-items:start; }
+.steps .sn{ width:28px; height:28px; border-radius:50%; border:1px solid var(--rule-2); display:grid; place-items:center; font-family:var(--mono); font-size:11px; color:var(--seal-deep); background:rgba(250,245,235,.6); }
+.steps b{ display:block; font-family:var(--serif); font-size:1.04rem; font-weight:600; margin-bottom:2px; }
+.steps span{ display:block; color:var(--ink-2); font-size:.93rem; line-height:1.75; }
+.term-card{ background:var(--dark); color:#eee4d2; border:1px solid rgba(255,255,255,.12); border-radius:15px; overflow:hidden; box-shadow:0 28px 60px -36px rgba(24,18,12,.66); }
+.term-head{ display:flex; align-items:center; gap:2px; padding:8px 12px 0; border-bottom:1px solid rgba(255,255,255,.1); overflow-x:auto; scrollbar-width:none; }
+.term-head::-webkit-scrollbar{ display:none; }
+.term-tab{ background:none; border:0; color:rgba(245,236,220,.52); padding:9px 11px 11px; font-family:var(--mono); font-size:11.5px; cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; transition:color .2s, border-color .2s; }
+.term-tab:hover{ color:rgba(245,236,220,.82); }
+.term-tab[aria-selected="true"]{ color:var(--cream); border-bottom-color:#d9876e; }
+.term-body{ padding:18px 20px; min-height:156px; }
+.term-pre{ margin:0; white-space:pre-wrap; font-family:var(--mono); font-size:12.8px; line-height:1.95; color:#eee4d2; }
+.term-pre .c{ color:#b99e76; }
+.term-pre .p{ color:#d9876e; }
+.term-foot{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px 10px 20px; border-top:1px solid rgba(255,255,255,.1); font-size:11px; color:rgba(245,236,220,.45); }
+.copy-cmd{ background:rgba(255,255,255,.08); color:var(--cream); border:1px solid rgba(255,255,255,.16); border-radius:7px; padding:6px 11px; font-size:11.5px; cursor:pointer; transition:background .2s, border-color .2s; white-space:nowrap; }
+.copy-cmd:hover{ background:rgba(255,255,255,.14); }
+.copy-cmd.is-ok{ border-color:rgba(126,195,157,.5); color:#9ed8b8; }
+
+/* ===== FAQ ===== */
+.faq{ padding:0 0 clamp(64px,8vw,108px); }
+.faq-grid{ display:grid; grid-template-columns:.7fr 1.3fr; gap:clamp(28px,5vw,64px); align-items:start; }
+.faq-list{ border-top:1px solid var(--rule-2); }
+.faq-item{ border-bottom:1px solid var(--rule); }
+.faq-q{
+  width:100%; background:none; border:0; padding:20px 0; cursor:pointer; text-align:left;
+  display:flex; align-items:center; justify-content:space-between; gap:18px;
+  font-family:var(--serif); font-size:clamp(1.02rem,1.45vw,1.2rem); font-weight:600; color:var(--ink);
+}
+.faq-q .plus{ position:relative; width:18px; height:18px; flex:none; }
+.faq-q .plus::before, .faq-q .plus::after{ content:""; position:absolute; left:2px; right:2px; top:50%; height:1.5px; background:var(--ink-2); transform:translateY(-50%); transition:transform .28s var(--ease); }
+.faq-q .plus::after{ transform:translateY(-50%) rotate(90deg); }
+.faq-item.is-open .faq-q .plus::after{ transform:translateY(-50%) rotate(0deg); }
+.faq-item.is-open .faq-q{ color:var(--seal-deep); }
+.faq-a{ display:grid; grid-template-rows:0fr; transition:grid-template-rows .36s var(--ease); }
+.faq-a > div{ overflow:hidden; }
+.faq-a p{ margin:0 0 20px; max-width:70ch; color:var(--ink-2); line-height:1.9; font-size:.96rem; padding-right:30px; }
+.faq-item.is-open .faq-a{ grid-template-rows:1fr; }
+.faq-aside{ padding-top:8px; }
+.faq-aside .mini-card{ margin-top:22px; padding:18px 18px 16px; border:1px solid var(--rule); border-radius:12px; background:var(--card); }
+.faq-aside .mini-card b{ display:block; font-family:var(--serif); font-size:1.02rem; margin-bottom:4px; }
+.faq-aside .mini-card p{ margin:0 0 12px; font-size:.88rem; color:var(--ink-2); line-height:1.75; }
+
+/* ===== 结尾 CTA ===== */
+.closing{ padding:0 0 clamp(64px,9vw,108px); }
+.closing-card{
+  position:relative; overflow:hidden; background:var(--seal); color:#fbf3e6; border-radius:22px;
+  padding:clamp(30px,5.6vw,66px); display:flex; align-items:flex-end; justify-content:space-between; gap:28px; flex-wrap:wrap;
+  box-shadow:0 36px 70px -42px rgba(143,52,33,.75);
+}
+.closing-card::before{
+  content:""; position:absolute; inset:0; pointer-events:none; opacity:.38;
+  background:radial-gradient(500px 260px at 88% 12%, rgba(255,240,215,.32), transparent 68%), repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 7px);
+}
+.closing-card::after{
+  content:"枢"; position:absolute; right:-12px; bottom:-58px; font-family:var(--serif);
+  font-size:clamp(12rem,26vw,22rem); line-height:1; color:rgba(255,244,228,.12); pointer-events:none;
+}
+.closing-copy{ position:relative; z-index:1; max-width:34em; }
+.closing-copy p{ margin:0 0 10px; font-size:12.5px; letter-spacing:.14em; color:rgba(251,243,230,.72); }
+.closing-copy h2{ margin:0; font-family:var(--serif); font-weight:600; font-size:clamp(2.05rem,4.4vw,3.55rem); line-height:1.24; letter-spacing:-.01em; }
+.closing-acts{ position:relative; z-index:1; display:flex; gap:11px; flex-wrap:wrap; }
+.closing .btn-primary{ background:#fbf3e6; color:var(--seal-deep); box-shadow:0 14px 26px -16px rgba(40,12,4,.55); }
+.closing .btn-primary:hover{ background:#fffaf0; }
+.closing .btn-ghost{ color:#fbf3e6; border-color:rgba(251,243,230,.42); background:rgba(255,255,255,.04); }
+.closing .btn-ghost:hover{ background:rgba(255,255,255,.12); color:#fff; }
+
+/* ===== 页脚 ===== */
+.site-footer{ background:#1d1914; color:#b9ae9c; padding:48px 0 24px; position:relative; z-index:1; }
+.footer-grid{ display:grid; grid-template-columns:1.4fr .8fr .8fr; gap:32px; padding-bottom:34px; border-bottom:1px solid rgba(255,255,255,.1); }
+.footer-brand .brand-text b{ color:#f2e8d8; }
+.footer-brand .brand-text small{ color:rgba(245,236,220,.4); }
+.footer-brand p{ margin:14px 0 0; max-width:34em; font-size:.88rem; line-height:1.85; color:rgba(245,236,220,.52); }
+.footer-col b{ display:block; font-family:var(--serif); color:#eadfcd; font-size:.95rem; margin-bottom:12px; }
+.footer-col a{ display:block; padding:4px 0; font-size:.88rem; color:rgba(245,236,220,.58); transition:color .2s; }
+.footer-col a:hover{ color:#f5ecdc; }
+.footer-bottom{ padding-top:20px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:11.5px; color:rgba(245,236,220,.38); }
+.footer-bottom a{ color:rgba(245,236,220,.52); }
+.footer-bottom a:hover{ color:#f5ecdc; }
+
+/* ===== 动效 ===== */
+/* E57 · 官网动效与微交互增强 */
+.scroll-progress{ position:absolute; left:0; right:0; bottom:-1px; height:2px; transform-origin:left center; transform:scaleX(var(--sp,0)); background:linear-gradient(90deg, var(--seal), #c59a58); opacity:.92; pointer-events:none; will-change:transform; z-index:2; }
+.site-header{ transition:background .3s var(--ease), box-shadow .3s var(--ease); }
+.site-header.is-scrolled{ background:color-mix(in srgb, var(--paper) 95%, transparent); box-shadow:0 10px 26px -22px rgba(46,34,20,.5); }
+.stage-scene{ position:relative; min-height:inherit; transform-origin:50% 44%; transform:rotateX(calc(var(--py,0) * -2.2deg)) rotateY(calc(var(--px,0) * 2.6deg)); transition:transform .38s var(--ease); will-change:transform; }
+.stage-scene.is-tilting{ transition-duration:.09s; }
+.flow-panel.is-on > *{ animation:e57ItemIn .58s var(--ease) both; }
+.flow-panel.is-on > *:nth-child(1){ animation-delay:.05s; }
+.flow-panel.is-on > *:nth-child(2){ animation-delay:.11s; }
+.flow-panel.is-on > *:nth-child(3){ animation-delay:.17s; }
+.flow-panel.is-on > *:nth-child(4){ animation-delay:.23s; }
+.flow-panel.is-on > *:nth-child(5){ animation-delay:.29s; }
+.flow-panel.is-on > *:nth-child(6){ animation-delay:.35s; }
+.f-card{ isolation:isolate; }
+.f-card::before{ content:""; position:absolute; inset:0; z-index:0; pointer-events:none; opacity:0; transition:opacity .35s var(--ease); background:radial-gradient(260px circle at var(--gx,50%) var(--gy,50%), rgba(180,71,46,.11), transparent 68%); }
+.f-card.ink::before{ background:radial-gradient(280px circle at var(--gx,50%) var(--gy,50%), rgba(240,205,170,.14), transparent 68%); }
+.f-card:hover::before{ opacity:1; }
+.f-card > *{ position:relative; z-index:1; }
+.f-ico{ transition:transform .3s var(--ease), background .3s var(--ease), color .3s var(--ease); }
+.f-card:hover .f-ico{ transform:rotate(-4deg) scale(1.08); }
+.faq-item.is-open .faq-a p{ animation:e57FaqIn .42s .1s var(--ease) both; }
+.closing-card{ transition:transform .45s var(--ease), box-shadow .45s var(--ease); }
+.closing-card:hover{ transform:translateY(-3px); box-shadow:0 34px 64px -34px rgba(40,18,8,.6); }
+.btn-primary{ position:relative; overflow:hidden; isolation:isolate; }
+.btn-primary::after{ content:""; position:absolute; top:0; bottom:0; left:0; width:36%; background:linear-gradient(100deg, transparent, rgba(255,255,255,.32), transparent); transform:translateX(-180%) skewX(-16deg); pointer-events:none; transition:transform .7s var(--ease); }
+.btn-primary:hover::after{ transform:translateX(380%) skewX(-16deg); }
+@keyframes e57ItemIn{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
+@keyframes e57FaqIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
+@keyframes heroLine{ from{ transform:translateY(112%); opacity:0; } to{ transform:translateY(0); opacity:1; } }
+@keyframes heroFade{ from{ opacity:0; transform:translateY(14px); } to{ opacity:1; transform:none; } }
+@keyframes stampIn{ from{ opacity:0; transform:rotate(7deg) scale(1.5); } to{ opacity:.88; transform:rotate(7deg) scale(1); } }
+@keyframes sheetIn{ from{ opacity:0; transform:translateY(22px) rotate(.6deg); } to{ opacity:1; transform:none; } }
+@keyframes floatY{ 0%,100%{ translate:0 0; } 50%{ translate:0 -7px; } }
+@keyframes caret{ 0%,48%{ opacity:1; } 49%,100%{ opacity:0; } }
+@keyframes ticker{ from{ transform:translateX(0); } to{ transform:translateX(-50%); } }
+@keyframes barIn{ from{ transform:scaleX(0); } to{ transform:scaleX(1); } }
+.js .reveal{ opacity:0; transform:translateY(22px); transition:opacity .75s var(--ease), transform .8s var(--ease); }
+.js .reveal.is-in{ opacity:1; transform:none; }
+.reveal.d1{ transition-delay:.08s; } .reveal.d2{ transition-delay:.16s; } .reveal.d3{ transition-delay:.24s; }
+
+/* ===== 响应式 ===== */
+@media (max-width:1040px){
+  .nav-links a{ padding:8px 9px; }
+  .hero-grid{ grid-template-columns:1fr; gap:42px; }
+  .hero-stage{ max-width:600px; margin:0 auto; width:100%; min-height:470px; }
+  .hero-stamp{ right:4%; top:-20px; }
+  .manifesto-grid, .flow-grid, .deploy-grid, .faq-grid{ grid-template-columns:1fr; gap:32px; }
+  .manifesto-side{ padding-top:0; }
+  .flow-tabs{ flex-direction:row; flex-wrap:wrap; margin-top:22px; }
+  .flow-tab{ flex:1 1 180px; }
+  .faq-aside{ padding-top:0; }
+  .f-card.span6, .f-card.span5, .f-card.span7{ grid-column:span 6; }
+  .f-card.span3{ grid-column:span 6; }
+}
+@media (max-width:860px){
+  .nav-links, .nav-cta{ display:none; }
+  .menu-toggle{ display:flex; }
+  .mobile-nav.is-open{ display:block; animation:heroFade .24s var(--ease) both; }
+  .version-grid{ grid-template-columns:1fr; }
+  .version-card + .version-card{ border-left:0; border-top:1px solid rgba(255,255,255,.14); }
+  .features-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .f-card, .f-card.span6, .f-card.span3, .f-card.span5, .f-card.span7{ grid-column:span 1; }
+  .f-card.span6, .f-card.span7{ grid-column:span 2; }
+  .footer-grid{ grid-template-columns:1fr 1fr; }
+  .footer-brand{ grid-column:1/-1; }
+}
+@media (max-width:620px){
+  .nav{ height:62px; }
+  .hero{ padding-top:34px; }
+  .hero h1{ font-size:clamp(2.2rem,10.2vw,3rem); }
+  .hero-stamp{ width:46px; height:46px; font-size:16px; top:-16px; right:2%; }
+  .hero-ctas .btn{ flex:1 1 auto; }
+  .hero-stage{ min-height:430px; }
+  .stage-sheet{ width:100%; }
+  .stage-head{ padding:14px 180px 12px 14px; gap:9px; }
+  .stage-upload{ display:none; }
+  .stage-palette{ width:min(320px,90%); left:0; bottom:12px; }
+  .stage-share{ right:0; top:-8px; }
+  .stage-row{ padding:9px 14px; grid-template-columns:26px minmax(0,1fr); }
+  .stage-row small{ display:none; }
+  .flow-stage{ padding:18px; min-height:0; }
+  .fp-dossier{ grid-template-columns:1fr; gap:10px; }
+  .fp-share{ grid-template-columns:1fr; }
+  .fp-code{ justify-self:start; }
+  .features-grid{ grid-template-columns:1fr; gap:12px; }
+  .f-card, .f-card.span6, .f-card.span3, .f-card.span5, .f-card.span7{ grid-column:1; min-height:0; padding:20px; }
+  .closing-card{ align-items:flex-start; border-radius:18px; }
+  .closing-acts{ width:100%; }
+  .closing-acts .btn{ flex:1 1 auto; }
+  .footer-grid{ grid-template-columns:1fr; gap:24px; }
+  .term-body{ padding:15px 14px; }
+  .term-pre{ font-size:11.6px; }
+  .faq-a p{ padding-right:0; }
+  .flow-tabs{ display:grid; grid-template-columns:1fr; gap:6px; }
+  .flow-tab{ flex:none; grid-template-columns:26px 1fr; padding:10px 12px; font-size:1.02rem; }
+  .flow-tab small{ font-size:11px; }
+}
+@media (max-width:380px){
+  .stage-palette{ width:94%; }
+  .hero-facts{ gap:8px 14px; font-size:12px; }
+  .fp-palish .opt small{ display:none; }
+}
+@media (prefers-reduced-motion: reduce){
+  html{ scroll-behavior:auto; }
+  *, *::before, *::after{ animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
+  .ticker-track{ animation:none; transform:none; }
+  .js .reveal{ opacity:1; transform:none; transition:none; }
+  .stage-palette, .stage-share{ animation:none; }
+  .stage-scene{ transform:none !important; }
+  .scroll-progress{ display:none; }
+  .flow-panel.is-on > *, .faq-item.is-open .faq-a p{ animation:none; }
+  .btn-primary::after{ display:none; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="scroll-progress" aria-hidden="true"></div>
+  <nav class="nav" aria-label="主导航">
+    <a class="brand" href="#top" aria-label="云枢网盘 首页">
+      <span class="seal" aria-hidden="true">云<br>枢</span>
+      <span class="brand-text"><b>云枢</b><small>YUNSHU DRIVE</small></span>
+    </a>
+    <div class="nav-links">
+      <a href="#flow">工作流</a>
+      <a href="#features">能力</a>
+      <a href="#versions">双版本</a>
+      <a href="#deploy">部署</a>
+      <a href="#faq">常见问题</a>
+    </div>
+    <a class="btn btn-primary nav-cta" href="/">打开云枢网盘
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+    <button class="menu-toggle" id="menuToggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobileNav">
+      <span></span><span></span><span></span>
+    </button>
+  </nav>
+  <div class="mobile-nav" id="mobileNav" hidden>
+    <a href="#flow">工作流</a>
+    <a href="#features">能力</a>
+    <a href="#versions">双版本</a>
+    <a href="#deploy">部署</a>
+    <a href="#faq">常见问题</a>
+    <a class="btn btn-primary" href="/">打开云枢网盘</a>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ===== 首屏 ===== -->
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="hero-stamp" aria-hidden="true">藏</span>
+        <span class="hero-label">纸本档案美学的自托管网盘</span>
+        <h1>
+          <span class="line"><span>把散落的文件，</span></span>
+          <span class="line"><span>收进一座有秩序的</span></span>
+          <span class="line"><span>档案馆。</span></span>
+        </h1>
+        <p class="hero-lead">云枢是一套可自托管的<strong>双版本文件空间</strong>：账户版管理成员、权限、版本与 WebDAV；公共投递版打开即收件，无需账号。单文件前端加 Node.js 后端，<strong class="nowrap">零 npm 依赖</strong>，解压即可运行。</p>
+        <div class="hero-ctas">
+          <a class="btn btn-primary btn-lg" href="/">进入云枢网盘
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="btn btn-ghost btn-lg" href="#deploy">查看部署方式</a>
+        </div>
+        <div class="hero-facts">
+          <span>账户版 + 公共投递版</span>
+          <span>分片续传 · 断点恢复</span>
+          <span>访客分享页 2.0</span>
+          <span>调阅台 ⌘K</span>
+        </div>
+      </div>
+
+      <div class="hero-stage" aria-hidden="true">
+       <div class="stage-scene">
+        <div class="stage-sheet">
+          <div class="stage-head">
+            <span class="stage-mark">云枢</span>
+            <span class="stage-title"><b>我的文件</b><small>档案索引 · 12 件在册</small></span>
+            <span class="stage-upload">上传</span>
+          </div>
+          <div class="stage-chips">
+            <span class="stage-chip on">全部</span>
+            <span class="stage-chip">文档</span>
+            <span class="stage-chip">图片</span>
+            <span class="stage-chip">视频</span>
+          </div>
+          <div class="stage-rows">
+            <div class="stage-row">
+              <span class="stage-ico folder">DIR</span>
+              <b>项目卷宗</b>
+              <small>420 KB</small>
+            </div>
+            <div class="stage-row is-sel">
+              <span class="stage-ico pdf">PDF</span>
+              <b>年度报告.pdf</b>
+              <small>1.2 MB</small>
+            </div>
+            <div class="stage-row">
+              <span class="stage-ico img">IMG</span>
+              <b>产品界面截图.png</b>
+              <small>822 KB</small>
+            </div>
+            <div class="stage-row">
+              <span class="stage-ico doc">DOC</span>
+              <b>季度纪要.md</b>
+              <small>512 B</small>
+            </div>
+          </div>
+          <div class="stage-toast"><i></i><span>已复制 1 项 · 到目标位置粘贴</span></div>
+        </div>
+
+        <div class="stage-palette">
+          <div class="pal-head"><span>调阅台</span><kbd>⌘ K</kbd></div>
+          <div class="pal-field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 16l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <b id="heroQuery">年度报告</b><i class="pal-caret"></i>
+          </div>
+          <div class="pal-result">
+            <span class="pi">PDF</span>
+            <div><b id="heroResultName">年度报告.pdf</b><small id="heroResultMeta">项目卷宗 · 文档 · 1.2 MB</small></div>
+            <em>↵</em>
+          </div>
+          <div class="pal-foot"><span>↑↓ 选择</span><span>Enter 打开</span><span>输入即搜</span></div>
+        </div>
+
+        <div class="stage-share">
+          <span class="sc-seal">享</span>
+          <div><b>访客分享页 2.0</b><small>提取码 · 留言 · 整包下载</small></div>
+        </div>
+       </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 关键词带 ===== -->
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <div class="ticker-group">
+        <span class="ticker-item">双版本部署</span>
+        <span class="ticker-item">分片续传与断点恢复</span>
+        <span class="ticker-item">调阅台 ⌘K</span>
+        <span class="ticker-item">访客分享页 2.0</span>
+        <span class="ticker-item">流转账本</span>
+        <span class="ticker-item">相册与灯箱</span>
+        <span class="ticker-item">ZIP 在线预览</span>
+        <span class="ticker-item">WebDAV</span>
+        <span class="ticker-item">零 npm 依赖</span>
+        <span class="ticker-item">纸本与夜读主题</span>
+      </div>
+      <div class="ticker-group">
+        <span class="ticker-item">双版本部署</span>
+        <span class="ticker-item">分片续传与断点恢复</span>
+        <span class="ticker-item">调阅台 ⌘K</span>
+        <span class="ticker-item">访客分享页 2.0</span>
+        <span class="ticker-item">流转账本</span>
+        <span class="ticker-item">相册与灯箱</span>
+        <span class="ticker-item">ZIP 在线预览</span>
+        <span class="ticker-item">WebDAV</span>
+        <span class="ticker-item">零 npm 依赖</span>
+        <span class="ticker-item">纸本与夜读主题</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 宣言 ===== -->
+  <section class="manifesto">
+    <div class="wrap manifesto-grid">
+      <div class="reveal">
+        <p class="kicker">为什么是云枢</p>
+        <p class="manifesto-quote">文件不是堆在云里，<br>而是放在该在的位置。</p>
+      </div>
+      <div class="manifesto-side reveal d1">
+        <p>我们相信网盘应当像一间整理得当的档案室：每一份文件有路径、有摘要、有来处。云枢用纸本账簿的视觉语言，把上传、检索、分享与留痕串成一条安静而清晰的动线。</p>
+        <div class="rule"></div>
+        <p>它不依赖外部数据库或庞杂的框架。一台能跑 Node.js 的机器、一个源码目录，就能拥有自己的文件空间；也可以同时开一扇公共收件窗，让访客免登录投递。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 工作流 ===== -->
+  <section class="flow" id="flow">
+    <div class="wrap">
+      <div class="reveal">
+        <p class="kicker">从投递到归档</p>
+        <h2 class="section-title">一条顺手的动线，<br>四个不慌不忙的步骤。</h2>
+      </div>
+      <div class="flow-grid" style="margin-top:34px">
+        <div class="reveal">
+          <div class="flow-tabs" role="tablist" aria-label="使用流程">
+            <button class="flow-tab" id="flowTab1" role="tab" aria-selected="true" aria-controls="flowPanel1" type="button">
+              <span class="n">01</span><span>收 · 把文件交进来<small>拖拽、粘贴、队列续传</small></span>
+            </button>
+            <button class="flow-tab" id="flowTab2" role="tab" aria-selected="false" aria-controls="flowPanel2" tabindex="-1" type="button">
+              <span class="n">02</span><span>理 · 让档案有秩序<small>卷宗摘要、筛选、全文检索</small></span>
+            </button>
+            <button class="flow-tab" id="flowTab3" role="tab" aria-selected="false" aria-controls="flowPanel3" tabindex="-1" type="button">
+              <span class="n">03</span><span>调 · 一秒翻到那一页<small>调阅台、灯箱、在线预览</small></span>
+            </button>
+            <button class="flow-tab" id="flowTab4" role="tab" aria-selected="false" aria-controls="flowPanel4" tabindex="-1" type="button">
+              <span class="n">04</span><span>享 · 把入口递出去<small>提取码、留言、整包下载</small></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flow-stage reveal d1">
+          <div class="flow-panels">
+            <!-- 面板 1 -->
+            <div class="flow-panel is-on" id="flowPanel1" role="tabpanel" aria-labelledby="flowTab1">
+              <div class="fp-head">
+                <div class="fp-title"><b>上传队列</b><small>3 个文件 · 继续中</small></div>
+                <span class="fp-tag">自动续传</span>
+              </div>
+              <div class="fp-upload-row">
+                <span class="nm"><span class="badge">PDF</span><span>年度报告-终稿.pdf</span></span><span class="st">82% · 续传中</span>
+                <div class="fp-bar"><i style="--w:82%"></i></div>
+              </div>
+              <div class="fp-upload-row">
+                <span class="nm"><span class="badge">MP4</span><span>现场记录-4K.mp4</span></span><span class="st">41% · 已暂停</span>
+                <div class="fp-bar"><i style="--w:41%"></i></div>
+              </div>
+              <div class="fp-upload-row done">
+                <span class="nm"><span class="badge">PNG</span><span>封面设计.png</span></span><span class="st">完成 · 已入库</span>
+                <div class="fp-bar"><i style="--w:100%"></i></div>
+              </div>
+              <div class="fp-note">支持 <kbd>Ctrl/⌘ + V</kbd> 直接粘贴截图与文件，也支持纯文本生成 .txt；同名冲突可选择保留两份、替换或跳过。</div>
+            </div>
+
+            <!-- 面板 2 -->
+            <div class="flow-panel" id="flowPanel2" role="tabpanel" aria-labelledby="flowTab2" aria-hidden="true">
+              <div class="fp-head">
+                <div class="fp-title"><b>项目卷宗 · 年度归档</b><small>说明一叠档案的构成</small></div>
+                <span class="fp-tag">卷宗摘要</span>
+              </div>
+              <div class="fp-dossier">
+                <div class="big">128<small>件在册</small></div>
+                <div>
+                  <div style="font-size:12px;color:var(--ink-2)">总容量 2.4 GB · 最近改动 12 分钟前</div>
+                  <div class="fp-bars" aria-hidden="true">
+                    <i style="width:38%;background:var(--seal)"></i>
+                    <i style="width:27%;background:var(--pine)"></i>
+                    <i style="width:19%;background:var(--gold)"></i>
+                    <i style="width:16%;background:var(--indigo)"></i>
+                  </div>
+                </div>
+              </div>
+              <div class="fp-searchline">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 16l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                搜索「<mark>年度</mark>」 · 命中 4 条 · 支持正文摘要高亮
+              </div>
+              <div>
+                <div class="fp-result"><span class="ri">PDF</span><b>年度报告.pdf</b><small>项目卷宗</small></div>
+                <div class="fp-result"><span class="ri">MD</span><b>年度计划纪要.md</b><small>文档 · 第 3 段命中</small></div>
+                <div class="fp-result"><span class="ri">CSV</span><b>年度预算表.csv</b><small>表格 · 表头命中</small></div>
+              </div>
+            </div>
+
+            <!-- 面板 3 -->
+            <div class="flow-panel" id="flowPanel3" role="tabpanel" aria-labelledby="flowTab3" aria-hidden="true">
+              <div class="fp-head">
+                <div class="fp-title"><b>即刻调阅</b><small>不用离开键盘</small></div>
+                <span class="fp-tag">⌘ / Ctrl + K</span>
+              </div>
+              <div class="fp-palish">
+                <div class="top"><span>调阅台 · 档案与指令</span><kbd>ESC 关闭</kbd></div>
+                <div class="field">年度<span class="pal-caret" style="height:13px"></span><kbd>⌘K</kbd></div>
+                <div class="opt on"><span>年度报告.pdf</span><small>项目卷宗 · ↵ 打开详情</small></div>
+                <div class="opt"><span>年度计划纪要.md</span><small>文档 · 回车跳转</small></div>
+                <div class="opt"><span>搜索「年度」</span><small>在整个云盘搜索</small></div>
+              </div>
+              <div class="fp-note">照片视图带月份分组与全屏灯箱；ZIP 可列目录并按条目解压下载；Markdown 支持阅读排版。</div>
+            </div>
+
+            <!-- 面板 4 -->
+            <div class="flow-panel" id="flowPanel4" role="tabpanel" aria-labelledby="flowTab4" aria-hidden="true">
+              <div class="fp-head">
+                <div class="fp-title"><b>访客分享页 2.0</b><small>只给对方刚刚好的入口</small></div>
+                <span class="fp-tag">权限可控</span>
+              </div>
+              <div class="fp-share">
+                <div>
+                  <h4>年度归档 · 对外资料包</h4>
+                  <p>可检索、可筛选，无匹配时给出清晰空态</p>
+                </div>
+                <div class="fp-code">KN4P</div>
+                <div>
+                  <div class="fp-pills">
+                    <span class="fp-pill ok">下载权限</span>
+                    <span class="fp-pill">有效期 7 天</span>
+                    <span class="fp-pill">访问次数上限</span>
+                    <span class="fp-pill">允许留言</span>
+                  </div>
+                </div>
+                <div style="justify-self:end;align-self:center">
+                  <span class="fp-pill ok">↓ 下载全部（ZIP）</span>
+                </div>
+              </div>
+              <div class="fp-msg"><b>访客留言 · 12 分钟前</b>第 2 版预算表已收到，周五前反馈。</div>
+              <div class="fp-note">失效链接进入说明页；只读分享不显示下载入口；提取码错误有明确提示。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 能力 ===== -->
+  <section class="features" id="features">
+    <div class="wrap">
+      <div class="features-head reveal">
+        <div>
+          <p class="kicker">能力地图</p>
+          <h2 class="section-title">该有的都有，<br>不该有的不塞进来。</h2>
+        </div>
+        <p class="section-sub" style="max-width:30em">从存储、检索到分享与留痕，云枢把高频能力做进同一个单文件前端里，不引入 npm 依赖，也不要求额外数据库。</p>
+      </div>
+
+      <div class="features-grid">
+        <article class="f-card ink span6 reveal">
+          <div class="f-card-top">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span>
+            <span class="f-tag">双版本</span>
+          </div>
+          <h3>一套程序，两种空间</h3>
+          <div class="split-demo" aria-hidden="true">
+            <div class="split-side"><b>公共投递版</b><small>免登录收件与下载</small><em>data-public/ · 8089</em></div>
+            <div class="split-side"><b>账户空间版</b><small>登录、成员、权限与 WebDAV</small><em>data/ · 8088</em></div>
+          </div>
+          <p>同一份 server.js / index.html 通过 accessMode 切换版本，两版数据目录彼此隔离。既能把档案锁在账户里，也能另开一扇只负责收集的窗。</p>
+          <div class="f-foot"><span class="f-chip">独立数据目录</span><span class="f-chip">角色与配额</span><span class="f-chip">后台审计</span></div>
+        </article>
+
+        <article class="f-card span3 reveal d1">
+          <div class="f-card-top">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16 16l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+            <span class="f-tag">调阅台</span>
+          </div>
+          <div class="keys-demo" aria-hidden="true"><span class="keycap">⌘</span><span class="keycap">Ctrl</span><span class="keycap">K</span></div>
+          <h3>输入即见，回车即达</h3>
+          <p>按文件名或路径即时检索，回车直接进入父目录打开详情；也可输入指令切换视图、主题、后台与流转账。无本地命中时顺势转交全盘搜索。</p>
+        </article>
+
+        <article class="f-card span3 reveal d2">
+          <div class="f-card-top">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 3v5.2c0 4-2.8 7.2-7 8.8-4.2-1.6-7-4.8-7-8.8V6.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 12l2.1 2.1L15.2 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="f-tag">分享页 2.0</span>
+          </div>
+          <div class="seal-demo" aria-hidden="true">CODE · KN4P</div>
+          <h3>体面地递出链接</h3>
+          <p>提取码、有效期、访问次数上限、下载或投递权限、访客留言；多文件可检索筛选与整包 ZIP 下载，失效或撤销后进入明确的说明页。</p>
+        </article>
+
+        <article class="f-card span4 reveal">
+          <div class="f-card-top">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M15.2 15.2L20 20M8 10.5h5M10.5 8v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+            <span class="f-tag">搜索 4.0</span>
+          </div>
+          <h3>搜得到，也搜得准</h3>
+          <p>按账户隔离的持久化全文索引，增量更新、损坏自愈、重启复用；默认索引文本前 2 MB，命中处安全高亮摘要区间。</p>
+          <div class="f-foot"><span class="f-chip">全文索引</span><span class="f-chip">路径搜索</span><span class="f-chip">类型筛选</span></div>
+        </article>
+
+        <article class="f-card span4 reveal d1">
+          <div class="f-card-top">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M8 9l4-4 4 4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="f-tag">传输</span>
+          </div>
+          <h3>大文件也不催人</h3>
+          <p>分片上传与断点续传、刷新后恢复队列、同名冲突处理；下载队列可持久化并支持暂停、继续与清理；ZIP 任务可恢复并流式打包。</p>
+          <div class="f-foot"><span class="f-chip">分片续传</span><span class="f-chip">持久化队列</span><span class="f-chip">Range 下载</span></div>
+        </article>
+
+        <article class="f-card span4 reveal d2">
+          <div class="f-card-top">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="10" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 17l5-4 3.2 2.6L16 12l3.5 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
+            <span class="f-tag">档案视图</span>
+          </div>
+          <h3>先看见，再决定</h3>
+          <p>照片瀑布流按月份归档并带全屏灯箱；图片、视频、音频、Markdown、文本与压缩包目录都能先预览；列表与网格各自记住目录偏好。</p>
+          <div class="f-foot"><span class="f-chip">灯箱</span><span class="f-chip">ZIP 目录</span><span class="f-chip">Markdown</span></div>
+        </article>
+
+        <article class="f-card span5 reveal">
+          <div class="f-card-top">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="f-tag">留痕与找回</span>
+          </div>
+          <h3>做过什么，都留有账</h3>
+          <p>流转账本按分类、日期与项目记录最近操作，只记元数据不落正文与提取码；回收站保留天数可调；文件版本可回溯；分享链接可随时撤销。</p>
+          <div class="f-foot"><span class="f-chip">流转账</span><span class="f-chip">版本记录</span><span class="f-chip">回收站</span></div>
+        </article>
+
+        <article class="f-card pined span7 reveal d1">
+          <div class="f-card-top">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+            <span class="f-tag">自托管与数据安全</span>
+          </div>
+          <h3>钥匙在自己手里</h3>
+          <p>账户隔离、会话持久化、WebDAV 与角色权限；共享数据库写锁、原子落盘与上传提交恢复；数据守护工具支持校验、备份与停服恢复；邮件验证码、设备会话与安全通知可按需启用。</p>
+          <div class="f-foot"><span class="f-chip">零 npm 依赖</span><span class="f-chip">PWA 可安装</span><span class="f-chip">暗色夜读</span><span class="f-chip">响应式移动端</span><span class="f-chip">无障碍焦点</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 双版本 ===== -->
+  <section class="versions" id="versions">
+    <div class="wrap">
+      <div class="reveal">
+        <p class="kicker">两种版本</p>
+        <h2 class="section-title">一扇门收件，<br>一间库房归档。</h2>
+        <p class="section-sub">两版共用同一套程序与界面，按用途选择配置；数据目录必须分开，互不读取。</p>
+      </div>
+      <div class="version-grid reveal d1">
+        <div class="version-card seal-side">
+          <span class="v-badge v-seal">公共投递版 · PUBLIC</span>
+          <h3>打开即投递，不必注册</h3>
+          <p class="v-line">适合活动收稿、团队素材收集、临时交换与公开资料投放。</p>
+          <ul class="v-list">
+            <li><span>无需登录，打开网址就能上传、下载、重命名与整理</span></li>
+            <li><span>独立数据目录 <code>./data-public/</code>，默认端口 8089</span></li>
+            <li><span>不提供账户、后台管理、导出导入与 WebDAV</span></li>
+            <li><span>隐藏管理配置，不写入流转账，页面保持公共版边界</span></li>
+          </ul>
+          <div class="v-foot"><span>bash start-public.sh</span><span>accessMode: public</span></div>
+        </div>
+        <div class="version-card">
+          <span class="v-badge">账户空间版 · ACCOUNT</span>
+          <h3>成员各自有空间，权限清楚</h3>
+          <p class="v-line">适合个人长期归档、小团队资料库与需要审计的协作空间。</p>
+          <ul class="v-list">
+            <li><span>必须登录；多成员独立空间、配额与角色权限隔离</span></li>
+            <li><span>独立数据目录 <code>./data/</code>，默认端口 8088</span></li>
+            <li><span>后台管理、成员与配额、邮件验证码、设备会话与安全通知</span></li>
+            <li><span>开放 WebDAV、流转账本、版本记录、导入导出与数据守护</span></li>
+          </ul>
+          <div class="v-foot"><span>bash start-account.sh</span><span>accessMode: account</span></div>
+        </div>
+      </div>
+      <div class="versions-foot reveal d2">
+        <span>两版可同时启动：<code>bash start-both.sh</code> · 公网部署请使用 HTTPS 反向代理并收紧 origin。</span>
+        <a class="btn btn-ghost" href="/">打开云枢网盘</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 部署 ===== -->
+  <section class="deploy" id="deploy">
+    <div class="wrap deploy-grid">
+      <div class="reveal">
+        <p class="kicker">部署</p>
+        <h2 class="section-title">解压，选一版，<br>然后运行。</h2>
+        <p class="section-sub">只需要 Node.js 18 或更高版本，无需 npm install，也无需额外数据库。</p>
+        <ol class="steps">
+          <li><span class="sn">1</span><div><b>准备运行目录</b><span>解压源码包到任意目录，保留 config.json 与 config.public.json 两份配置样例。</span></div></li>
+          <li><span class="sn">2</span><div><b>启动所需版本</b><span>账户版与公共投递版各用独立数据目录；首次启动会生成访问令牌并写入配置。</span></div></li>
+          <li><span class="sn">3</span><div><b>打开浏览器</b><span>账户版首次用 admin 与访问令牌登录；公网部署请配置 HTTPS 反向代理并关闭令牌注入。</span></div></li>
+        </ol>
+      </div>
+
+      <div class="term-card reveal d1">
+        <div class="term-head" role="tablist" aria-label="启动命令">
+          <button class="term-tab" id="termTabAccount" role="tab" aria-selected="true" aria-controls="termBody" type="button">账户空间版</button>
+          <button class="term-tab" id="termTabPublic" role="tab" aria-selected="false" aria-controls="termBody" tabindex="-1" type="button">公共投递版</button>
+          <button class="term-tab" id="termTabBoth" role="tab" aria-selected="false" aria-controls="termBody" tabindex="-1" type="button">同时启动</button>
+        </div>
+        <div class="term-body" id="termBody" role="tabpanel" aria-labelledby="termTabAccount">
+          <pre class="term-pre" id="termCode"><span class="c"># 账户空间版 · 默认端口 8088 · 数据目录 ./data</span>
+<span class="p">$</span> bash start-account.sh
+<span class="c"># 首次启动会输出访问地址与访问令牌</span></pre>
+        </div>
+        <div class="term-foot">
+          <span>Node.js 18+ · 零 npm 依赖</span>
+          <button class="copy-cmd" id="copyCmd" type="button">复制命令</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== FAQ ===== -->
+  <section class="faq" id="faq">
+    <div class="wrap faq-grid">
+      <div class="faq-aside reveal">
+        <p class="kicker">常见问题</p>
+        <h2 class="section-title">还有几个细节，<br>先说清楚。</h2>
+        <div class="mini-card">
+          <b>想直接试试？</b>
+          <p>进入网盘后可用演示数据熟悉界面，也可以在设置中切换主题与列表密度。</p>
+          <a class="btn btn-primary" href="/">打开云枢网盘
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+      </div>
+      <div class="faq-list reveal d1">
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false"><span>云枢需要安装数据库或 npm 依赖吗？</span><span class="plus" aria-hidden="true"></span></button>
+          <div class="faq-a"><div><p>不需要。服务端是单个 Node.js 文件，前端是一个自包含的 HTML；数据以文件形式落在 dataDir（JSON 元数据、blob 内容与任务快照），要求 Node.js 18 或更高版本，运行前不必执行 npm install。</p></div></div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false"><span>公共投递版和账户空间版能共用同一个数据目录吗？</span><span class="plus" aria-hidden="true"></span></button>
+          <div class="faq-a"><div><p>不能。两版必须使用不同目录：账户版默认 <code>./data</code>，公共版默认 <code>./data-public</code>。否则公共版会读取或改写另一版的数据，破坏登录与权限边界。</p></div></div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false"><span>访客分享页能控制到什么程度？</span><span class="plus" aria-hidden="true"></span></button>
+          <div class="faq-a"><div><p>分享可设置查看、下载或投递权限，并可启用提取码、有效期与访问次数上限；支持访客留言（可关闭）与项目检索筛选。多文件或文件夹分享提供整包 ZIP 下载，只读分享不会出现下载入口；撤销或过期后的链接会进入明确的失效说明页。</p></div></div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false"><span>在手机上使用体验如何？</span><span class="plus" aria-hidden="true"></span></button>
+          <div class="faq-a"><div><p>界面针对窄屏做了响应式重排：侧栏改为抽屉、摘要变为卷宗签条、详情抽屉支持拖动手柄；照片灯箱、上传队列与调阅台都有移动端形态。页面还可作为 PWA 安装到主屏幕。</p></div></div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false"><span>如何备份与恢复数据？</span><span class="plus" aria-hidden="true"></span></button>
+          <div class="faq-a"><div><p>备份完整 data 目录与对应 config.json，并妥善保管其中的凭据与认证状态。源码包附带数据守护工具，可执行校验（verify）、备份（backup）与停服恢复（restore），恢复前需显式确认。</p></div></div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false"><span>常用快捷键有哪些？</span><span class="plus" aria-hidden="true"></span></button>
+          <div class="faq-a"><div><p><code>/</code> 聚焦搜索，<code>⌘ / Ctrl + K</code> 打开或关闭调阅台；选中文件后可用 <code>⌘ / Ctrl + C / X / V</code> 复制、剪切、粘贴，复制内容可跨标签页保留；<code>F2</code> 重命名，<code>Enter</code> 打开，<code>?</code> 查看完整快捷键。</p></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 结尾 CTA ===== -->
+  <section class="closing">
+    <div class="wrap">
+      <div class="closing-card reveal">
+        <div class="closing-copy">
+          <p>云枢 YUNSHU · 自托管文件空间</p>
+          <h2>把下一份文件，<br>放进该在的位置。</h2>
+        </div>
+        <div class="closing-acts">
+          <a class="btn btn-primary btn-lg" href="/">进入云枢网盘
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="btn btn-ghost btn-lg" href="#deploy">再看部署</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <div class="brand">
+          <span class="seal" aria-hidden="true">云<br>枢</span>
+          <span class="brand-text"><b>云枢</b><small>YUNSHU DRIVE</small></span>
+        </div>
+        <p>纸本档案美学的自托管网盘。账户空间与公共投递双版本，零 npm 依赖，数据留在自己的机器上。</p>
+      </div>
+      <div class="footer-col">
+        <b>了解</b>
+        <a href="#flow">工作流</a>
+        <a href="#features">能力地图</a>
+        <a href="#versions">双版本</a>
+        <a href="#faq">常见问题</a>
+      </div>
+      <div class="footer-col">
+        <b>开始</b>
+        <a href="/">打开网盘</a>
+        <a href="#deploy">部署方式</a>
+        <a href="/landing.html">官网首页</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 云枢 YUNSHU · 纸本与夜读，皆有秩序。</span>
+      <span>Apache-2.0 · 自托管 · <a href="#top">回到顶部</a></span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+'use strict';
+const reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches:false };
+
+/* ===== 首屏调阅台演示：查询词打字循环 ===== */
+(function heroDemo(){
+  const qEl = document.getElementById('heroQuery');
+  const nameEl = document.getElementById('heroResultName');
+  const metaEl = document.getElementById('heroResultMeta');
+  const stage = document.querySelector('.hero-stage');
+  if (!qEl || !nameEl || !metaEl) return;
+  const demos = [
+    { q:'年度报告', name:'年度报告.pdf', meta:'项目卷宗 · 文档 · 1.2 MB' },
+    { q:'界面截图', name:'产品界面截图.png', meta:'我的文件 · 图片 · 822 KB' },
+    { q:'季度纪要', name:'季度纪要.md', meta:'我的文件 · 文档 · 512 B' },
+  ];
+  if (reduceQuery.matches || !stage) return;
+  let idx = 0, timer = 0, visible = true;
+  if ('IntersectionObserver' in window){
+    try{
+      new IntersectionObserver(entries => {
+        visible = !!(entries[0] && entries[0].isIntersecting);
+        if (visible && !timer) schedule();
+      }, { threshold:.12 }).observe(stage);
+    }catch(_){}
+  }
+  function schedule(){ clearTimeout(timer); timer = setTimeout(next, 2600); }
+  function type(text, done){
+    clearTimeout(timer);
+    let i = 0;
+    qEl.textContent = '';
+    const step = () => {
+      if (!visible) { timer = 0; return; }
+      qEl.textContent = text.slice(0, ++i);
+      if (i < text.length){ timer = setTimeout(step, 95); }
+      else { done(); schedule(); }
+    };
+    timer = setTimeout(step, 220);
+  }
+  function swap(d){
+    nameEl.style.opacity = '0'; metaEl.style.opacity = '0';
+    qEl.textContent = '';
+    setTimeout(() => {
+      if (!visible) return;
+      type(d.q, () => {
+        nameEl.textContent = d.name;
+        metaEl.textContent = d.meta;
+        nameEl.style.opacity = '1'; metaEl.style.opacity = '1';
+      });
+    }, 180);
+  }
+  function next(){
+    idx = (idx + 1) % demos.length;
+    swap(demos[idx]);
+  }
+  qEl.textContent = demos[0].q;
+  nameEl.textContent = demos[0].name;
+  metaEl.textContent = demos[0].meta;
+  qEl.style.cssText += ';';
+  schedule();
+})();
+
+/* ===== 工作流标签切换 ===== */
+(function flowTabs(){
+  const tabs = Array.from(document.querySelectorAll('.flow-tab'));
+  const panels = Array.from(document.querySelectorAll('.flow-panel'));
+  if (!tabs.length) return;
+  function activate(i, focus){
+    tabs.forEach((t, j) => {
+      const on = j === i;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      if (panels[j]){
+        panels[j].classList.toggle('is-on', on);
+        panels[j].setAttribute('aria-hidden', String(!on));
+      }
+    });
+    if (focus) tabs[i].focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => activate(i));
+    t.addEventListener('keydown', e => {
+      const n = tabs.length;
+      let next = -1;
+      if (e.key === 'ArrowRight') next = (i + 1) % n;
+      else if (e.key === 'ArrowLeft') next = (i - 1 + n) % n;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = n - 1;
+      if (next >= 0){ e.preventDefault(); activate(next, true); }
+    });
+  });
+})();
+
+/* ===== FAQ 手风琴 ===== */
+(function faq(){
+  const items = Array.from(document.querySelectorAll('.faq-item'));
+  items.forEach(item => {
+    const btn = item.querySelector('.faq-q');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      const opening = !item.classList.contains('is-open');
+      items.forEach(other => {
+        other.classList.remove('is-open');
+        const b = other.querySelector('.faq-q');
+        if (b) b.setAttribute('aria-expanded', 'false');
+      });
+      if (opening){
+        item.classList.add('is-open');
+        btn.setAttribute('aria-expanded', 'true');
+      }
+    });
+  });
+})();
+
+/* ===== 移动端导航 ===== */
+(function mobileNav(){
+  const btn = document.getElementById('menuToggle');
+  const panel = document.getElementById('mobileNav');
+  if (!btn || !panel) return;
+  function close(){
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', '打开导航菜单');
+    panel.classList.remove('is-open');
+    panel.hidden = true;
+  }
+  function open(){
+    btn.setAttribute('aria-expanded', 'true');
+    btn.setAttribute('aria-label', '关闭导航菜单');
+    panel.hidden = false;
+    panel.classList.add('is-open');
+  }
+  btn.addEventListener('click', () => {
+    if (panel.hidden) open(); else close();
+  });
+  panel.addEventListener('click', e => { if (e.target.closest('a')) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); });
+  window.addEventListener('resize', () => { if (window.innerWidth > 860 && !panel.hidden) close(); }, { passive:true });
+})();
+
+/* ===== 部署命令 tabs 与一键复制 ===== */
+(function deployTerm(){
+  const data = {
+    account: {
+      label: 'termTabAccount',
+      html: '<span class="c"># 账户空间版 · 默认端口 8088 · 数据目录 ./data</span>\n<span class="p">$</span> bash start-account.sh\n<span class="c"># 首次启动会输出访问地址与访问令牌</span>',
+      text: '# 账户空间版 · 默认端口 8088 · 数据目录 ./data\nbash start-account.sh\n# 首次启动会输出访问地址与访问令牌'
+    },
+    public: {
+      label: 'termTabPublic',
+      html: '<span class="c"># 公共投递版 · 默认端口 8089 · 数据目录 ./data-public</span>\n<span class="p">$</span> bash start-public.sh\n<span class="c"># 无需登录，打开即可上传与下载</span>',
+      text: '# 公共投递版 · 默认端口 8089 · 数据目录 ./data-public\nbash start-public.sh\n# 无需登录，打开即可上传与下载'
+    },
+    both: {
+      label: 'termTabBoth',
+      html: '<span class="c"># 同时启动两版 · 两版数据目录保持独立</span>\n<span class="p">$</span> bash start-both.sh\n<span class="c"># 账户版 8088 · 公共投递版 8089</span>',
+      text: '# 同时启动两版 · 两版数据目录保持独立\nbash start-both.sh\n# 账户版 8088 · 公共投递版 8089'
+    },
+  };
+  const tabs = Array.from(document.querySelectorAll('.term-tab'));
+  const code = document.getElementById('termCode');
+  const copyBtn = document.getElementById('copyCmd');
+  const termBody = document.getElementById('termBody');
+  if (!tabs.length || !code) return;
+  let current = 'account';
+  function select(key){
+    if (!data[key]) return;
+    current = key;
+    code.innerHTML = data[key].html;
+    tabs.forEach(t => {
+      const on = t.id === data[key].label;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      if (on && termBody) termBody.setAttribute('aria-labelledby', t.id);
+    });
+  }
+  tabs.forEach((t, i) => {
+    const key = t.id === 'termTabPublic' ? 'public' : t.id === 'termTabBoth' ? 'both' : 'account';
+    t.addEventListener('click', () => select(key));
+    t.addEventListener('keydown', e => {
+      let next = -1;
+      if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+      if (next >= 0){
+        e.preventDefault();
+        const nt = tabs[next];
+        select(nt.id === 'termTabPublic' ? 'public' : nt.id === 'termTabBoth' ? 'both' : 'account');
+        nt.focus();
+      }
+    });
+  });
+
+  async function copyRaw(text){
+    try{
+      if (navigator.clipboard && window.isSecureContext){
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    }catch(_){}
+    try{
+      const prev = document.activeElement;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;';
+      document.body.appendChild(ta);
+      ta.focus({ preventScroll:true }); ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (prev && prev.focus) try{ prev.focus({ preventScroll:true }); }catch(__){}
+      return !!ok;
+    }catch(_){ return false; }
+  }
+  if (copyBtn){
+    let resetTimer = 0;
+    copyBtn.addEventListener('click', async () => {
+      const ok = await copyRaw(data[current].text);
+      clearTimeout(resetTimer);
+      copyBtn.classList.toggle('is-ok', ok);
+      copyBtn.textContent = ok ? '已复制' : '请长按命令复制';
+      resetTimer = setTimeout(() => {
+        copyBtn.classList.remove('is-ok');
+        copyBtn.textContent = '复制命令';
+      }, 1800);
+    });
+  }
+})();
+
+/* ===== 滚动入场 ===== */
+(function revealOnScroll(){
+  const els = Array.from(document.querySelectorAll('.reveal'));
+  if (!els.length) return;
+  if (reduceQuery.matches || !('IntersectionObserver' in window)){
+    els.forEach(el => el.classList.add('is-in'));
+    return;
+  }
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (en.isIntersecting){
+        en.target.classList.add('is-in');
+        io.unobserve(en.target);
+      }
+    });
+  }, { threshold:.08, rootMargin:'0px 0px -4% 0px' });
+  els.forEach(el => io.observe(el));
+  /* 兜底：页面加载时已在视口内但未触发的元素直接显示 */
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      els.forEach(el => {
+        if (!el.classList.contains('is-in') && el.getBoundingClientRect().top < window.innerHeight * .96){
+          el.classList.add('is-in'); io.unobserve(el);
+        }
+      });
+    }, 140);
+  });
+})();
+
+/* ===== E57 · 滚动进度、指针视差与卡片光斑 ===== */
+(function e57Motion(){
+  document.documentElement.dataset.e57Landing = '1';
+  const header = document.querySelector('.site-header');
+  const progress = document.querySelector('.scroll-progress');
+  let scrollQueued = false;
+  function paintScroll(){
+    scrollQueued = false;
+    const y = window.scrollY || window.pageYOffset || 0;
+    const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    if (progress) progress.style.setProperty('--sp', Math.min(1, Math.max(0, y / max)).toFixed(4));
+    if (header) header.classList.toggle('is-scrolled', y > 12);
+  }
+  function queueScroll(){
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(paintScroll);
+  }
+  window.addEventListener('scroll', queueScroll, { passive:true });
+  window.addEventListener('resize', queueScroll, { passive:true });
+  paintScroll();
+
+  const fineQuery = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : { matches:false };
+  const scene = document.querySelector('.stage-scene');
+  const stage = document.querySelector('.hero-stage');
+  if (scene && stage){
+    let tiltRaf = 0, tx = 0, ty = 0;
+    const applyTilt = () => {
+      tiltRaf = 0;
+      scene.style.setProperty('--px', tx.toFixed(3));
+      scene.style.setProperty('--py', ty.toFixed(3));
+    };
+    stage.addEventListener('pointermove', e => {
+      if (reduceQuery.matches || !fineQuery.matches) return;
+      const r = stage.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - .5) * 2));
+      ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - .5) * 2));
+      scene.classList.add('is-tilting');
+      if (!tiltRaf) tiltRaf = requestAnimationFrame(applyTilt);
+    });
+    const stopTilt = () => {
+      tx = 0; ty = 0; scene.classList.remove('is-tilting');
+      if (tiltRaf) cancelAnimationFrame(tiltRaf);
+      tiltRaf = requestAnimationFrame(applyTilt);
+    };
+    stage.addEventListener('pointerleave', stopTilt);
+    stage.addEventListener('pointercancel', stopTilt);
+    if (reduceQuery.addEventListener) reduceQuery.addEventListener('change', stopTilt);
+  }
+
+  const cards = Array.from(document.querySelectorAll('.f-card'));
+  cards.forEach(card => {
+    let raf = 0, cx = 0, cy = 0;
+    card.addEventListener('pointermove', e => {
+      if (reduceQuery.matches || !fineQuery.matches) return;
+      const r = card.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      cx = ((e.clientX - r.left) / r.width * 100);
+      cy = ((e.clientY - r.top) / r.height * 100);
+      if (!raf) raf = requestAnimationFrame(() => {
+        raf = 0;
+        card.style.setProperty('--gx', cx.toFixed(1) + '%');
+        card.style.setProperty('--gy', cy.toFixed(1) + '%');
+      });
+    });
+    card.addEventListener('pointerleave', () => {
+      card.style.removeProperty('--gx');
+      card.style.removeProperty('--gy');
+    });
+  });
+})();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+云枢网盘 E57 最终验收记录（2026-12-17）
+环境：Node.js 22.16.0，Python Playwright + Chromium (/usr/local/bin/chromium)
+验收命令：任务检查器 e57-account-motion run（3 条命令全部退出 0）
+
+汇总：
+- E57 账号页：7/7 通过
+- E57 官网动效：6/6 通过
+- E48 回归：15/15 通过
+- E55 回归：10/10 通过
+- E56 剪贴板界面回归：9/9 通过
+- E56 官网回归：12/12 通过
+- node --check server.js 通过；index.html 内联 25 段脚本可编译
+- node tools/e42-data-guard.js verify ./data：issues []
+- 生产 8088/8089：/health 200，两版首页与 /landing.html 200，零 pageerror/外部请求
+- E57 源码包：28 文件 + 清单，逐文件 SHA-256 核对一致，包内复跑 7/7 与 6/6 通过
+
+任务检查器日志摘录：
+# 验收日志
+结果：通过
+$ cd /home/user/yunshu && node --check server.js && node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');const ss=[...h.matchAll(/<script(?![^>]*type=[\"']application\/json)[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);for(const [i,s] of ss.entries()){try{new Function(s)}catch(e){console.error('script#'+i+': '+e.message);process.exit(1)}}console.log('inline scripts ok '+ss.length)" && node tools/e42-data-guard.js verify ./data
+inline scripts ok 25
+  "issues": []
+7/7 通过
+6/6 通过
+E48 动效验收：15/15 通过
+E55 结果：10/10 通过
+汇总：9/9 通过；截图目录 /home/user/yunshu/.tasks/e56-clipboard-ui-site
+✓ 官网桌面：部署命令标签切换、一键复制命令与恢复按钮、方向键可用
+汇总：12/12 通过；截图目录 /home/user/yunshu/.tasks/e56-clipboard-ui-site

@@ -13,3 +13,8 @@
 *.bak
 *.bak-*
 backups/
+
+# 本地任务与测试临时目录
+.tasks/
+.tmp-*/
+tests/__pycache__/

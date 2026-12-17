@@ -61,6 +61,8 @@ const DEFAULTS = {
   zipLimitGB: 4,              // 单次打包上限（GB，ZIP 格式 4GB 限制）
   downloadCacheGB: 8,          // 持久化下载快照总缓存上限（GB）
   textPreviewMaxBytes: 512 * 1024, // 文本在线预览读取上限
+  searchIndexMaxBytes: 2 * 1024 * 1024, // E47 全文索引单文件读取上限（默认 2MB）
+  activityMaxEntries: 300,   // E49 每账户流转账本最多保留条数
   versionMaxCount: 5,       // 每个文件保留的历史版本数（0 = 关闭）
   registrationEnabled: false, // 邮箱注册；配置邮件与 Turnstile 后再开启
   emailProvider: 'resend',   // 当前支持 Resend HTTP API
@@ -100,6 +102,8 @@ function loadConfig(){
   if (process.env.YUNSHU_ACCESS_MODE) cfg.accessMode = String(process.env.YUNSHU_ACCESS_MODE).toLowerCase();
   if (process.env.YUNSHU_PUBLIC_NAME) cfg.publicName = String(process.env.YUNSHU_PUBLIC_NAME);
   if (process.env.YUNSHU_INDEX_FILE) cfg.indexFile = String(process.env.YUNSHU_INDEX_FILE);
+  if (process.env.YUNSHU_SEARCH_INDEX_MAX_BYTES) cfg.searchIndexMaxBytes = +process.env.YUNSHU_SEARCH_INDEX_MAX_BYTES;
+  if (process.env.YUNSHU_ACTIVITY_MAX_ENTRIES) cfg.activityMaxEntries = +process.env.YUNSHU_ACTIVITY_MAX_ENTRIES;
   return cfg;
 }
 const CFG = loadConfig();
@@ -112,6 +116,8 @@ const PUBLIC_NAME = String(CFG.publicName || '公共空间').slice(0, 80);
 const SESSION_TTL = Math.max(1, +CFG.sessionHours || 168) * 3600 * 1000;
 const MAX_SESSIONS_PER_ACCOUNT = Math.max(1, Math.min(100, Math.floor(Number(CFG.maxSessionsPerAccount) || 25)));
 const TEXT_PREVIEW_MAX = Math.max(4096, +CFG.textPreviewMaxBytes || 512 * 1024);
+const SEARCH_INDEX_MAX = Math.max(4096, Math.min(16 * 1024 * 1024, +CFG.searchIndexMaxBytes || 2 * 1024 * 1024));
+const ACTIVITY_MAX = Math.max(10, Math.min(2000, Number.isFinite(+CFG.activityMaxEntries) ? Math.floor(+CFG.activityMaxEntries) : 300));
 const QUOTA = (+CFG.quotaGB || 10) * 1024 ** 3;
 const MAX_FILE = (+CFG.maxFileGB || 2) * 1024 ** 3;
 const ZIP_LIMIT = (+CFG.zipLimitGB || 4) * 1024 ** 3;
@@ -123,6 +129,7 @@ const DIR = path.resolve(__dirname, CFG.dataDir || './data');
 const BLOBS = path.join(DIR, 'blobs');
 const VERSIONS = path.join(DIR, 'versions');
 const TMP = path.join(DIR, 'tmp');
+const SEARCH_INDEX_DIR = path.join(DIR, 'search-index');
 const DBF = path.join(DIR, 'db.json');
 const DB_LOCK_FILE = path.join(DIR, 'db-write.lock');
 const DB_TXN_FILE = path.join(DIR, 'db-transaction.json');
@@ -131,6 +138,7 @@ const DAV_LOCKS_FILE = path.join(DIR, 'dav-locks.json');
 fs.mkdirSync(BLOBS, { recursive: true });
 fs.mkdirSync(VERSIONS, { recursive: true });
 fs.mkdirSync(TMP, { recursive: true });
+fs.mkdirSync(SEARCH_INDEX_DIR, { recursive: true });
 
 /* 轻量审计日志：只记录元数据，不记录请求正文、令牌、Cookie 或文件内容。 */
 function auditRecord(entry){
@@ -217,6 +225,7 @@ function normalizeDatabase(raw){
   if (!value.users || typeof value.users !== 'object' || Array.isArray(value.users)) value.users = {};
   if (!value.tomb || typeof value.tomb !== 'object' || Array.isArray(value.tomb)) value.tomb = {};
   if (!value.hashIndex || typeof value.hashIndex !== 'object' || Array.isArray(value.hashIndex)) value.hashIndex = {};
+  if (!value.activity || typeof value.activity !== 'object' || Array.isArray(value.activity)) value.activity = {};
   if (!value.tombOwners || typeof value.tombOwners !== 'object' || Array.isArray(value.tombOwners)) value.tombOwners = {};
   if (!value.spaceRev || typeof value.spaceRev !== 'object' || Array.isArray(value.spaceRev)) value.spaceRev = {};
   if (!value.spaceFloorRev || typeof value.spaceFloorRev !== 'object' || Array.isArray(value.spaceFloorRev)) value.spaceFloorRev = {};
@@ -243,6 +252,7 @@ if (!db.hashIndex || typeof db.hashIndex !== 'object' || Array.isArray(db.hashIn
 if (!db.tombOwners || typeof db.tombOwners !== 'object' || Array.isArray(db.tombOwners)) db.tombOwners = {};
 if (!db.spaceRev || typeof db.spaceRev !== 'object' || Array.isArray(db.spaceRev)) db.spaceRev = {};
 if (!db.spaceFloorRev || typeof db.spaceFloorRev !== 'object' || Array.isArray(db.spaceFloorRev)) db.spaceFloorRev = {};
+if (!db.activity || typeof db.activity !== 'object' || Array.isArray(db.activity)) db.activity = {};
 // E24: migrate the former shared workspace into the administrator's personal root.
 // New accounts receive isolated ownership; existing records are never reassigned to a member.
 let ownershipMigrationDirty = false;
@@ -728,6 +738,66 @@ const shares = () => db.shares;
 const ownerOf = principal => String((principal && principal.id) || 'admin');
 const itemOwnedBy = (it, ownerId) => !!it && String(it.ownerId || 'admin') === String(ownerId || 'admin');
 const ownerItems = ownerId => Object.values(db.items).filter(it => itemOwnedBy(it, ownerId));
+/* E49 流转账本：按账户隔离的操作流水，只记元数据；不写入文件正文、留言正文、提取码或令牌。 */
+function activityCategory(type){
+  if(type==='trash'||type==='restore'||type==='delete') return 'trash';
+  if(type==='share_create'||type==='share_update'||type==='share_revoke'||type==='comment'||type==='comment_delete') return 'share';
+  if(type==='version_restore'||type==='version_delete') return 'version';
+  return 'file';
+}
+function activityClean(value, max=120){
+  return String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+function recordActivity(ownerId, type, info={}){
+  if(PUBLIC_MODE) return null; // 公共投递版不保留账户流转账本
+  const scope=String(ownerId || 'admin');
+  if(!db.activity || typeof db.activity !== 'object' || Array.isArray(db.activity)) db.activity={};
+  const list=Array.isArray(db.activity[scope]) ? db.activity[scope] : [];
+  const t=activityClean(type || 'update', 32) || 'update';
+  const entry={
+    id:'ac' + crypto.randomBytes(8).toString('hex'),
+    at:new Date().toISOString(),
+    type:t,
+    category:activityCategory(t),
+    actor:activityClean(info.actor || '我', 40) || '我',
+  };
+  if(info.itemId && validId(info.itemId)) entry.itemId=info.itemId;
+  const name=activityClean(info.name, 160); if(name) entry.name=name;
+  const kind=activityClean(info.kind, 24); if(kind) entry.kind=kind;
+  const size=Number(info.size); if(Number.isFinite(size) && size>=0) entry.size=size;
+  if(info.detail && typeof info.detail === 'object' && !Array.isArray(info.detail)){
+    const detail={};
+    for(const [key, value] of Object.entries(info.detail)){
+      if(!/^[a-zA-Z][a-zA-Z0-9]{0,23}$/.test(key)) continue;
+      if(typeof value === 'string') detail[key]=activityClean(value, 120);
+      else if(typeof value === 'number' && Number.isFinite(value)) detail[key]=value;
+      else if(typeof value === 'boolean') detail[key]=value;
+    }
+    if(Object.keys(detail).length) entry.detail=detail;
+  }
+  list.unshift(entry);
+  db.activity[scope]=list.slice(0, ACTIVITY_MAX);
+  return entry;
+}
+function activityForOwner(ownerId){
+  const scope=String(ownerId || 'admin');
+  const list=Array.isArray(db.activity && db.activity[scope]) ? db.activity[scope] : [];
+  return list.filter(e => e && typeof e === 'object' && typeof e.id === 'string' && typeof e.at === 'string' && typeof e.type === 'string')
+    .map(e => ({ ...e, category:activityCategory(e.type) }));
+}
+function activityStats(list){
+  const now=Date.now();
+  const dayStart=new Date(); dayStart.setHours(0,0,0,0);
+  const weekStart=now - 7 * 86400000;
+  const stats={ total:list.length, today:0, week:0, byCategory:{ file:0, trash:0, share:0, version:0 } };
+  for(const e of list){
+    const t=Date.parse(e.at) || 0;
+    if(t >= dayStart.getTime()) stats.today++;
+    if(t >= weekStart) stats.week++;
+    if(stats.byCategory[e.category] != null) stats.byCategory[e.category]++;
+  }
+  return stats;
+}
 /* E42：存储不变量审计。只返回聚合计数，不暴露成员文件名或内容。 */
 function auditSpaceInvariants(){
   const known=new Set(['admin','public',String(CFG.publicOwner||'public'),...Object.keys(db.users||{})]);
@@ -804,6 +874,7 @@ const pub = it => {
 };
 const fails = new Map();                                   // ip → 近 60 秒内的失败时间戳
 const shareFails = new Map();                              // 分享 slug → 近 10 分钟提取码失败时间戳
+const shareCommentHits = new Map();                        // ip → 近 60 秒留言时间戳（限速）
 /* 失败表防内存膨胀：定时清除已过窗口的键 */
 setInterval(() => {
   const now = Date.now();
@@ -814,6 +885,10 @@ setInterval(() => {
   for (const [slug, list] of shareFails){
     const kept = list.filter(t => now - t < 600000);
     if (kept.length) shareFails.set(slug, kept); else shareFails.delete(slug);
+  }
+  for (const [ip, list] of shareCommentHits){
+    const kept = list.filter(t => now - t < 60000);
+    if (kept.length) shareCommentHits.set(ip, kept); else shareCommentHits.delete(ip);
   }
 }, 5 * 60 * 1000).unref();
 const safe = s => String(s).replace(/[^\w.-]/g, '_');                    // 文件系统 id 净化
@@ -2112,6 +2187,50 @@ function serveIndex(req, res){
   res.end(html);
 }
 
+/* ── 官网宣传页（公开静态页；两版共用，不注入令牌） ───── */
+const LANDING = path.join(__dirname, 'landing.html');
+let landingCache = { mtime:0, html:null, buf:null, br:null, etag:null };
+function serveLanding(req, res){
+  let st;
+  try{ st = fs.statSync(LANDING); }
+  catch(e){ return send(res, 404, { error: 'landing.html not found' }); }
+  if (landingCache.mtime !== st.mtimeMs || landingCache.html == null){
+    const html = fs.readFileSync(LANDING, 'utf8');
+    landingCache = {
+      mtime: st.mtimeMs, html,
+      buf: zlib.gzipSync(Buffer.from(html), { level: 9 }),
+      br: zlib.brotliCompressSync(Buffer.from(html), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }),
+      etag: '"' + crypto.createHash('md5').update(html).digest('hex').slice(0, 20) + '"',
+    };
+  }
+  const headers = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'ETag': landingCache.etag,
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Vary': 'Accept-Encoding',
+  };
+  const inm = String((req && req.headers && req.headers['if-none-match']) || '');
+  if (inm && inm === landingCache.etag){
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  const accept = String((req && req.headers && req.headers['accept-encoding']) || '');
+  if (/\bbr\b/i.test(accept) && landingCache.br){
+    res.writeHead(200, Object.assign({}, headers, { 'Content-Encoding': 'br', 'Content-Length': landingCache.br.length }));
+    return res.end(landingCache.br);
+  }
+  if (/\bgzip\b/i.test(accept) && Buffer.byteLength(landingCache.html) > 1024){
+    res.writeHead(200, Object.assign({}, headers, { 'Content-Encoding': 'gzip', 'Content-Length': landingCache.buf.length }));
+    return res.end(landingCache.buf);
+  }
+  res.writeHead(200, headers);
+  res.end(landingCache.html);
+}
+
 /* ── 内容输出（Range / 下载头 / 防脚本执行） ──────────── */
 function serveBlob(req, res, id, download, nameHint, etagHint){
   const f = path.join(BLOBS, safe(id));
@@ -2360,6 +2479,161 @@ async function mergeParts(id, meta, ownerId='admin'){
   return size;
 }
 
+/* ── E47 搜索 4.0：按 owner 隔离的持久化文本索引 ───────── */
+/* 索引是派生数据：不存文件名/路径，仅缓存可检索正文与内容版本签名；
+   名称/路径每次实时从 db 计算，因此重命名立即可搜且不会跨租户泄漏。 */
+const SEARCH_INDEX_VERSION = 1;
+const searchIndexCache = { file:'', sig:'', data:null };
+const searchIndexInflight = new Map();
+let searchIndexLastCorrupt = false;
+function searchIndexFile(ownerId){
+  const key = crypto.createHash('sha256').update('search-index\n' + String(ownerId || 'admin')).digest('hex').slice(0, 24);
+  return path.join(SEARCH_INDEX_DIR, key + '.json');
+}
+function emptySearchIndex(){ return { version:SEARCH_INDEX_VERSION, updatedAt:null, docs:{} }; }
+function searchIndexEntrySig(it){ return String(it._rev != null ? it._rev : (it.modified || '')) + ':' + Number(it.size || 0) + ':' + String(it.mime || '').slice(0, 128); }
+function isSearchableText(it){
+  if (!it || it.kind === 'folder' || !it.hasContent) return false;
+  return it.kind === 'text' || /(text|json|xml|javascript|csv|markdown)/i.test(it.mime || '') ||
+    /\.(txt|md|markdown|csv|json|js|ts|jsx|tsx|css|html|xml|svg|ya?ml|log|ini|sql|py|java|c|cc|cpp|go|rs|sh|vue|php|rb|toml|conf)$/i.test(it.name || '');
+}
+function decodeSearchText(buf){
+  if (!buf || !buf.length) return '';
+  let text = buf.toString('utf8');
+  if (text.includes('\uFFFD') && buf.length > 0){
+    const t16 = buf.toString('utf16le');
+    if (!t16.includes('\uFFFD')) text = t16;
+  }
+  return text;
+}
+function readSearchTextFile(abs){
+  let st;
+  try{ st = fs.statSync(abs); }catch(e){ return null; }
+  if (!st.isFile()) return null;
+  const n = Math.min(st.size, SEARCH_INDEX_MAX);
+  if (!n) return { text:'', truncated:false };
+  const buf = Buffer.alloc(n);
+  const fd = fs.openSync(abs, 'r');
+  try{ fs.readSync(fd, buf, 0, n, 0); }finally{ try{ fs.closeSync(fd); }catch(e){} }
+  const text = decodeSearchText(buf);
+  // 扩展名/MIME 可能误标；NUL、替换符与控制字符共同拦截二进制。
+  if (text.includes('\u0000')) return null;
+  let replacement = 0, control = 0;
+  for (let i = 0; i < text.length; i++){
+    const c = text.charCodeAt(i);
+    if (c === 0xFFFD) replacement++;
+    else if (c < 9 || (c > 13 && c < 32)) control++;
+  }
+  if (replacement > Math.max(2, text.length * 0.01) || control > buf.length * 0.02) return null;
+  return { text, truncated: st.size > SEARCH_INDEX_MAX };
+}
+function loadSearchIndex(ownerId){
+  const file = searchIndexFile(ownerId);
+  let st;
+  try{ st = fs.statSync(file); }
+  catch(e){
+    if (searchIndexCache.file === file) searchIndexCache.sig = 'missing';
+    return emptySearchIndex();
+  }
+  const sig = `${st.dev}:${st.ino}:${st.size}:${st.mtimeMs}`;
+  if (searchIndexCache.file === file && searchIndexCache.sig === sig && searchIndexCache.data) return searchIndexCache.data;
+  try{
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!raw || raw.version !== SEARCH_INDEX_VERSION || !raw.docs || typeof raw.docs !== 'object' || Array.isArray(raw.docs)) throw new Error('bad index schema');
+    const data = { version:SEARCH_INDEX_VERSION, updatedAt:raw.updatedAt || null, docs:raw.docs };
+    searchIndexCache.file = file; searchIndexCache.sig = sig; searchIndexCache.data = data;
+    return data;
+  }catch(e){
+    // 索引损坏不能影响搜索可用性：丢弃内存视图并由 sync 全量重建（原子覆盖）。
+    searchIndexLastCorrupt = true;
+    searchIndexCache.file = file; searchIndexCache.sig = sig; searchIndexCache.data = null;
+    return emptySearchIndex();
+  }
+}
+function persistSearchIndex(ownerId, idx){
+  const file = searchIndexFile(ownerId);
+  fs.mkdirSync(SEARCH_INDEX_DIR, { recursive:true });
+  idx.version = SEARCH_INDEX_VERSION;
+  idx.updatedAt = new Date().toISOString();
+  atomicWriteFileSync(file, JSON.stringify(idx), 0o600);
+  try{
+    const st = fs.statSync(file);
+    searchIndexCache.file = file; searchIndexCache.sig = `${st.dev}:${st.ino}:${st.size}:${st.mtimeMs}`; searchIndexCache.data = idx;
+  }catch(e){ searchIndexCache.file = ''; searchIndexCache.data = null; }
+}
+function doSyncSearchIndex(ownerId, force){
+  searchIndexLastCorrupt = false;
+  const idx = loadSearchIndex(ownerId);
+  const recovered = searchIndexLastCorrupt;
+  const items = Object.values(db.items).filter(it => itemOwnedBy(it, ownerId));
+  const live = new Set(items.map(it => it.id));
+  let changed = recovered || !fs.existsSync(searchIndexFile(ownerId));
+  let pruned = 0, scanned = 0, reused = 0;
+  for (const id of Object.keys(idx.docs)){
+    if (!live.has(id)){ delete idx.docs[id]; pruned++; changed = true; }
+  }
+  for (const it of items){
+    if (!isSearchableText(it)){
+      if (idx.docs[it.id]){ delete idx.docs[it.id]; pruned++; changed = true; }
+      continue;
+    }
+    const sig = searchIndexEntrySig(it);
+    const prev = idx.docs[it.id];
+    if (!force && prev && prev.sig === sig && typeof prev.text === 'string'){ reused++; continue; }
+    const abs = path.join(BLOBS, safe(it.id));
+    const read = readSearchTextFile(abs);
+    if (!read){
+      if (idx.docs[it.id]){ delete idx.docs[it.id]; pruned++; changed = true; }
+      continue;
+    }
+    idx.docs[it.id] = { sig, size: Number(it.size || 0), bytes: Buffer.byteLength(read.text), truncated: !!read.truncated, text: read.text };
+    scanned++; changed = true;
+  }
+  if (changed) persistSearchIndex(ownerId, idx);
+  return { index:idx, stats:{ scanned, reused, pruned, recovered, changed } };
+}
+async function syncSearchIndex(ownerId, opts={}){
+  const key = String(ownerId || 'admin');
+  const prev = searchIndexInflight.get(key) || Promise.resolve();
+  const run = prev.catch(() => {}).then(() => doSyncSearchIndex(key, !!opts.force));
+  searchIndexInflight.set(key, run);
+  try{ return await run; }
+  finally{ if (searchIndexInflight.get(key) === run) searchIndexInflight.delete(key); }
+}
+function searchIndexSummary(ownerId, idx){
+  const data = idx || loadSearchIndex(ownerId);
+  let docs = 0, indexedBytes = 0, truncatedDocs = 0;
+  for (const e of Object.values(data.docs || {})){
+    docs++; indexedBytes += Number(e.bytes) || Buffer.byteLength(String(e.text || '')); if (e.truncated) truncatedDocs++;
+  }
+  let indexBytes = 0;
+  try{ indexBytes = fs.statSync(searchIndexFile(ownerId)).size; }catch(e){}
+  return { version:SEARCH_INDEX_VERSION, docs, indexedBytes, truncatedDocs, indexBytes, limitBytes:SEARCH_INDEX_MAX, updatedAt:data.updatedAt || null };
+}
+function computeSnippetRanges(snippet, terms){
+  const raw = String(snippet || ''), low = raw.toLocaleLowerCase();
+  const spans = [];
+  for (const term of (terms || [])){
+    const t = String(term || '').toLocaleLowerCase();
+    if (!t) continue;
+    let from = 0;
+    while (spans.length < 80){
+      const at = low.indexOf(t, from);
+      if (at < 0) break;
+      spans.push([at, at + t.length]);
+      from = at + t.length;
+    }
+  }
+  spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const merged = [];
+  for (const span of spans){
+    const last = merged[merged.length - 1];
+    if (last && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
+    else merged.push(span.slice());
+  }
+  return merged;
+}
+
 /* ── 主服务 ───────────────────────────────────────────── */
 async function handleRequest(req, res) {
   res.setHeader('Access-Control-Allow-Origin', ORIGIN);
@@ -2385,10 +2659,20 @@ async function handleRequest(req, res) {
     ok: true, name: 'yunshu', version: 8,
     accessMode: ACCESS_MODE, publicMode: PUBLIC_MODE, publicName: PUBLIC_NAME,
     uptime: Math.round(process.uptime()),
-    features: { dedup: true, zip: true, share: true, incremental: true, range: true, resume: true, personalSpaces:!PUBLIC_MODE, publicDrop:PUBLIC_MODE, downloadQueue:true, durableDownloads:true, rangeDownloads:true, downloadAck:true },
+    features: { dedup: true, zip: true, share: true, incremental: true, range: true, resume: true, personalSpaces:!PUBLIC_MODE, publicDrop:PUBLIC_MODE, downloadQueue:true, durableDownloads:true, rangeDownloads:true, downloadAck:true, searchIndex:true, searchHighlight:true, shareComments:true, transferControls:true, downloadQueuePrune:true, searchRebuild:true, activityLedger:!PUBLIC_MODE, activityFilters:!PUBLIC_MODE, activityClear:!PUBLIC_MODE },
   });
 
   if (p[0] === 's' && p[1] && (req.method === 'GET' || req.method === 'POST')){
+    /* E53: 浏览器直接打开 /s/<slug>（或 /s/<slug>/view）时跳转到真人分享页；
+       JSON API 客户端（Accept 不含 text/html）仍得到原有 JSON 内容。 */
+    if (req.method === 'GET' && ((p.length === 2 && /text\/html/i.test(String(req.headers.accept || ''))) || (p.length === 3 && p[2] === 'view'))){
+      const qs = new URLSearchParams();
+      qs.set('share', p[1]);
+      const codeParam = u.searchParams.get('code');
+      if (codeParam) qs.set('code', codeParam);
+      res.writeHead(302, { Location: '/?' + qs.toString(), 'Cache-Control': 'no-store', 'Vary': 'Accept' });
+      return res.end();
+    }
     if (!validShareSlug(p[1])) return send(res,404,{error:'分享不存在或已过期'});
     const shSlug = p[1];
     let sh = shareValid(shares()[shSlug]);
@@ -2429,14 +2713,63 @@ async function handleRequest(req, res) {
       }));
       const dropTarget = sh.perm === 'drop' && Array.isArray(sh.ids) && sh.ids.length === 1 && db.items[sh.ids[0]]
         ? { id: sh.ids[0], name: db.items[sh.ids[0]].name } : null;
+      const commentsEnabled = sh.perm !== 'drop' && sh.allowComments !== false;
+      const commentCount = Array.isArray(sh.comments) ? sh.comments.length : 0;
+      const comments = commentsEnabled ? (Array.isArray(sh.comments) ? sh.comments.slice(-100) : []) : [];
       return send(res, 200, {
         slug: sh.slug, name: sh.name || '云枢分享', perm: sh.perm || 'download',
         codeRequired: !!sh.code, expires: sh.expires || null,
         accessCount: access.count, maxAccess: access.max,
         remaining: access.max > 0 ? Math.max(0, access.max - access.count) : null,
         drop: sh.perm === 'drop', dropTarget, dropMaxBytes: Math.min(MAX_FILE, 64 * 1024 * 1024),
+        commentsEnabled, comments, commentCount,
         items,
       });
+    }
+    /* E47 分享留言：访客可在查看/下载分享页留言；投递分享与已关闭留言的分享拒绝。 */
+    if (p[2] === 'comments' && req.method === 'POST' && p.length === 3){
+      if (sh.perm === 'drop') return send(res, 403, { error:'该分享不支持留言', code:'comments-disabled' });
+      if (sh.allowComments === false) return send(res, 403, { error:'分享者已关闭留言', code:'comments-disabled' });
+      if (!/application\/json/i.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error:'expecting application/json' });
+      const ipc = req.socket.remoteAddress || '?', nowc = Date.now();
+      const hits = (shareCommentHits.get(ipc) || []).filter(t => nowc - t < 60000);
+      if (hits.length >= 30) return send(res, 429, { error:'留言过于频繁，请稍后再试' });
+      shareCommentHits.set(ipc, [...hits, nowc]);
+      let r;
+      try{ r = JSON.parse((await body(req, 16 * 1024)).toString('utf8')) || {}; }
+      catch(e){ return send(res, e && e.code === 413 ? 413 : 400, { error:'留言格式无效' }); }
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return send(res, 400, { error:'留言格式无效' });
+      let name = String(r.name || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+      const text = String(r.text || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
+      if ([...name].length > 40) name = [...name].slice(0, 40).join('');
+      if (!name) name = '访客';
+      const len = [...text].length;
+      if (!len) return send(res, 400, { error:'留言内容不能为空' });
+      if (len > 500) return send(res, 400, { error:'留言内容不能超过 500 字' });
+      let saved = null, count = 0;
+      try{
+        await withDbWriteLock(() => {
+          const live = db.shares[shSlug];
+          if (!shareValid(live)) throw Object.assign(new Error('分享不存在或已过期'), { code:404 });
+          if (live.perm === 'drop') throw Object.assign(new Error('该分享不支持留言'), { code:403 });
+          if (live.allowComments === false) throw Object.assign(new Error('分享者已关闭留言'), { code:403 });
+          if (!Array.isArray(live.comments)) live.comments = [];
+          if (live.comments.length >= 500) throw Object.assign(new Error('留言数量已达上限'), { code:409 });
+          const comment = { id:'sc' + crypto.randomBytes(8).toString('hex'), name, text, created:new Date().toISOString() };
+          live.comments.push(comment);
+          const ownerId = String(live.ownerId || 'admin');
+          const firstItem = Array.isArray(live.ids) && live.ids.length === 1 ? db.items[live.ids[0]] : null;
+          recordActivity(ownerId, 'comment', {
+            actor:name, ...(Array.isArray(live.ids) && live.ids.length === 1 ? { itemId:live.ids[0] } : {}),
+            name:live.name || (firstItem ? firstItem.name : '分享链接'),
+            kind:firstItem ? firstItem.kind : 'share',
+            detail:{ commentId:comment.id, chars:len, perm:live.perm || 'download' },
+          });
+          save(); saved = comment; count = live.comments.length;
+        });
+      }catch(e){ return send(res, e && e.code ? e.code : 500, { error:String(e.message || '留言失败') }); }
+      auditRecord({ actor:'share:' + shSlug, method:'SHARE_COMMENT', path:'/s/' + shSlug + '/comments', status:201, owner:String(sh.ownerId || 'admin'), chars:len });
+      return send(res, 201, { ok:true, comment:saved, commentCount:count });
     }
     /* E43: 投递链接只接收文件，不返回分享内文件列表；大小上限 64MB。 */
     if (p[2] === 'upload' && req.method === 'POST'){
@@ -2484,6 +2817,10 @@ async function handleRequest(req, res) {
             size:buf.length, modified:new Date().toISOString(), owner:'我', hasContent:true,
             mime:mimeOf(finalName), _rev:bumpRevision(owner),
           };
+          recordActivity(owner, 'upload', {
+            actor:'投递访客', itemId:id, name:finalName, kind:db.items[id].kind, size:buf.length,
+            detail:{ via:'drop', folder:liveFolder.name },
+          });
           save();
           auditRecord({actor:'share:' + shSlug,method:'SHARE_DROP_UPLOAD',path:'/s/' + shSlug + '/upload',status:201,owner,size:buf.length});
         });
@@ -2493,6 +2830,55 @@ async function handleRequest(req, res) {
       }
       setImmediate(() => indexHash(id));
       return send(res, 201, { ok:true, name:finalName, size:buf.length });
+    }
+    /* E54：访客整包下载。复用既有零依赖 zipWrite 流式输出，按分享内相对路径归档；
+       沿用提取码/限速/有效期校验，只读与投递分享不可下载。 */
+    if (p[2] === 'zip' && p.length === 3 && req.method === 'GET'){
+      if ((sh.perm || 'download') !== 'download') return send(res, 403, { error:'该分享仅可在线查看，不能下载' });
+      const ownerId = String(sh.ownerId || 'admin');
+      const used = new Set(), entries = [];
+      let totalBytes = 0, fileCount = 0;
+      const claim = (name, isDir) => {
+        const key = String(name || 'file').replace(/\/+$/, '') || 'file';
+        let cand = key, n = 2;
+        while (used.has(cand)){
+          const slash = key.lastIndexOf('/'), dir = slash >= 0 ? key.slice(0, slash + 1) : '', base = key.slice(slash + 1);
+          const dot = isDir ? -1 : base.lastIndexOf('.');
+          const stem = dot > 0 ? base.slice(0, dot) : base, ext = dot > 0 ? base.slice(dot) : '';
+          cand = dir + stem + ' (' + n + ')' + ext; n++;
+        }
+        used.add(cand);
+        return cand;
+      };
+      for (const it of shareItems(sh.slug)){
+        const rel = sharePath(it, ownerId).split('/').filter(Boolean).map(zipName).join('/');
+        const rawName = rel ? rel + '/' + zipName(it.name) : zipName(it.name);
+        if (it.kind === 'folder'){
+          if (entries.length >= 10000) return send(res, 413, { error:'分享内容条目过多，无法打包' });
+          entries.push({ name: claim(rawName, true), isDir:true, mtime:new Date(it.modified || Date.now()) });
+          continue;
+        }
+        const abs = path.join(BLOBS, safe(it.id));
+        if (!it.hasContent || !fs.existsSync(abs)) continue;
+        let st; try{ st = fs.statSync(abs); }catch(e){ continue; }
+        if (!st.isFile()) continue;
+        totalBytes += st.size;
+        if (totalBytes > ZIP_LIMIT) return send(res, 413, { error:'打包内容超过 ZIP 大小限制' });
+        if (entries.length >= 10000) return send(res, 413, { error:'分享内容条目过多，无法打包' });
+        entries.push({ name: claim(rawName, false), isDir:false, abs, size:st.size, mtime:new Date(it.modified || Date.now()) });
+        fileCount++;
+      }
+      if (!fileCount) return send(res, 404, { error:'没有可下载的文件内容' });
+      const zipFileName = (zipName(String(sh.name || '云枢分享').trim() || '云枢分享').replace(/\.zip$/i, '') || '云枢分享') + '.zip';
+      res.writeHead(200, {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(zipFileName),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      try{ await zipWrite(res, entries); }
+      catch(e){ try{ res.destroy(e); }catch(_){} }
+      return;
     }
     if (p[2] === 'content' && p[3]){
       if (!validId(p[3])) return send(res,404,{error:'not found'});
@@ -2734,6 +3120,10 @@ async function handleRequest(req, res) {
     if (!CFG.serveStatic) return send(res, 404, { error: 'not found' });
     return serveIndex(req, res);
   }
+  if (['landing','landing.html','site'].includes(p[0]) && !p[1] && req.method === 'GET'){
+    if (!CFG.serveStatic) return send(res, 404, { error: 'not found' });
+    return serveLanding(req, res);
+  }
   if (p[0] === 'favicon.ico') return send(res, 204);
   /* PWA：manifest 与图标（公开） */
   if (p[0] === 'manifest.json' && req.method === 'GET'){
@@ -2815,6 +3205,21 @@ async function handleRequest(req, res) {
     /* ── E30 持久化下载队列 ── */
     if(p[0]==='downloads'){
       if(p[1] && !validId(p[1])) return send(res,404,{error:'download job not found'});
+      /* E47：仅清理当前账户已结束（完成/取消/失败）的任务，活动任务与快照不受影响。 */
+      if(p.length===2 && p[1]==='prune' && req.method==='POST'){
+        let removed=0;
+        for(const [id,job] of [...downloadJobs]){
+          if(String(job.ownerId)!==ownerId) continue;
+          if(!['completed','cancelled','failed'].includes(job.status)) continue;
+          downloadJobs.delete(id);
+          try{fs.unlinkSync(downloadPayloadPath(id));}catch(e){}
+          removed++;
+        }
+        if(removed) saveDownloadJobs();
+        const remaining=[...downloadJobs.values()].filter(j=>String(j.ownerId)===ownerId&&Number(j.expires)>Date.now()).length;
+        auditRecord({actor:req._principal.username,method:'DOWNLOAD_PRUNE',path:'/downloads/prune',status:200,removed,remaining});
+        return send(res,200,{ok:true,removed,remaining});
+      }
       if(p.length===1 && req.method==='GET'){
         const jobs=[...downloadJobs.values()].filter(j=>String(j.ownerId)===ownerId&&Number(j.expires)>Date.now()).sort((a,b)=>b.created-a.created).map(downloadPublic);
         return send(res,200,{jobs,limit:DOWNLOAD_MAX_PER_OWNER});
@@ -3151,7 +3556,54 @@ async function handleRequest(req, res) {
         },
       });
     }
-    /* ── 服务端文件搜索：名称 / 路径 / 小型文本文件内容 ───── */
+    /* ── E47 搜索索引统计 / 全量重建（仅当前账户空间） ───── */
+    /* ── E49 流转账本：当前账户空间的操作流水与汇总 ───────── */
+    if (p[0] === 'activity' && p.length === 1 && (req.method === 'GET' || req.method === 'DELETE') && PUBLIC_MODE){
+      return send(res, 404, { error: 'public mode does not expose activity ledger' });
+    }
+    if (p[0] === 'activity' && p.length === 1 && req.method === 'GET'){
+      const all=activityForOwner(ownerId);
+      const stats=activityStats(all);
+      const category=String(u.searchParams.get('category') || 'all');
+      if(!['all','file','trash','share','version'].includes(category)) return send(res,400,{error:'bad category'});
+      const q=activityClean(u.searchParams.get('q') || '', 60).toLocaleLowerCase();
+      const itemId=String(u.searchParams.get('itemId') || '');
+      if(itemId && !validId(itemId)) return send(res,400,{error:'bad itemId'});
+      const limit=Math.max(1,Math.min(100,Math.floor(Number(u.searchParams.get('limit')) || 30)));
+      const offset=Math.max(0,Math.floor(Number(u.searchParams.get('offset')) || 0));
+      let rows=all;
+      if(category !== 'all') rows=rows.filter(e => e.category === category);
+      if(itemId) rows=rows.filter(e => e.itemId === itemId);
+      if(q) rows=rows.filter(e =>
+        (String(e.name || '') + ' ' + String(e.actor || '') + ' ' + String(e.type || '')).toLocaleLowerCase().includes(q) ||
+        Object.values(e.detail || {}).some(v => String(v).toLocaleLowerCase().includes(q))
+      );
+      const total=rows.length;
+      const page=rows.slice(offset, offset + limit);
+      return send(res,200,{
+        items:page, total, offset, limit, hasMore:offset + page.length < total,
+        category, q, stats, maxEntries:ACTIVITY_MAX, categories:['file','trash','share','version'],
+      });
+    }
+    if (p[0] === 'activity' && p.length === 1 && req.method === 'DELETE'){
+      const cleared=activityForOwner(ownerId).length;
+      db.activity[ownerId]=[];
+      save();
+      auditRecord({ actor:req._principal.username, method:'ACTIVITY_CLEAR', path:'/activity', status:200, cleared });
+      return send(res,200,{ ok:true, cleared });
+    }
+
+    if (p[0] === 'search' && p[1] === 'stats' && p.length === 2 && req.method === 'GET'){
+      const summary = searchIndexSummary(ownerId);
+      const eligible = Object.values(db.items).filter(it => itemOwnedBy(it, ownerId) && isSearchableText(it)).length;
+      return send(res, 200, { ...summary, eligibleTextFiles: eligible });
+    }
+    if (p[0] === 'search' && p[1] === 'reindex' && p.length === 2 && req.method === 'POST'){
+      const r = await syncSearchIndex(ownerId, { force:true });
+      return send(res, 200, { ok:true, ...searchIndexSummary(ownerId, r.index), scanned:r.stats.scanned, pruned:r.stats.pruned });
+    }
+
+    /* ── 服务端文件搜索：名称 / 路径 / 持久化文本索引 ─────── */
     if (p[0] === 'search' && req.method === 'GET'){
       const rawQuery = String(u.searchParams.get('q') || '').trim().slice(0, 120);
       const query = rawQuery.toLocaleLowerCase();
@@ -3199,6 +3651,11 @@ async function handleRequest(req, res) {
         return true;
       };
       const includeTrashed = u.searchParams.get('includeTrashed') === '1';
+      let indexSync = null, indexDocs = {};
+      if (terms.length){
+        indexSync = await syncSearchIndex(ownerId);
+        indexDocs = indexSync.index.docs || {};
+      }
       const matches = [];
       const pathOf = it => {
         const names = [it.name], seen = new Set([it.id]); let parent = it.parent;
@@ -3206,17 +3663,6 @@ async function handleRequest(req, res) {
           seen.add(parent); const p0 = db.items[parent]; if (!p0 || !itemOwnedBy(p0, ownerId)) break; names.unshift(p0.name); parent = p0.parent;
         }
         return names.join(' / ');
-      };
-      const looksText = (buf, text) => {
-        if (!buf.length) return true;
-        if (buf.includes(0)) return false;
-        let replacement = 0, control = 0;
-        for (let i = 0; i < text.length; i++){
-          const c = text.charCodeAt(i);
-          if (c === 0xFFFD) replacement++;
-          else if (c < 9 || (c > 13 && c < 32)) control++;
-        }
-        return replacement <= Math.max(2, text.length * 0.01) && control <= buf.length * 0.02;
       };
       const cleanSnippet = value => String(value || '')
         .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ')
@@ -3230,22 +3676,16 @@ async function handleRequest(req, res) {
         const nameHay = (String(it.name || '') + ' ' + String(it.tag || '')).toLocaleLowerCase();
         const nameMatch = hasTerms ? terms.every(t => nameHay.includes(t)) : true;
         const pathMatch = hasTerms ? terms.every(t => fullPath.includes(t)) : true;
-        let hay = fullPath, rawHay = rawPath, snippet = '', contentMatch = false;
-        const file = path.join(BLOBS, safe(it.id));
-        // 只有名称和路径都没有全量命中时才读正文；路径命中文件夹不再把所有子文件正文读一遍。
-        if (hasTerms && !nameMatch && !pathMatch && it.kind !== 'folder' && fs.existsSync(file) &&
-            (/(text|json|xml|javascript|csv|markdown)/i.test(it.mime || '') || /\.(txt|md|csv|json|js|ts|css|html|xml|svg|ya?ml|log|ini|sql|py|java|sh)$/i.test(it.name))){
-          try{
-            const n = Math.min(fs.statSync(file).size, TEXT_PREVIEW_MAX);
-            const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, 0); fs.closeSync(fd);
-            const text = b.toString('utf8');
-            // 扩展名/MIME 可能误标；用 NUL、替换字符和控制字符再挡一层二进制。
-            if (looksText(b, text)){
-              rawHay += '\n' + text;
-              hay += '\n' + text.toLocaleLowerCase();
-              contentMatch = terms.every(t => hay.includes(t));
-            }
-          }catch(e){}
+        let hay = fullPath, rawHay = rawPath, snippet = '', contentMatch = false, contentOffset = -1;
+        // 只有名称和路径都没有全量命中时才查正文；正文来自增量维护的持久化索引，不再每次读盘。
+        if (hasTerms && !nameMatch && !pathMatch && it.kind !== 'folder'){
+          const entry = indexDocs[it.id];
+          if (entry && typeof entry.text === 'string' && entry.text.length){
+            rawHay = rawPath + '\n' + entry.text;
+            hay = fullPath + '\n' + entry.text.toLocaleLowerCase();
+            contentOffset = fullPath.length + 1;
+            contentMatch = terms.every(t => hay.includes(t));
+          }
         }
         if (!nameMatch && !pathMatch && !contentMatch) continue;
         const match = nameMatch ? 'name' : (pathMatch ? 'path' : 'content');
@@ -3253,28 +3693,31 @@ async function handleRequest(req, res) {
           /* 多词查询时，首词可能只在路径里；必须在正文区间找最早出现的关键词，
              否则会出现 match=content 却没有摘要的“内容命中”空结果。 */
           let idx = -1;
+          const from = contentOffset >= 0 ? contentOffset : fullPath.length;
           for (const t of terms){
-            const at = hay.indexOf(t, fullPath.length);
+            const at = hay.indexOf(t, from);
             if (at >= 0 && (idx < 0 || at < idx)) idx = at;
           }
           if (idx >= 0){
-            let start = Math.max(fullPath.length, idx - 80);
+            let start = Math.max(from, idx - 80);
             let end = Math.min(rawHay.length, idx + 180);
             // 切在词/标点边界，避免摘要从半个单词开始。
-            if (start > fullPath.length){
+            if (start > from){
               const boundary = rawHay.slice(start, idx).search(/[\s，。；、,.;:!?！？]/);
               if (boundary >= 0) start += boundary + 1;
             }
             while (end < rawHay.length && !/[\s，。；、,.;:!?！？]/.test(rawHay[end])) end++;
-            snippet = cleanSnippet((start > fullPath.length ? '…' : '') + rawHay.slice(start, end) + (end < rawHay.length ? '…' : ''));
+            snippet = cleanSnippet((start > from ? '…' : '') + rawHay.slice(start, end) + (end < rawHay.length ? '…' : ''));
           }
         }
-        matches.push({ id:it.id, name:it.name, kind:it.kind, size:it.size || 0, modified:it.modified || '', parent:it.parent || 'root', trashed:!!it.trashed, path:rawPath, snippet, match });
+        const snippetRanges = snippet ? computeSnippetRanges(snippet, terms) : [];
+        matches.push({ id:it.id, name:it.name, kind:it.kind, size:it.size || 0, modified:it.modified || '', parent:it.parent || 'root', trashed:!!it.trashed, path:rawPath, snippet, snippetRanges, match });
       }
       matches.sort((a,b) => (b.modified || '').localeCompare(a.modified || ''));
       const total = matches.length;
       const page = matches.slice(offset, offset + limit);
-      return send(res, 200, { query, total, offset, limit, hasMore: offset + page.length < total, results:page });
+      const indexInfo = indexSync ? { ...searchIndexSummary(ownerId, indexSync.index), scanned:indexSync.stats.scanned, reused:indexSync.stats.reused, pruned:indexSync.stats.pruned, recovered:indexSync.stats.recovered } : null;
+      return send(res, 200, { query, total, offset, limit, hasMore: offset + page.length < total, results:page, index:indexInfo });
     }
 
     /* ── 文件内容预览 ─────────────────────────────────── */
@@ -3334,7 +3777,7 @@ async function handleRequest(req, res) {
     /* 分享管理 */
     if (p[0] === 'shares'){
       if (!p[1] && req.method === 'GET'){
-        return send(res, 200, Object.values(db.shares).filter(s => String(s.ownerId || 'admin') === ownerId).map(s => ({ ...s, itemCount: shareItems(s.slug).length })));
+        return send(res, 200, Object.values(db.shares).filter(s => String(s.ownerId || 'admin') === ownerId).map(s => ({ ...s, itemCount: shareItems(s.slug).length, commentCount: Array.isArray(s.comments) ? s.comments.length : 0 })));
       }
       if (!p[1] && req.method === 'POST'){
         const r = JSON.parse(await body(req)) || {};
@@ -3350,11 +3793,15 @@ async function handleRequest(req, res) {
         const days = r.expiryDays === 0 ? 0 : (Number.isFinite(daysRaw) ? Math.max(1, Math.min(365, Math.floor(daysRaw))) : 7);
         const maxAccessRaw = Number(r.maxAccess);
         const maxAccess = Number.isFinite(maxAccessRaw) ? Math.max(0, Math.min(100000, Math.floor(maxAccessRaw))) : 0;
+        const perm = ['view','download','drop'].includes(r.perm) ? r.perm : 'download';
+        const allowComments = perm === 'drop' ? false : (r.allowComments === undefined ? (prev ? prev.allowComments !== false : true) : r.allowComments !== false);
         db.shares[slug] = {
           ...(prev || {}),
           slug, ownerId, ids,
           code: r.code ? String(r.code).slice(0, 16) : '',
-          perm: ['view','download','drop'].includes(r.perm) ? r.perm : 'download',
+          perm,
+          allowComments,
+          comments: Array.isArray(prev && prev.comments) ? prev.comments : [],
           name: r.name ? String(r.name).slice(0, 80) : '',
           maxAccess,
           accessCount: Number(prev && prev.accessCount) || 0,
@@ -3362,13 +3809,45 @@ async function handleRequest(req, res) {
           created: prev && prev.created || new Date().toISOString(),
           expires: days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null,
         };
+        const savedShare = db.shares[slug];
+        const firstShareItem = ids.length === 1 ? db.items[ids[0]] : null;
+        recordActivity(ownerId, prev ? 'share_update' : 'share_create', {
+          actor:'我',
+          ...(ids.length === 1 ? { itemId:ids[0] } : {}),
+          name: savedShare.name || (firstShareItem ? firstShareItem.name : '分享链接'),
+          kind: firstShareItem ? firstShareItem.kind : 'share',
+          detail:{ perm, allowComments, itemCount:ids.length, maxAccess, expiresDays:days },
+        });
         save();
         return send(res, 201, db.shares[slug]);
       }
-      if (p[1] && req.method === 'DELETE'){
+      if (p[1] && p[2] === 'comments' && p[3] && p.length === 4 && req.method === 'DELETE'){
         if (!validShareSlug(p[1])) return send(res,404,{error:'not found'});
         const share = db.shares[p[1]];
         if (!share || String(share.ownerId || 'admin') !== ownerId) return send(res, 404, { error:'not found' });
+        const list = Array.isArray(share.comments) ? share.comments : [];
+        const ix = list.findIndex(c => c && c.id === p[3]);
+        if (ix < 0) return send(res, 404, { error:'comment not found' });
+        list.splice(ix, 1);
+        recordActivity(ownerId, 'comment_delete', {
+          actor:'我', ...(share.ids && share.ids.length === 1 ? { itemId:share.ids[0] } : {}),
+          name:share.name || ((share.ids && share.ids.length === 1 && db.items[share.ids[0]]) ? db.items[share.ids[0]].name : '分享链接'),
+          kind:'share', detail:{ commentId:p[3] },
+        });
+        save();
+        auditRecord({ actor:req._principal.username, method:'SHARE_COMMENT_DELETE', path:'/shares/' + p[1] + '/comments/' + p[3], status:200 });
+        return send(res, 200, { ok:true, commentCount:list.length });
+      }
+      if (p[1] && p.length === 2 && req.method === 'DELETE'){
+        if (!validShareSlug(p[1])) return send(res,404,{error:'not found'});
+        const share = db.shares[p[1]];
+        if (!share || String(share.ownerId || 'admin') !== ownerId) return send(res, 404, { error:'not found' });
+        const firstShareItem = share.ids && share.ids.length === 1 && db.items[share.ids[0]] ? db.items[share.ids[0]] : null;
+        recordActivity(ownerId, 'share_revoke', {
+          actor:'我', ...(share.ids && share.ids.length === 1 ? { itemId:share.ids[0] } : {}),
+          name:share.name || (firstShareItem ? firstShareItem.name : '分享链接'), kind:firstShareItem ? firstShareItem.kind : 'share',
+          detail:{ itemCount:Array.isArray(share.ids) ? share.ids.length : 0 },
+        });
         delete db.shares[p[1]]; save(); return send(res, 204);
       }
       return send(res, 404, { error: 'not found' });
@@ -3750,6 +4229,11 @@ async function handleRequest(req, res) {
         if (existing && parent !== existing.parent && isWithin(parent, r.id)) return send(res, 409, { error: 'folder cycle' });
         delete r.thumbData; delete r._rev;             // 旧客户端兼容：不再接受内嵌缩略图
         db.items[r.id] = { ...existing, ...r, ownerId, parent, id:r.id, name:r.name, size, modified:r.modified||new Date().toISOString(), _rev: bumpRevision(ownerId) };
+        const saved=db.items[r.id];
+        recordActivity(ownerId, existing ? 'update' : (saved.kind === 'folder' ? 'folder_create' : 'file_create'), {
+          actor:'我', itemId:saved.id, name:saved.name, kind:saved.kind, size:Number(saved.size || 0),
+          ...(existing ? { detail:{ updated:true } } : {}),
+        });
         save();
         res.setHeader('ETag', itemEtag(db.items[r.id]));
         return send(res, existing ? 200 : 201, pub(db.items[r.id]));
@@ -3770,6 +4254,7 @@ async function handleRequest(req, res) {
         const v = Array.isArray(rec.versions) ? rec.versions.find(x => x.id === p[3]) : null;
         if (!source || !v || !fs.existsSync(source)) return send(res, 404, { error:'version not found' });
         const newSize = fs.statSync(source).size;
+        const oldSize = Number(rec.size || 0);
         const snapshotBytes = VERSION_MAX && rec.hasContent && fs.existsSync(path.join(BLOBS, id)) ? Number(rec.size || 0) : 0;
         if (used(id, ownerId) + newSize + snapshotBytes > quotaFor(ownerId)) return send(res, 413, { error:'quota exceeded' });
         const target = path.join(BLOBS, id), temp = target + '.restore.tmp';
@@ -3779,6 +4264,7 @@ async function handleRequest(req, res) {
           fs.renameSync(temp, target);
           rec.size = newSize; rec.hasContent = true; rec.mime = v.mime || rec.mime || mimeOf(rec.name);
           rec.modified = new Date().toISOString(); rec._rev = bumpRevision(ownerId);
+          recordActivity(ownerId, 'version_restore', { actor:'我', itemId:id, name:rec.name, kind:rec.kind, size:newSize, detail:{ versionId:v.id, fromSize:oldSize } });
           save(); setImmediate(() => indexHash(id));
           return send(res, 200, { ok:true, item:pub(rec), restoredVersion:v.id, versions:listVersions(id, rec) });
         }catch(e){ try{ fs.unlinkSync(temp); }catch(e2){}; return send(res, 500, { error:'restore failed: ' + String(e.message || e) }); }
@@ -3788,7 +4274,9 @@ async function handleRequest(req, res) {
         const ix = rec.versions.findIndex(x => x.id === p[3]);
         if (ix < 0) return send(res, 404, { error:'version not found' });
         const f = versionPath(id, p[3]); if (f) try{ fs.unlinkSync(f); }catch(e){}
-        rec.versions.splice(ix, 1); rec._rev = bumpRevision(ownerId); save();
+        rec.versions.splice(ix, 1); rec._rev = bumpRevision(ownerId);
+        recordActivity(ownerId, 'version_delete', { actor:'我', itemId:id, name:rec.name, kind:rec.kind, size:Number(rec.size || 0), detail:{ versionId:p[3] } });
+        save();
         return send(res, 200, { ok:true, versions:listVersions(id, rec) });
       }
       if (p[2] === 'content' && (req.method === 'GET' || req.method === 'HEAD')){
@@ -3924,13 +4412,40 @@ async function handleRequest(req, res) {
           auditRecord({ actor:req._principal.username, method:'SYNC_CONFLICT', path:'/files/'+id, status:409, conflictId:copy.id });
           return send(res,409,{ error:'检测到其他设备已修改此文件，已保留为冲突副本', code:'SYNC_CONFLICT', current:pub(rec), conflictCopy:pub(copy) });
         }
-        db.items[id] = { ...rec, ...upd, id, _rev: bumpRevision(ownerId) };
+        const updated = { ...rec, ...upd, id, _rev: bumpRevision(ownerId) };
+        db.items[id] = updated;
+        const actor = '我';
+        const parentLabel = pid => pid === 'root' ? '我的文件' : ((db.items[pid] && itemOwnedBy(db.items[pid], ownerId)) ? db.items[pid].name : '文件夹');
+        const actBase = { actor, itemId:id, name:updated.name, kind:updated.kind, size:Number(updated.size || 0) };
+        let logged = 0;
+        if (!wasTrashed && upd.trashed === true){ recordActivity(ownerId, 'trash', actBase); logged++; }
+        else if (wasTrashed && upd.trashed === false){ recordActivity(ownerId, 'restore', actBase); logged++; }
+        if (upd.name !== undefined && upd.name !== rec.name){
+          recordActivity(ownerId, 'rename', { ...actBase, detail:{ from:rec.name, to:updated.name } });
+          logged++;
+        }
+        if (upd.parent !== undefined && upd.parent !== rec.parent){
+          recordActivity(ownerId, 'move', { ...actBase, detail:{ from:parentLabel(rec.parent), to:parentLabel(updated.parent) } });
+          logged++;
+        }
+        if (upd.star !== undefined && !!upd.star !== !!rec.star){
+          recordActivity(ownerId, upd.star ? 'star' : 'unstar', { ...actBase, detail:{ on:!!upd.star } });
+          logged++;
+        }
+        if (upd.tag !== undefined && String(upd.tag || '') !== String(rec.tag || '')){
+          recordActivity(ownerId, 'tag', { ...actBase, detail:{ tag:String(updated.tag || '') } });
+          logged++;
+        }
+        if (!logged && upd.name === undefined && upd.parent === undefined && upd.star === undefined && upd.tag === undefined && upd.trashed === undefined && upd.size !== undefined && Number(upd.size) !== Number(rec.size || 0)){
+          recordActivity(ownerId, 'update', actBase);
+        }
         save();
         res.setHeader('ETag', itemEtag(db.items[id]));
         return send(res, 200, pub(db.items[id]));
       }
       if (!p[2] && req.method === 'DELETE'){
         if (!rec) return send(res, 204);
+        recordActivity(ownerId, 'delete', { actor:'我', itemId:id, name:rec.name, kind:rec.kind, size:Number(rec.size || 0) });
         deleteTree(id);
         save();
         return send(res, 204);
@@ -4006,6 +4521,9 @@ async function handleRequest(req, res) {
         }
         const merged = await mergeParts(id, meta, ownerId);
         setImmediate(() => indexHash(id));        // 后台建哈希索引，供后续秒传
+        const liveItem = db.items[id] || rec;
+        recordActivity(ownerId, 'upload', { actor:'我', itemId:id, name:liveItem.name, kind:liveItem.kind, size:merged });
+        save();
         return send(res, 200, { ok: true, size: merged, revision:rec._rev, etag:itemEtag(rec) });
       }
     }

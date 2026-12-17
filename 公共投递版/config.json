@@ -28,5 +28,7 @@
   "emailFrom": "",
   "turnstileSiteKey": "",
   "turnstileSecretKey": "",
-  "turnstileVerifyUrl": "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+  "turnstileVerifyUrl": "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+  "searchIndexMaxBytes": 2097152,
+  "activityMaxEntries": 300
 }
