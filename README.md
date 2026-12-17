@@ -2,7 +2,9 @@
 
 # 云枢网盘 · Yunshu Drive
 
-一个开箱即用的双版本私有云盘：同一套 Node.js 后端和单页前端，拆成「账户空间版」与「公共投递版」。
+**Yunshu Drive** is an open-source, zero-dependency, self-hosted private cloud drive and personal cloud storage server written in Node.js. It ships two editions — an account workspace edition and a public dropbox / delivery edition — with WebDAV, file sharing, full-text search, clipboard upload, an activity ledger, a command palette, a responsive landing page, and one-click deployment for Linux, macOS, Windows, NAS, homelab, and Android Termux.
+
+一个开箱即用的双版本私有云盘：同一套 Node.js 后端和单页前端，拆成「账户空间版」与「公共投递版」。可用于自建私有云盘、个人网盘、家庭 NAS 文件服务器或小团队文件投递站。
 
 - **账户空间版**：必须登录；管理员 / 成员独立空间、配额、回收站、分享、WebDAV、审计。
 - **公共投递版**：匿名上传 / 下载的公共空间；不开放后台、导出和 WebDAV。
@@ -154,6 +156,12 @@ bash start-both.sh
 - [E57 账号页与官网动效](docs/releases/E57账号页与官网动效.md)
 - [E57 最终验收](docs/validation/E57_FINAL_VALIDATION.txt)
 - [v1.0.3 发布说明](docs/RELEASE_v1.0.3.md)
+
+## 关键词 / Search keywords
+
+私有云盘、自托管网盘、开源网盘、个人网盘、家庭 NAS 文件服务器、Node.js 网盘、WebDAV 网盘、双版本网盘、零依赖、一键部署私有云、文件分享、剪贴板粘贴上传、全文搜索、流转账本、调阅台、官网宣传页。
+
+self-hosted cloud drive, private cloud storage, personal cloud server, Node.js file server, WebDAV file server, open-source cloud storage, file sharing, file manager, NAS alternative, homelab file storage, zero-dependency, one-click deploy, clipboard upload, single-page web app.
 
 ## 开源协议
 
