@@ -1,3 +1,5 @@
+Language: 简体中文 (this file) | English: ../en/validation/E43_FINAL_VALIDATION.txt
+
 云枢网盘 E43 最终验收记录
 时间：2026-12-05
 版本：E43 分享访问上限、后台分享治理、传输恢复与 Markdown 预览

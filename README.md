@@ -1,3 +1,5 @@
+**简体中文** | [English](README.en.md)
+
 ![云枢网盘 · v1.1.0 官网宣传页](docs/assets/yunshu-promo-real.png)
 
 # 云枢网盘 · Yunshu Drive

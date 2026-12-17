@@ -1,0 +1,50 @@
+Language: English (this file) | 简体中文: ../../validation/E44_FINAL_VALIDATION.txt
+
+E44 Trash Lifecycle and Operational Cleanup · Final Acceptance
+Date: 2026-12-05
+Project: /home/user/Doubao/chats/38443900363289858/yunshu
+
+1. Automated Testing
+- node tests/e44-trash-lifecycle.js
+  Result: E44 Trash 22/22 passed
+  Coverage: trashedAt write/retain/clear on restore/discarding client-forged values; preview of unexpired items returns 0;
+        directory tree + standalone file aggregation; preview does not leak names or internal IDs; member 403;
+        missing confirm 400; manual cleanup of directories, subfiles, and standalone files; legacy data modified fallback;
+        retention days 0 disables cleanup and deletes nothing; startup sweep after restart performs automatic cleanup.
+- node tests/e43-share-access-drop-admin.js: 24/24 passed
+- node tests/e42-space-integrity-quota.js: 21/21 passed
+- node tests/e41-personal-spaces-config.js: 28/28 passed
+- node tests/e40-email-otp-config.js: 22/22 passed
+- node tests/e39-public-mode.js: 24/24 passed
+- node --check server.js: passed
+- node --check tests/e44-trash-lifecycle.js: passed
+
+2. Browser Acceptance
+- Admin “Storage & Trash” at 1440px: Retention Days, Save Policy, Expired Cleanup, Preview, and Clean Now buttons are all visible.
+- Admin “Storage & Trash” at 390px: input fields and buttons do not overflow; Preview/Clean Now are visible within touch width.
+- Real operation: Preview returned “2 root directories/files, 4 items total, 3 files, 3.5 KB”;
+  after confirmation, it returned “Cleaned 2 root directories/files, 4 items total, 3 files, 3.5 KB”.
+- Screenshots:
+  design_review/e44-admin-trash-desktop.png
+  design_review/e44-admin-trash-preview-desktop.png
+  design_review/e44-admin-trash-preview-mobile.png
+  design_review/e44-admin-trash-done-desktop.png
+
+3. Production E44 Acceptance
+- Production data/db.json before upgrade: 0 trashed entries; startup sweep did not delete normal files.
+- Production restarted: Account Edition 8088 (PID 25598), Public Delivery Edition 8089 (PID 25599); /health is ok on both.
+- Admin login to 8088: GET /admin/trash/preview returned {"retentionDays":30,"enabled":true,"roots":0,"items":0,"files":0,"bytes":0}.
+- Public Edition 8089: GET /admin/trash/preview returns 403; Account Edition returns 401 when not logged in.
+- Production database SHA-256: 31c9773d8e3abd62e048e6abff4a3e0a7a1604c465dcd2a9d1c4f1b4fa9a19ac, identical before and after upgrade.
+- E44 modified files: server.js, index.html, tests/e44-trash-lifecycle.js, docs/releases/E44..., docs/validation/E44..., CHANGELOG.md, README-双版本.md.
+
+4. Boundaries
+- The hourly timer was not tested by waiting a full hour; startup automatic cleanup and manual cleanup both call the same sweep().
+- Physical disk erasure, object storage lifecycle policies, and cross-host shared TMP cleanup coordination were not implemented.
+- Administrators still have permissions on the server filesystem.
+
+5. One-Click Deployment Script
+- Added 一键部署.sh to the package root: generates/reuses the admin token, writes two config files, starts both editions, performs a health check, and prints login information.
+- Tested: --account-port 24628 --public-port 24629 started successfully; status shows running; restart preserves custom ports; the ports stop listening after stop.
+- The generated 运行信息.txt has permissions 0600, and the token can be reused; member and public data directories are separate.
+- systemd mode requires root + systemd; the current test environment is a regular user, so no system-level unit was installed.

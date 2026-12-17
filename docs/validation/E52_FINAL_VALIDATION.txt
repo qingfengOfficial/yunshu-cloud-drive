@@ -1,3 +1,5 @@
+Language: 简体中文 (this file) | English: ../en/validation/E52_FINAL_VALIDATION.txt
+
 云枢网盘 · E52 最终验收记录
 生成时间：2026-12-06（Asia/Shanghai）
 

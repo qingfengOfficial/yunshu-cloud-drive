@@ -89,6 +89,12 @@ section[id]{ scroll-margin-top:84px; }
 .nav-links a:hover{ color:var(--ink); }
 .nav-links a:hover::after{ transform:scaleX(1); }
 .nav-cta{ margin-left:8px; }
+.lang-toggle{
+  margin-left:8px; height:36px; padding:0 12px; border-radius:999px; border:1px solid var(--rule-2);
+  background:rgba(250,245,235,.55); color:var(--ink-2); font-family:var(--mono); font-size:11.5px;
+  letter-spacing:.08em; cursor:pointer; flex:none; transition:color .2s var(--ease), background .2s var(--ease), border-color .2s var(--ease);
+}
+.lang-toggle:hover{ color:var(--ink); border-color:var(--ink-3); background:var(--card); }
 .btn{
   display:inline-flex; align-items:center; justify-content:center; gap:9px; white-space:nowrap;
   padding:11px 18px; border-radius:9px; border:1px solid transparent; cursor:pointer;
@@ -523,7 +529,8 @@ section[id]{ scroll-margin-top:84px; }
 }
 @media (max-width:860px){
   .nav-links, .nav-cta{ display:none; }
-  .menu-toggle{ display:flex; }
+  .lang-toggle{ margin-left:auto; }
+  .menu-toggle{ display:flex; margin-left:0; }
   .mobile-nav.is-open{ display:block; animation:heroFade .24s var(--ease) both; }
   .version-grid{ grid-template-columns:1fr; }
   .version-card + .version-card{ border-left:0; border-top:1px solid rgba(255,255,255,.14); }
@@ -580,6 +587,10 @@ section[id]{ scroll-margin-top:84px; }
   .flow-panel.is-on > *, .faq-item.is-open .faq-a p{ animation:none; }
   .btn-primary::after{ display:none; }
 }
+
+html[data-ys-lang="en"] .closing-card::after{ content:"Y"; }
+.lang-toggle{ white-space:nowrap; }
+
 </style>
 </head>
 <body>
@@ -602,6 +613,7 @@ section[id]{ scroll-margin-top:84px; }
     <a class="btn btn-primary nav-cta" href="/">打开云枢网盘
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
+    <button class="lang-toggle" id="langToggle" type="button" data-ys-lang-toggle data-ys-no-i18n aria-label="Switch to English" title="Switch to English" aria-pressed="false">EN</button>
     <button class="menu-toggle" id="menuToggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobileNav">
       <span></span><span></span><span></span>
     </button>
@@ -1472,6 +1484,197 @@ const reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-moti
   });
 })();
 })();
+</script>
+<script id="ys-i18n-engine">
+/* ==== E60 bilingual engine: runtime DOM translator (zh <-> en) ==== */
+(function(){
+  'use strict';
+  const DICT = {"3 个文件 · 继续中":"3 files · In progress","41% · 已暂停":"41% · Paused","82% · 续传中":"82% · Resuming","Apache-2.0 · 自托管 ·":"Apache-2.0 · Self-hosted ·","ESC 关闭":"ESC to close","Enter 打开":"Enter to open","Node.js 18+ · 零 npm 依赖":"Node.js 18+ · Zero npm dependencies","PWA 可安装":"Installable PWA","Range 下载":"Range downloads","ZIP 在线预览":"ZIP online preview","ZIP 目录":"ZIP contents","© 2026 云枢 YUNSHU · 纸本与夜读，皆有秩序。":"© 2026 Yunshu YUNSHU · Paper and night reading, all in order.","· 公网部署请使用 HTTPS 反向代理并收紧 origin。":"· For public deployments, use an HTTPS reverse proxy and restrict origin.","↑↓ 选择":"↑↓ to select","↓ 下载全部（ZIP）":"↓ Download all (ZIP)","。否则公共版会读取或改写另一版的数据，破坏登录与权限边界。":". Otherwise, the public edition will read or overwrite the other edition's data, breaking login and permission boundaries.","」 · 命中 4 条 · 支持正文摘要高亮":"” · 4 matches · Supports body snippet highlighting","一套程序，两种空间":"One app, two spaces","一扇门收件，":"One door for receiving,","一条顺手的动线，":"One smooth flow,","一间库房归档。":"One vault for archiving.","上传":"Upload","上传队列":"Upload queue","下载权限":"Download permissions","不提供账户、后台管理、导出导入与 WebDAV":"No accounts, admin panel, export/import, or WebDAV","不用离开键盘":"Stay on your keyboard","不能。两版必须使用不同目录：账户版默认":"No. The two editions must use separate directories: the account edition defaults to","不该有的不塞进来。":"Nothing that doesn’t belong.","不需要。服务端是单个 Node.js 文件，前端是一个自包含的 HTML；数据以文件形式落在 dataDir（JSON 元数据、blob 内容与任务快照），要求 Node.js 18 或更高版本，运行前不必执行 npm install。":"No. The server is a single Node.js file and the frontend is a self-contained HTML file; data is stored as files in dataDir (JSON metadata, blob content, and task snapshots). Requires Node.js 18 or later; no need to run npm install before starting.","两版共用同一套程序与界面，按用途选择配置；数据目录必须分开，互不读取。":"Both editions share the same program and interface, with configurations chosen by use case; data directories must be separate and never read each other.","两版可同时启动：":"Both editions can run at the same time:","两种版本":"Two editions","为什么是云枢":"Why Yunshu","主导航":"Main navigation","了解":"Learn more","云":"Y","云枢":"Yunshu","云枢 YUNSHU · 自托管文件空间":"Yunshu YUNSHU · Self-hosted file space","云枢是一套可自托管的":"Yunshu is a self-hostable ","云枢网盘 首页":"Yunshu Drive home","云枢需要安装数据库或 npm 依赖吗？":"Does Yunshu require a database or npm dependencies?","产品界面截图.png":"Product UI screenshot.png","享":"S","享 · 把入口递出去":"Share · Pass the entry along","从存储、检索到分享与留痕，云枢把高频能力做进同一个单文件前端里，不引入 npm 依赖，也不要求额外数据库。":"From storage and search to sharing and audit trails, Yunshu packs the most-used features into a single-file frontend, with no npm dependencies and no additional database.","从投递到归档":"From drop to archive","件在册":"Items on record","传输":"Transfer","体面地递出链接":"Share links with grace","使用流程":"How it works","做过什么，都留有账":"Every action leaves a record","允许留言":"Allow comments","先看见，再决定":"See first, then decide","先说清楚。":"Clear from the start.","免登录收件与下载":"No-login drop and download","全文索引":"Full-text index","全部":"All","公共投递版":"Public Drop edition","公共投递版 · PUBLIC":"Public Drop edition · PUBLIC","公共投递版和账户空间版能共用同一个数据目录吗？":"Can Public Drop edition and Account Space edition share the same data directory?","关闭导航菜单":"Close navigation menu","再看部署":"Deployment, revisited","准备运行目录":"Prepare runtime directory","分享可设置查看、下载或投递权限，并可启用提取码、有效期与访问次数上限；支持访客留言（可关闭）与项目检索筛选。多文件或文件夹分享提供整包 ZIP 下载，只读分享不会出现下载入口；撤销或过期后的链接会进入明确的失效说明页。":"Shares can be set to view, download, or drop permissions, with optional access codes, expiry, and access limits; guest comments (can be disabled) and project search filters are supported. Multi-file or folder shares offer whole-package ZIP downloads, while read-only shares show no download entry; revoked or expired links lead to a clear expiry page.","分享页 2.0":"Share page 2.0","分片上传与断点续传、刷新后恢复队列、同名冲突处理；下载队列可持久化并支持暂停、继续与清理；ZIP 任务可恢复并流式打包。":"Chunked uploads with resumable transfer, queue recovery after refresh, and name-conflict handling; the download queue persists and supports pause, resume, and clearing; ZIP tasks can be resumed and streamed.","分片续传":"Chunked resume","分片续传 · 断点恢复":"Chunked resume · Breakpoint recovery","分片续传与断点恢复":"Chunked resume and breakpoint recovery","即刻调阅":"Instant access","卷宗摘要":"Dossier summary","卷宗摘要、筛选、全文检索":"Dossier summary, filters, full-text search","双版本":"Dual edition","双版本文件空间":"Dual-edition file space","双版本部署":"Dual-edition deployment","只给对方刚刚好的入口":"Just the right entry for them","只需要 Node.js 18 或更高版本，无需 npm install，也无需额外数据库。":"Requires only Node.js 18 or later—no npm install and no extra database.","可检索、可筛选，无匹配时给出清晰空态":"Searchable and filterable, with a clear empty state when nothing matches","同一份 server.js / index.html 通过 accessMode 切换版本，两版数据目录彼此隔离。既能把档案锁在账户里，也能另开一扇只负责收集的窗。":"The same server.js / index.html switches modes via accessMode, with each version's data directory kept separate. Lock files behind an account, or open a separate window just for collecting submissions.","同时启动":"Launch both","后台审计":"Admin audit log","后台管理、成员与配额、邮件验证码、设备会话与安全通知":"Admin panel, members and quotas, email codes, device sessions, and security alerts","启动命令":"Start command","启动所需版本":"Minimum version","响应式移动端":"Responsive mobile","四个不慌不忙的步骤。":"Four calm, unhurried steps.","回到顶部":"Back to top","回收站":"Trash","图片":"Images","在手机上使用体验如何？":"How does it work on mobile?","在整个云盘搜索":"Search across the entire drive","备份完整 data 目录与对应 config.json，并妥善保管其中的凭据与认证状态。源码包附带数据守护工具，可执行校验（verify）、备份（backup）与停服恢复（restore），恢复前需显式确认。":"Back up the entire data directory and its matching config.json, and safeguard the credentials and auth state they contain. The source package includes a data guardian tool for verify, backup, and restore with the service stopped; restore requires explicit confirmation.","复制、剪切、粘贴，复制内容可跨标签页保留；":"Copy, cut, and paste—copied content persists across tabs;","复制命令":"Copy command","大文件也不催人":"Big files, no rush","失效链接进入说明页；只读分享不显示下载入口；提取码错误有明确提示。":"Expired links lead to an explanation page; read-only shares hide the download option; wrong access codes show a clear message.","如何备份与恢复数据？":"How do I back up and restore data?","季度纪要":"Quarterly minutes","季度纪要.md":"Quarterly minutes.md","它不依赖外部数据库或庞杂的框架。一台能跑 Node.js 的机器、一个源码目录，就能拥有自己的文件空间；也可以同时开一扇公共收件窗，让访客免登录投递。":"No external database or bulky framework needed. A machine that runs Node.js and a source directory are all it takes to have your own file space; you can also open a public drop window so guests can submit files without signing in.","完成 · 已入库":"Done · Stored","官网首页":"Official website","封面设计.png":"Cover design.png","工作流":"Workflow","已复制":"Copied","已复制 1 项 · 到目标位置粘贴":"Copied 1 item · Paste at destination","常用快捷键有哪些？":"What are the common shortcuts?","常见问题":"FAQ","年度":"Annual","年度归档 · 对外资料包":"Annual archive · External resource pack","年度报告":"Annual report","年度报告-终稿.pdf":"Annual report-final.pdf","年度报告.pdf":"Annual report.pdf","年度计划纪要.md":"Annual plan notes.md","年度预算表.csv":"Annual budget.csv","开始":"Get started","开放 WebDAV、流转账本、版本记录、导入导出与数据守护":"Open WebDAV, transfer ledger, version history, import/export, and data protection","必须登录；多成员独立空间、配额与角色权限隔离":"Sign-in required; independent spaces for members, with quotas and role-based access isolation","总容量 2.4 GB · 最近改动 12 分钟前":"Total capacity 2.4 GB · Last modified 12 minutes ago","想直接试试？":"Want to try it now?","成员各自有空间，权限清楚":"Each member has their own space with clear permissions","我们相信网盘应当像一间整理得当的档案室：每一份文件有路径、有摘要、有来处。云枢用纸本账簿的视觉语言，把上传、检索、分享与留痕串成一条安静而清晰的动线。":"We believe cloud storage should be like a well-organized archive: every file has a path, a summary, and a traceable origin. Yunshu uses the visual language of paper ledgers to connect upload, search, sharing, and record-keeping into a quiet, clear flow.","我的文件":"My files","我的文件 · 图片 · 822 KB":"My files · Images · 822 KB","我的文件 · 文档 · 512 B":"My files · Documents · 512 B","打开云枢网盘":"Open Yunshu Drive","打开即投递，不必注册":"Open and drop files, no sign-up needed","打开导航菜单":"Open navigation menu","打开或关闭调阅台；选中文件后可用":"Open or close the Command Desk; available after selecting a file","打开浏览器":"Open browser","打开网盘":"Open Drive","打开，":"Open it,","把下一份文件，":"Take the next file,","把散落的文件，":"Bring scattered files","拖拽、粘贴、队列续传":"Drag, paste, and resume transfers from the queue","持久化队列":"Persistent queue","按文件名或路径即时检索，回车直接进入父目录打开详情；也可输入指令切换视图、主题、后台与流转账。无本地命中时顺势转交全盘搜索。":"Search instantly by file name or path, press Enter to open details in the parent folder; or type commands to switch views, themes, backend, and activity log. If there's no local match, it hands off to a full-drive search.","按账户隔离的持久化全文索引，增量更新、损坏自愈、重启复用；默认索引文本前 2 MB，命中处安全高亮摘要区间。":"A persistent full-text index isolated per account, with incremental updates, corruption self-healing, and reuse after restarts; indexes the first 2 MB of text by default and safely highlights summary ranges around matches.","提取码 · 留言 · 整包下载":"Extraction code · Comments · Full-package download","提取码、有效期、访问次数上限、下载或投递权限、访客留言；多文件可检索筛选与整包 ZIP 下载，失效或撤销后进入明确的说明页。":"Extraction codes, expiry, visit limits, download or drop permissions, and guest comments; multiple files can be searched, filtered, and downloaded as one ZIP, and expired or revoked links lead to a clear explanation page.","提取码、留言、整包下载":"Extraction code, comments, full-package download","搜得到，也搜得准":"Findable, and found accurately","搜索 4.0":"Search 4.0","搜索「":"Search “","搜索「年度」":"Search “Annual”","支持":"Supports","收 · 把文件交进来":"Receive · Drop your files here","收进一座有秩序的":"Into an orderly","放进该在的位置。":"Put them where they belong.","文件不是堆在云里，":"Files aren't piled up in the cloud,","文档":"Documents","文档 · 回车跳转":"Document · Enter to jump","文档 · 第 3 段命中":"Document · Match in paragraph 3","无障碍焦点":"Accessibility focus","无需登录，打开网址就能上传、下载、重命名与整理":"No sign-in needed—open the URL to upload, download, rename, and organize","暗色夜读":"Dark night reading","有效期 7 天":"Valid for 7 days","权限可控":"Controllable permissions","枢":"Y","查看完整快捷键。":"View all keyboard shortcuts.","查看部署方式":"View deployment options","档案索引 · 12 件在册":"Archive index · 12 records","档案视图":"Archive view","档案馆。":"archive.","流转账":"Activity log","流转账本":"Activity ledger","流转账本按分类、日期与项目记录最近操作，只记元数据不落正文与提取码；回收站保留天数可调；文件版本可回溯；分享链接可随时撤销。":"The activity ledger records recent actions by category, date, and project, storing only metadata—never content or extraction codes; trash retention days are adjustable; file versions can be restored; share links can be revoked at any time.","灯箱":"Lightbox","然后运行。":"then run it.","照片瀑布流按月份归档并带全屏灯箱；图片、视频、音频、Markdown、文本与压缩包目录都能先预览；列表与网格各自记住目录偏好。":"Photo masonry archives by month with a full-screen lightbox; images, videos, audio, Markdown, text, and archive listings can all be previewed first; list and grid views each remember folder preferences.","照片视图带月份分组与全屏灯箱；ZIP 可列目录并按条目解压下载；Markdown 支持阅读排版。":"Photo view with month grouping and a full-screen lightbox; ZIPs can list contents and extract entries for download; Markdown supports reading typography.","版本记录":"Version history","独立数据目录":"Separate data directories","现场记录-4K.mp4":"Field-notes-4K.mp4","理 · 让档案有秩序":"Organize · Bring order to the archive","界面截图":"UI screenshot","界面针对窄屏做了响应式重排：侧栏改为抽屉、摘要变为卷宗签条、详情抽屉支持拖动手柄；照片灯箱、上传队列与调阅台都有移动端形态。页面还可作为 PWA 安装到主屏幕。":"The interface reflows responsively for narrow screens: the sidebar becomes a drawer, summaries become file tabs, and the details drawer supports a drag handle; the photo lightbox, upload queue, and Command Desk all have mobile layouts. The page can also be installed to the home screen as a PWA.","留痕与找回":"Audit trails and recovery","登录、成员、权限与 WebDAV":"Login, members, permissions, and WebDAV","直接粘贴截图与文件，也支持纯文本生成 .txt；同名冲突可选择保留两份、替换或跳过。":"Paste screenshots and files directly, or turn plain text into .txt; name conflicts can be kept as two copies, replaced, or skipped.","相册与灯箱":"Albums and lightbox","第 2 版预算表已收到，周五前反馈。":"Received Budget v2; feedback by Friday.","类型筛选":"Type filter","纸本与夜读主题":"Paper and night reading themes","纸本档案美学的自托管网盘":"A self-hosted drive with paper-archive aesthetics","纸本档案美学的自托管网盘。账户空间与公共投递双版本，零 npm 依赖，数据留在自己的机器上。":"A self-hosted drive with paper-archive aesthetics. Available in both account-space and public-drop editions, with zero npm dependencies and your data staying on your own machine.","而是放在该在的位置。":"but placed where they belong.","聚焦搜索，":"Focus search,","能力":"Capabilities","能力地图":"Capability map","自动续传":"Auto-resume","自托管与数据安全":"Self-hosting and data security","藏":"A","表格 · 表头命中":"Spreadsheet · Header match","视频":"Videos","角色与配额":"Roles and quotas","解压源码包到任意目录，保留 config.json 与 config.public.json 两份配置样例。":"Extract the source package to any directory, keeping both config.json and config.public.json sample configurations.","解压，选一版，":"Extract, pick an edition,","访客分享页 2.0":"Guest share page 2.0","访客分享页能控制到什么程度？":"How much control do guest share pages offer?","访客留言 · 12 分钟前":"Guest comment · 12 minutes ago","访问次数上限":"Visit limit","该有的都有，":"Everything you need,","说明一叠档案的构成":"Explains how an archive is structured","请长按命令复制":"Long-press the command to copy","调 · 一秒翻到那一页":"Retrieve · Turn to that page in a second","调阅台":"Command Desk","调阅台 · 档案与指令":"Command Desk · Files and commands","调阅台 ⌘K":"Command Desk ⌘K","调阅台、灯箱、在线预览":"Command Desk, lightbox, online preview","账户版 + 公共投递版":"Account edition + public drop edition","账户版与公共投递版各用独立数据目录；首次启动会生成访问令牌并写入配置。":"The account edition and public drop edition each use separate data directories; first launch generates an access token and writes it to the config.","账户版首次用 admin 与访问令牌登录；公网部署请配置 HTTPS 反向代理并关闭令牌注入。":"The account edition first signs in with admin and the access token; for public deployments, configure an HTTPS reverse proxy and disable token injection.","账户空间版":"Account space edition","账户空间版 · ACCOUNT":"Account space edition · ACCOUNT","账户隔离、会话持久化、WebDAV 与角色权限；共享数据库写锁、原子落盘与上传提交恢复；数据守护工具支持校验、备份与停服恢复；邮件验证码、设备会话与安全通知可按需启用。":"Account isolation, persistent sessions, WebDAV, and role permissions; shared database write locks, atomic disk writes, and upload commit recovery; a data guardian tool supports verification, backups, and offline recovery; email codes, device sessions, and security alerts can be enabled as needed.","路径搜索":"Path search","跳到主要内容":"Skip to main content","输入即搜":"Type to search","输入即见，回车即达":"See as you type, go with Enter","还有几个细节，":"A few more details,","进入云枢网盘":"Enter Yunshu Drive","进入网盘后可用演示数据熟悉界面，也可以在设置中切换主题与列表密度。":"After entering the drive, explore the interface with demo data, or switch themes and list density in settings.","适合个人长期归档、小团队资料库与需要审计的协作空间。":"Ideal for long-term personal archiving, small-team repositories, and collaborative spaces that need auditing.","适合活动收稿、团队素材收集、临时交换与公开资料投放。":"Ideal for event submissions, team asset collection, temporary exchanges, and public material distribution.","部署":"Deploy","部署方式":"Deployment options","重命名，":"Rename,","钥匙在自己手里":"Keep the keys in your own hands","隐藏管理配置，不写入流转账，页面保持公共版边界":"Hide admin config, don't write to the activity log, and keep the page within public-edition boundaries","零 npm 依赖":"zero npm dependencies","面板 1":"Panel 1","面板 2":"Panel 2","面板 3":"Panel 3","面板 4":"Panel 4","项目卷宗":"Project dossier","项目卷宗 · ↵ 打开详情":"Project dossier · ↵ Open details","项目卷宗 · 年度归档":"Project dossier · Annual archive","项目卷宗 · 文档 · 1.2 MB":"Project dossier · Documents · 1.2 MB","，公共版默认":", public edition default","，解压即可运行。":", extract and run.","，默认端口 8088":", default port 8088","，默认端口 8089":", default port 8089","：账户版管理成员、权限、版本与 WebDAV；公共投递版打开即收件，无需账号。单文件前端加 Node.js 后端，":": The account edition manages members, permissions, versions, and WebDAV; the public drop edition accepts files as soon as it's opened, with no account needed. Single-file frontend plus Node.js backend, ","云枢 YUNSHU · 把文件收进有秩序的档案馆":"YUNSHU · Your files, kept in quiet order","云枢网盘 · 纸本档案美学的自托管网盘。双版本（账户空间 / 公共投递）、零 npm 依赖、分片续传、访客分享页 2.0、调阅台 ⌘K 与流转账本。":"Yunshu Drive — a self-hosted cloud drive with a paper-archive aesthetic. Dual editions (Account Space / Public Drop), zero npm dependencies, resumable chunked uploads, Visitor Share Page 2.0, ⌘K Command Palette and an activity ledger.","一":"1","二":"2","三":"3","五":"5","六":"6","YUNSHU · 共 @@ 页":"YUNSHU · @@ pages","# 账户空间版 · 默认端口 8088 · 数据目录 ./data":"# Account Space — default port 8088 · data directory ./data","# 首次启动会输出访问地址与访问令牌":"# On first launch, the access URL and token are printed"};
+  const ATTRS = ['placeholder','title','aria-label','alt','aria-description'];
+  const SKIP = new Set(['SCRIPT','STYLE','NOSCRIPT','TEXTAREA']);
+  const EXACT = new Map();
+  const PATTERNS = [];
+  for (const [k,v] of Object.entries(DICT)) {
+    if (typeof v !== 'string' || !v) continue;
+    if (k.includes('@@')) {
+      const parts = k.split('@@').map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      try { PATTERNS.push({ re: new RegExp('^' + parts.join('([\\s\\S]*?)') + '$'), v, n: parts.length - 1 }); } catch(e){}
+    } else EXACT.set(k, v);
+  }
+  PATTERNS.sort((a,b) => b.n - a.n);
+  const norm = s => String(s).replace(/\s+/g, ' ').trim();
+  function lookup(raw, depth) {
+    if (typeof raw !== 'string' || !/[\u4e00-\u9fff]/.test(raw)) return null;
+    const d = depth || 0;
+    const key = norm(raw);
+    if (!key) return null;
+    if (EXACT.has(key)) return EXACT.get(key);
+    if (d >= 2) return null;
+    for (const p of PATTERNS) {
+      const m = key.match(p.re);
+      if (m) {
+        let i = 0;
+        return p.v.replace(/@@/g, () => {
+          const cap = m[++i];
+          if (cap === undefined) return '';
+          const sub = lookup(cap, d + 1);
+          return sub !== null ? sub : cap;
+        });
+      }
+    }
+    return null;
+  }
+  function tr(raw) { const t = lookup(raw); return t === null ? raw : t; }
+  let lang = 'zh';
+  try { const q = new URLSearchParams(location.search).get('lang'); const s = q || localStorage.getItem('yunshu.lang'); if (s === 'en' || s === 'zh') lang = s; } catch(e){}
+  if (lang === 'en') { try { localStorage.setItem('yunshu.lang','en'); } catch(e){} }
+  const textZh = new WeakMap();
+  const attrZh = new WeakMap();
+  const sealZh = new WeakMap();
+  const SEAL_SELECTOR = '.seal, .e17-seal, .e57-mbrand-seal, .brand-seal, .e57-brand-seal';
+  function sealTarget(seal) {
+    const inner = seal.querySelector && seal.querySelector(':scope > span');
+    return inner || seal;
+  }
+  function applySeal(seal) {
+    const target = sealTarget(seal);
+    if (!sealZh.has(target)) sealZh.set(target, target.innerHTML);
+    if (target.textContent.trim() !== 'Y') target.innerHTML = 'Y';
+  }
+  function restoreSeals() {
+    document.querySelectorAll(SEAL_SELECTOR).forEach(seal => {
+      const target = sealTarget(seal);
+      if (sealZh.has(target)) { target.innerHTML = sealZh.get(target); sealZh.delete(target); }
+    });
+  }
+  const SKIP_SELECTOR = '[data-ys-no-i18n], .e22-md, .e22-csv, .e22-text-preview pre';
+  function isSkipped(el) {
+    if (!el) return true;
+    if (SKIP.has(el.tagName)) return true;
+    if (el.closest && el.closest(SKIP_SELECTOR)) return true;
+    return false;
+  }
+  function doText(node) {
+    const parent = node.parentNode;
+    if (!parent || isSkipped(parent)) return;
+    const raw = node.nodeValue;
+    if (!/[\u4e00-\u9fff]/.test(raw)) return;
+    if (parent.closest && parent.closest(SEAL_SELECTOR)) return;
+    const t = lookup(raw);
+    if (t === null) return;
+    textZh.set(node, raw);
+    const m = raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    node.nodeValue = (m ? m[1] : '') + t + (m ? m[3] : '');
+  }
+  function restoreText(node) {
+    if (textZh.has(node)) { const zh = textZh.get(node); if (/[\u4e00-\u9fff]/.test(zh)) { node.nodeValue = zh; textZh.delete(node); } }
+  }
+  function doAttrs(el) {
+    if (!el || !el.getAttribute || isSkipped(el)) return;
+    const isMeta = el.tagName === 'META';
+    const list = isMeta ? ATTRS.concat(['content']) : ATTRS;
+    for (const a of list) {
+      if (!el.hasAttribute(a)) continue;
+      const raw = el.getAttribute(a);
+      if (!/[\u4e00-\u9fff]/.test(raw)) continue;
+      const t = lookup(raw);
+      if (t === null) continue;
+      if (!attrZh.has(el)) attrZh.set(el, new Map());
+      attrZh.get(el).set(a, raw);
+      el.setAttribute(a, t);
+    }
+  }
+  function restoreAttrs(el) {
+    const m = attrZh.get(el);
+    if (!m) return;
+    for (const [a, raw] of m) { if (/[\u4e00-\u9fff]/.test(raw)) el.setAttribute(a, raw); }
+    attrZh.delete(el);
+  }
+  function walk(root, mode) {
+    if (!root) return;
+    if (root.nodeType === 3) { if (mode === 'en') doText(root); else restoreText(root); return; }
+    if (root.nodeType !== 1 && root.nodeType !== 9) return;
+    if (root.nodeType === 1) {
+      if (mode === 'en') doAttrs(root); else restoreAttrs(root);
+      if (isSkipped(root)) return;
+    }
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    let n;
+    while ((n = w.nextNode())) {
+      if (mode === 'en') doText(n); else restoreText(n);
+    }
+    if (root.querySelectorAll) {
+      root.querySelectorAll('*').forEach(el => { if (mode === 'en') doAttrs(el); else restoreAttrs(el); });
+      if (mode === 'en') root.querySelectorAll(SEAL_SELECTOR).forEach(applySeal);
+    }
+    if (mode === 'en' && root.matches && root.matches(SEAL_SELECTOR)) applySeal(root);
+  }
+  function syncButtons() {
+    document.querySelectorAll('[data-ys-lang-toggle]').forEach(b => {
+      const nextText = lang === 'en' ? '中文' : 'EN';
+      const nextLabel = lang === 'en' ? '切换到中文' : 'Switch to English';
+      if (b.textContent !== nextText) b.textContent = nextText;
+      if (b.getAttribute('aria-label') !== nextLabel) b.setAttribute('aria-label', nextLabel);
+      if (b.getAttribute('title') !== nextLabel) b.setAttribute('title', nextLabel);
+      const pressed = lang === 'en' ? 'true' : 'false';
+      if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed);
+      if (b.dataset.lang !== lang) b.dataset.lang = lang;
+    });
+  }
+  function applyAll() {
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    document.documentElement.dataset.ysLang = lang;
+    if (lang === 'zh') restoreSeals();
+    walk(document.documentElement, lang === 'en' ? 'en' : 'zh');
+    if (lang === 'en') document.querySelectorAll(SEAL_SELECTOR).forEach(applySeal);
+    syncButtons();
+  }
+  function setLang(next) {
+    lang = next === 'en' ? 'en' : 'zh';
+    try { localStorage.setItem('yunshu.lang', lang); } catch(e){}
+    applyAll();
+    try { window.dispatchEvent(new CustomEvent('ys:langchange', { detail:{ lang } })); } catch(e){}
+  }
+  let mo = null;
+  function startObserver() {
+    if (mo) return;
+    mo = new MutationObserver(list => {
+      if (lang !== 'en') return;
+      for (const m of list) {
+        if (m.type === 'characterData') {
+          const node = m.target, p = node.parentNode;
+          const raw = node.nodeValue;
+          if (p && !isSkipped(p) && /[\u4e00-\u9fff]/.test(raw)) { textZh.set(node, raw); }
+          walk(node, 'en');
+        } else if (m.type === 'childList') {
+          m.addedNodes.forEach(n => walk(n, 'en'));
+        } else if (m.type === 'attributes') {
+          const el = m.target;
+          if (el && !isSkipped(el)) doAttrs(el);
+        }
+      }
+      syncButtons();
+    });
+    mo.observe(document.documentElement, { subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:ATTRS.concat(['content']) });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-ys-lang-toggle]') : null;
+    if (!b) return;
+    e.preventDefault();
+    setLang(lang === 'en' ? 'zh' : 'en');
+  });
+  const _confirm = window.confirm, _alert = window.alert, _prompt = window.prompt;
+  if (_confirm) window.confirm = function(msg){ return _confirm.call(window, (lang === 'en' && lookup(msg)) || msg); };
+  if (_alert) window.alert = function(msg){ return _alert.call(window, (lang === 'en' && lookup(msg)) || msg); };
+  if (_prompt) window.prompt = function(msg, def){ return _prompt.call(window, (lang === 'en' && lookup(msg)) || msg, def); };
+  window.YunshuI18n = { get lang(){ return lang; }, setLang, t: tr, exactCount: EXACT.size, patternCount: PATTERNS.length };
+  function boot(){ applyAll(); startObserver(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once:true });
+  else boot();
+  // re-apply shortly after boot for late scripts/modals
+  window.addEventListener('load', () => { if (lang === 'en') applyAll(); }, { once:true });
+})();
+
 </script>
 </body>
 </html>

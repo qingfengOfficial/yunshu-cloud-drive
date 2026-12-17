@@ -1,0 +1,33 @@
+Language: English (this file) | 简体中文: ../../validation/E43_FINAL_VALIDATION.txt
+
+Yunshu Drive E43 Final Acceptance Record
+Date: 2026-12-05
+Version: E43 Share Access Limits, Admin Share Governance, Transfer Recovery, and Markdown Preview
+
+I. Automated Tests
+- tests/e43-share-access-drop-admin.js: 24/24 passed
+  - Incorrect extraction codes are not counted; after accesses 1→2, the third request returns 410 access-limit
+  - Updating a share preserves accessCount
+  - Member access to /admin/shares returns 403; the admin overview includes owner/perm/accessCount
+  - The share returns 404 after an admin forces it offline
+  - Drop shares reject file targets; metadata items=[]; dropTarget is correct
+  - Dropping a duplicate name automatically uses note (2).txt; a missing extraction code returns 401; files larger than 64MB return 413
+  - Uploading to a regular view share returns 403
+- tests/e42-space-integrity-quota.js: 21/21 passed
+- tests/e41-personal-spaces-config.js: 28/28 passed
+- tests/e40-email-otp-config.js: 22/22 passed
+- tests/e39-public-mode.js: 24/24 passed
+
+II. Browser Acceptance
+- Share drop page at 1440px/390px: the title, destination folder, 64MB notice, file picker, and Start Drop button are laid out correctly.
+- Admin "Share Links" section at 1440px/390px: the access count, permissions, expiration, and Force Offline button work; the layout is single-column on mobile.
+- Markdown fullscreen preview: headings, bold text, inline code, lists, code blocks, and links all render properly, with no script errors.
+- Upload queue: pausing stops new chunks from being sent and changes the button to "Resume"; refreshing the page restores queue items and resumes uploading from the chunks the server has received; once complete, the IndexedDB snapshot is deleted.
+
+III. Boundaries
+- Drop is limited to 64MB per file; for larger files, use chunked upload in the account edition.
+- Access count is based on opening the share page, regardless of IP or user; content downloads are not counted separately.
+- IndexedDB only restores local File objects in the same browser; on a different device, you must reselect the same file.
+- Application-layer share governance is not equivalent to disk tenant isolation; administrators still have server file system permissions.
+
+Conclusion: Within the E43 scope, share access limits, drop links, admin force-offline, upload pause/resume/cancel, refresh recovery, and Markdown preview passed automated and browser acceptance.

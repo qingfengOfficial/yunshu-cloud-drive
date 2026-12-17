@@ -1,3 +1,5 @@
+**简体中文** | [English](README-双版本.en.md)
+
 # 云枢网盘 · 双版本部署
 
 同一套 `server.js` / `index.html`，通过 `accessMode` 切换成两个独立版本。两版必须使用不同的 `dataDir`，否则公共版会看到账户版文件。

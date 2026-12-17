@@ -1,0 +1,31 @@
+Language: English (this file) | 简体中文: ../../validation/E57_FINAL_VALIDATION.txt
+
+Yunshu Drive E57 Final Acceptance Record (2026-12-17)
+Environment: Node.js 22.16.0, Python Playwright + Chromium (/usr/local/bin/chromium)
+Acceptance command: task checker e57-account-motion run (all 3 commands exited 0)
+
+Summary:
+- E57 account page: 7/7 passed
+- E57 official site motion effects: 6/6 passed
+- E48 regression: 15/15 passed
+- E55 regression: 10/10 passed
+- E56 clipboard UI regression: 9/9 passed
+- E56 official site regression: 12/12 passed
+- node --check server.js passed; 25 inline scripts in index.html compile
+- node tools/e42-data-guard.js verify ./data: issues []
+- Production 8088/8089: /health 200, both edition homepages and /landing.html 200, zero pageerror/external requests
+- E57 source package: 28 files + manifest, file-by-file SHA-256 verification matches, rerun inside the package passed 7/7 and 6/6
+
+Task checker log excerpt:
+# Acceptance log
+Result: passed
+$ cd /home/user/yunshu && node --check server.js && node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');const ss=[...h.matchAll(/<script(?![^>]*type=[\"']application\/json)[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);for(const [i,s] of ss.entries()){try{new Function(s)}catch(e){console.error('script#'+i+': '+e.message);process.exit(1)}}console.log('inline scripts ok '+ss.length)" && node tools/e42-data-guard.js verify ./data
+inline scripts ok 25
+  "issues": []
+7/7 passed
+6/6 passed
+E48 motion acceptance: 15/15 passed
+E55 result: 10/10 passed
+Summary: 9/9 passed; screenshot directory /home/user/yunshu/.tasks/e56-clipboard-ui-site
+✓ Official site desktop: deployment command tab switching, one-click command copy and restore button, arrow keys available
+Summary: 12/12 passed; screenshot directory /home/user/yunshu/.tasks/e56-clipboard-ui-site

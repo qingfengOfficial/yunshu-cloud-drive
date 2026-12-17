@@ -1,0 +1,46 @@
+Language: English (this file) | 简体中文: ../../validation/E52_FINAL_VALIDATION.txt
+
+Yunshu Drive · E52 Final Acceptance Record
+Generated: 2026-12-06 (Asia/Shanghai)
+
+[Source Code]
+Path: yunshu/index.html
+Size: 577562 bytes
+SHA-256: ddf0cf6eec23e8570fc053456929c77bd4a06a06d6ff8652d9697bb9b26ed4eb
+The three index.html files in the package—the root page, Account Space edition, and Public Drop edition—match this hash.
+
+[Runtime]
+Account edition http://127.0.0.1:8088 health check: ok:true, version 8, accessMode account
+Public edition http://127.0.0.1:8089 health check: ok:true, version 8, accessMode public
+Page load had no pageerror / console error and no 4xx resource requests.
+
+[Responsive]
+Width   scrollWidth==clientWidth   Errors   4xx   Spacing between last filter tab and view switcher
+ 320     True                   0      0     8px
+ 340     True                   0      0     28px
+ 360     True                   0      0     20px
+ 390     True                   0      0     20px
+ 430     True                   0      0     60px
+ 760     True                   0      0     319px
+ 800     True                   0      0     294px
+ 900     True                   0      0     394px
+1024     True                   0      0     266px
+1180     True                   0      0     422px
+1440     True                   0      0     682px
+
+[Key Points]
+1024px search: heading "My Files", width 120px / text 120px; duplicate statistics in the top bar display:none; toolbar hit count 67 items; clear button 24px; no horizontal overflow.
+900px Recently Used: last modified "Today 12:21", white-space:normal, secondary line height 16px, not clipped.
+390px Public Drop: heading "Yunshu · Public Drop" (still unchanged after waiting 2 seconds; "· Yunshu" is not appended), public badge "Public" role=img, bottom bar display:none, no horizontal overflow.
+Grid checkbox: tabindex=0, Space selects 1 item, aria-checked=true.
+Contrast sampling (light / dark):
+Body text 16.25 / 15.1; secondary text 5.21 / 5.9;
+Cinnabar text 4.94 / 6.49; cinnabar primary button text 4.98 / 4.55;
+Select box border 3.19 / 6.13.
+
+[Coverage Scenarios]
+1440 / 1180 / 1024 / 900 / 800 / 760 / 430 / 390 / 360 / 340 / 320; Paper Light and Night Reading Dark; list and grid; root directory / folder / Recently Used / empty favorites / search results / multi-select / details drawer / Public Drop edition.
+
+[Boundaries]
+This record covers local Chromium automation and screenshot acceptance; it is not equivalent to testing system font sizes, power-saving policies, or touch feel on iOS Safari, Firefox, or real phones.
+The Public Drop edition is an anonymously writable space; external deployments require an HTTPS reverse proxy, and sensitive data should not be stored there.
