@@ -122,7 +122,7 @@ def main():
                 pg.goto(base + '/', wait_until='domcontentloaded')
                 pg.wait_for_selector('#e17Gate .e57-card', timeout=9000)
                 pg.wait_for_function("() => document.documentElement.dataset.e57 === 'account-v2'", timeout=5000)
-                pg.wait_for_timeout(1050)
+                pg.wait_for_timeout(850)
 
             def layout(pg):
                 return pg.evaluate("""() => {

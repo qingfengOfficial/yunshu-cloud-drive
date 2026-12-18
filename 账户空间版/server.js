@@ -29,11 +29,14 @@
    ============================================================ */
 'use strict';
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const os = require('os');
+const dns = require('dns');
+const net = require('net');
 const { AsyncLocalStorage } = require('async_hooks');
 
 /* ── 配置 ─────────────────────────────────────────────── */
@@ -71,6 +74,7 @@ const DEFAULTS = {
   turnstileSiteKey: '',       // Cloudflare Turnstile Site Key
   turnstileSecretKey: '',     // Cloudflare Turnstile Secret Key
   turnstileVerifyUrl: 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+  remoteFetchAllowedHosts: [], // E75 测试/内网场景可显式允许的主机名（默认阻止私网与环回地址）
 };
 function loadConfig(){
   let c = {}, fromFile = false;
@@ -128,6 +132,7 @@ const ORIGIN = CFG.origin || '*';
 const DIR = path.resolve(__dirname, CFG.dataDir || './data');
 const BLOBS = path.join(DIR, 'blobs');
 const VERSIONS = path.join(DIR, 'versions');
+const VAULT_DIR = path.join(DIR, 'vault');
 const TMP = path.join(DIR, 'tmp');
 const SEARCH_INDEX_DIR = path.join(DIR, 'search-index');
 const DBF = path.join(DIR, 'db.json');
@@ -137,6 +142,7 @@ const AUDITF = path.join(DIR, 'audit.log');
 const DAV_LOCKS_FILE = path.join(DIR, 'dav-locks.json');
 fs.mkdirSync(BLOBS, { recursive: true });
 fs.mkdirSync(VERSIONS, { recursive: true });
+try{ fs.mkdirSync(VAULT_DIR, { recursive: true, mode:0o700 }); }catch(e){}
 fs.mkdirSync(TMP, { recursive: true });
 fs.mkdirSync(SEARCH_INDEX_DIR, { recursive: true });
 
@@ -225,7 +231,16 @@ function normalizeDatabase(raw){
   if (!value.users || typeof value.users !== 'object' || Array.isArray(value.users)) value.users = {};
   if (!value.tomb || typeof value.tomb !== 'object' || Array.isArray(value.tomb)) value.tomb = {};
   if (!value.hashIndex || typeof value.hashIndex !== 'object' || Array.isArray(value.hashIndex)) value.hashIndex = {};
+  if (!value.tagMeta || typeof value.tagMeta !== 'object' || Array.isArray(value.tagMeta)) value.tagMeta = {};
+  if (!value.versionPolicy || typeof value.versionPolicy !== 'object' || Array.isArray(value.versionPolicy)) value.versionPolicy = {};
   if (!value.activity || typeof value.activity !== 'object' || Array.isArray(value.activity)) value.activity = {};
+  if (!value.notifications || typeof value.notifications !== 'object' || Array.isArray(value.notifications)) value.notifications = {};
+  if (!value.groups || typeof value.groups !== 'object' || Array.isArray(value.groups)) value.groups = {};
+  if (!value.libraries || typeof value.libraries !== 'object' || Array.isArray(value.libraries)) value.libraries = {};
+  if (!value.totp || typeof value.totp !== 'object' || Array.isArray(value.totp)) value.totp = {};
+  if (!Array.isArray(value.announcements)) value.announcements = [];
+  if (!value.remoteJobs || typeof value.remoteJobs !== 'object' || Array.isArray(value.remoteJobs)) value.remoteJobs = {};
+  if (!value.vaults || typeof value.vaults !== 'object' || Array.isArray(value.vaults)) value.vaults = {};
   if (!value.tombOwners || typeof value.tombOwners !== 'object' || Array.isArray(value.tombOwners)) value.tombOwners = {};
   if (!value.spaceRev || typeof value.spaceRev !== 'object' || Array.isArray(value.spaceRev)) value.spaceRev = {};
   if (!value.spaceFloorRev || typeof value.spaceFloorRev !== 'object' || Array.isArray(value.spaceFloorRev)) value.spaceFloorRev = {};
@@ -253,6 +268,131 @@ if (!db.tombOwners || typeof db.tombOwners !== 'object' || Array.isArray(db.tomb
 if (!db.spaceRev || typeof db.spaceRev !== 'object' || Array.isArray(db.spaceRev)) db.spaceRev = {};
 if (!db.spaceFloorRev || typeof db.spaceFloorRev !== 'object' || Array.isArray(db.spaceFloorRev)) db.spaceFloorRev = {};
 if (!db.activity || typeof db.activity !== 'object' || Array.isArray(db.activity)) db.activity = {};
+if (!db.notifications || typeof db.notifications !== 'object' || Array.isArray(db.notifications)) db.notifications = {};
+if (!db.tagMeta || typeof db.tagMeta !== 'object' || Array.isArray(db.tagMeta)) db.tagMeta = {};
+if (!db.notifications || typeof db.notifications !== 'object' || Array.isArray(db.notifications)) db.notifications = {};
+if (!db.versionPolicy || typeof db.versionPolicy !== 'object' || Array.isArray(db.versionPolicy)) db.versionPolicy = {};
+if (!db.groups || typeof db.groups !== 'object' || Array.isArray(db.groups)) db.groups = {};
+if (!db.libraries || typeof db.libraries !== 'object' || Array.isArray(db.libraries)) db.libraries = {};
+if (!db.totp || typeof db.totp !== 'object' || Array.isArray(db.totp)) db.totp = {};
+if (!Array.isArray(db.announcements)) db.announcements = [];
+if (!db.remoteJobs || typeof db.remoteJobs !== 'object' || Array.isArray(db.remoteJobs)) db.remoteJobs = {};
+if (!db.vaults || typeof db.vaults !== 'object' || Array.isArray(db.vaults)) db.vaults = {};
+/* ── E72 本地智能检索辅助 ───────────────────────────── */
+const AI_STOP = new Set(['the','and','for','that','this','with','from','have','has','are','was','were','will','would','could','should','not','but','you','your','our','its','into','about','than','then','they','them','their','been','being','there','here','what','when','where','which','who','how','can','all','any','each','more','most','some','such','only','also','just','over','under','after','before','between','的','了','和','是','在','我','有','就','不','人','都','一','一个','上','也','很','到','说','要','去','你','会','着','没有','看','好','自己','这','那','以及','与','及','或','等','把','被','为','对','中','里','将','可以','进行','通过','我们','他们','这个','那个','一些','如果','因为','所以','但是','然后','已经','还是','或者','没有','不是']);
+function aiTokens(text){
+  const s0 = String(text || '').toLowerCase();
+  const out = [];
+  for (const m of s0.matchAll(/[a-z0-9][a-z0-9._-]{1,}|[\u4e00-\u9fff]+/g)){
+    const w = m[0];
+    if (/^[a-z0-9]/.test(w)){ if (w.length >= 2 && !AI_STOP.has(w)) out.push(w); }
+    else {
+      if (w.length === 1){ continue; }
+      if (!AI_STOP.has(w)) out.push(w);
+      for (let i = 0; i < w.length - 1; i++){ const bg = w.slice(i, i + 2); if (!AI_STOP.has(bg)) out.push(bg); }
+    }
+  }
+  return out;
+}
+function aiDocMap(ownerIdArg){
+  const items = Object.values(db.items).filter(it => itemOwnedBy(it, ownerIdArg) && !it.trashed && it.kind !== 'folder');
+  return items;
+}
+async function aiCorpus(ownerIdArg){
+  const sync = await syncSearchIndex(ownerIdArg);
+  const docs = (sync && sync.index && sync.index.docs) || {};
+  const files = aiDocMap(ownerIdArg);
+  const list = [];
+  for (const it of files){
+    const entry = docs[it.id];
+    const text = entry && typeof entry.text === 'string' ? entry.text : '';
+    const tokens = aiTokens(String(it.name || '') + ' ' + String(it.name || '') + ' ' + text);
+    const tf = new Map(); for (const t of tokens) tf.set(t, (tf.get(t) || 0) + 1);
+    list.push({ it, text, tokens, tf, titleTokens:new Set(aiTokens(it.name || '')) });
+  }
+  const df = new Map();
+  for (const d of list) for (const t of new Set(d.tokens)) df.set(t, (df.get(t) || 0) + 1);
+  const N = Math.max(1, list.length);
+  const idf = t => Math.log(1 + N / (1 + (df.get(t) || 0)));
+  return { list, df, idf, index:sync ? sync.index : null, sync };
+}
+function aiRank(corpus, queryTokens, limit){
+  const qset = [...new Set(queryTokens)];
+  if (!qset.length) return [];
+  const scored = [];
+  for (const d of corpus.list){
+    let score = 0, hits = 0;
+    for (const t of qset){
+      const n = d.tf.get(t) || 0; if (!n) continue;
+      hits++;
+      const weight = d.titleTokens.has(t) ? 2.4 : 1;
+      score += (1 + Math.log(n)) * corpus.idf(t) * weight;
+    }
+    if (!score) continue;
+    score = score / Math.sqrt(Math.max(8, d.tokens.length));
+    if (d.titleTokens.size && [...qset].some(t => d.titleTokens.has(t))) score += 0.2;
+    scored.push({ doc:d, score, hits });
+  }
+  scored.sort((a, b) => b.score - a.score || String(b.doc.it.modified || '').localeCompare(String(a.doc.it.modified || '')));
+  return scored.slice(0, limit || 10);
+}
+function aiSentences(text){
+  return String(text || '').replace(/\r/g, '').split(/(?<=[。！？!?\.])\s+|\n+/).map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x.length >= 8).slice(0, 200);
+}
+function aiSummaryFor(doc, corpus){
+  const sents = aiSentences(doc.text);
+  const titleTok = [...doc.titleTokens];
+  const freq = new Map();
+  for (const [t, n] of doc.tf) if (!AI_STOP.has(t)) freq.set(t, n);
+  const scored = sents.map((s, i) => {
+    const ts = aiTokens(s); let sc = 0;
+    for (const t of ts) sc += (1 + Math.log(freq.get(t) || 1)) * corpus.idf(t) * (titleTok.includes(t) ? 1.8 : 1);
+    const posBoost = i === 0 ? 1.25 : (i < 3 ? 1.08 : 1);
+    return { s, i, sc:sc * posBoost / Math.sqrt(Math.max(6, ts.length)) };
+  });
+  const top = scored.slice().sort((a, b) => b.sc - a.sc).slice(0, Math.min(3, Math.max(1, Math.ceil(sents.length / 4)))).sort((a, b) => a.i - b.i);
+  const kw = [...doc.tf.entries()].filter(([t]) => !AI_STOP.has(t) && (corpus.df.get(t) || 0) >= Math.min(2, corpus.list.length)).sort((a, b) => (b[1] * corpus.idf(b[0])) - (a[1] * corpus.idf(a[0]))).slice(0, 8).map(([t]) => t);
+  return { id:doc.it.id, name:doc.it.name, summary:top.map(x => x.s).join(' '), sentences:top.map(x => x.s), keywords:kw, sentenceCount:sents.length, chars:doc.text.length, readingMinutes:Math.max(1, Math.ceil(doc.text.length / 500)) };
+}
+
+/* ── E73 TOTP 双因素辅助（RFC 6238，零依赖） ─────────── */
+function b32Encode(buf){
+  const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '', out = '';
+  for (const b of buf) bits += b.toString(2).padStart(8, '0');
+  for (let i = 0; i + 5 <= bits.length; i += 5) out += alpha[parseInt(bits.slice(i, i + 5), 2)];
+  if (bits.length % 5) out += alpha[parseInt(bits.slice(-(bits.length % 5)).padEnd(5, '0'), 2)];
+  return out;
+}
+function b32Decode(str){
+  const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';
+  for (const ch of String(str || '').toUpperCase().replace(/=+$/, '')){ const v = alpha.indexOf(ch); if (v < 0) continue; bits += v.toString(2).padStart(5, '0'); }
+  const out = []; for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2));
+  return Buffer.from(out);
+}
+function totpAt(secret, counter){
+  const key = b32Decode(secret); const msg = Buffer.alloc(8); msg.writeUInt32BE(Math.floor(counter / 0x100000000), 0); msg.writeUInt32BE(counter >>> 0, 4);
+  const h = crypto.createHmac('sha1', key).update(msg).digest(); const off = h[h.length - 1] & 0x0f;
+  const code = ((h[off] & 0x7f) << 24 | h[off + 1] << 16 | h[off + 2] << 8 | h[off + 3]) % 1000000;
+  return String(code).padStart(6, '0');
+}
+function verifyTotp(secret, code){
+  const c = String(code || '').replace(/\s/g, ''); if (!/^\d{6}$/.test(c) || !secret) return false;
+  const step = Math.floor(Date.now() / 1000 / 30);
+  for (let d = -1; d <= 1; d++){ try{ if (same(totpAt(secret, step + d), c)) return true; }catch(_){} }
+  return false;
+}
+function hashRecovery(code){ return crypto.createHash('sha256').update('ys-totp:' + String(code).toUpperCase().replace(/[^A-Z0-9]/g, '')).digest('hex'); }
+function consumeRecovery(rec, code){
+  if (!rec || !Array.isArray(rec.recovery) || !rec.recovery.length) return false;
+  const h = hashRecovery(code); const i = rec.recovery.indexOf(h); if (i < 0) return false;
+  rec.recovery.splice(i, 1); return true;
+}
+function totpRecord(principalId, create){
+  if (!db.totp || typeof db.totp !== 'object' || Array.isArray(db.totp)) db.totp = {};
+  if (!db.totp[principalId] && create) db.totp[principalId] = {};
+  return db.totp[principalId] || null;
+}
+
 // E24: migrate the former shared workspace into the administrator's personal root.
 // New accounts receive isolated ownership; existing records are never reassigned to a member.
 let ownershipMigrationDirty = false;
@@ -742,7 +882,7 @@ const ownerItems = ownerId => Object.values(db.items).filter(it => itemOwnedBy(i
 function activityCategory(type){
   if(type==='trash'||type==='restore'||type==='delete') return 'trash';
   if(type==='share_create'||type==='share_update'||type==='share_revoke'||type==='comment'||type==='comment_delete') return 'share';
-  if(type==='version_restore'||type==='version_delete') return 'version';
+  if(type==='version_restore'||type==='version_delete'||type==='version_note'||type==='version_prune') return 'version';
   return 'file';
 }
 function activityClean(value, max=120){
@@ -777,6 +917,30 @@ function recordActivity(ownerId, type, info={}){
   }
   list.unshift(entry);
   db.activity[scope]=list.slice(0, ACTIVITY_MAX);
+  return entry;
+}
+
+/* E66 通知中心：分享留言、访客编辑、投递等协作事件写入属主通知箱（仅元数据）。 */
+function pushNotification(ownerId, info={}){
+  if(PUBLIC_MODE) return null;
+  const scope=String(ownerId || 'admin');
+  if(!db.notifications || typeof db.notifications !== 'object' || Array.isArray(db.notifications)) db.notifications={};
+  const list=Array.isArray(db.notifications[scope]) ? db.notifications[scope] : [];
+  const t=['comment','share_edit','drop','share_access','remote'].includes(info.type) ? info.type : 'share';
+  const entry={
+    id:'nt' + crypto.randomBytes(8).toString('hex'),
+    at:new Date().toISOString(),
+    type:t,
+    read:false,
+    actor:activityClean(info.actor || '访客', 40) || '访客',
+    name:activityClean(info.name, 120) || '分享链接',
+  };
+  if(info.itemId && validId(info.itemId)) entry.itemId=info.itemId;
+  if(info.share && validShareSlug(info.share)) entry.share=String(info.share);
+  if(info.shareName) entry.shareName=activityClean(info.shareName, 100);
+  if(Number.isFinite(Number(info.size))) entry.size=Number(info.size);
+  list.unshift(entry);
+  db.notifications[scope]=list.slice(0, 120);
   return entry;
 }
 function activityForOwner(ownerId){
@@ -850,7 +1014,7 @@ const bumpRevision = ownerId => {
 const folderOf = (id, ownerId='admin') => Object.values(db.items).filter(x => x.parent === id && !x.trashed && itemOwnedBy(x, ownerId));
 
 const versionBytes = it => Array.isArray(it.versions) ? it.versions.reduce((n, v) => n + (Number(v && v.size) || 0), 0) : 0;
-const used = (skip, ownerId='admin') => Object.values(db.items).reduce((s, x) => s + (itemOwnedBy(x, ownerId) && x.id !== skip ? (x.size || 0) + versionBytes(x) : 0), 0);
+const used = (skip, ownerId='admin') => Object.values(db.items).reduce((s, x) => s + (itemOwnedBy(x, ownerId) && x.id !== skip ? (x.size || 0) + versionBytes(x) : 0), 0) + vaultUsedBytes(ownerId);
 const hashKey = (ownerId, sha) => String(ownerId || 'admin') + ':' + String(sha || '').toLowerCase();
 const hashLookup = (ownerId, sha) => db.hashIndex[hashKey(ownerId, sha)];
 const quotaFor = ownerId => {
@@ -869,6 +1033,8 @@ const pub = it => {
   delete r.thumbData;
   delete r.versions; // 历史清单按需通过 /files/:id/versions 获取，避免污染常规同步载荷
   delete r.davProps; // WebDAV dead properties 仅通过 PROPFIND 暴露
+  r.tags = e62ManualTags(it);
+  r.autoTags = e62AutoTags(it);
   if (r.kind !== 'folder') r.hasThumb = fs.existsSync(path.join(BLOBS, safe(it.id) + '.thumb'));
   return r;
 };
@@ -1699,17 +1865,79 @@ function versionPath(id, versionId){
   if (!validId(id) || !/^[a-z0-9-]{8,80}$/i.test(String(versionId || ''))) return null;
   return path.join(VERSIONS, safe(id), String(versionId));
 }
+const E62_TAG_COLORS = ['#b4472e','#3f7258','#b0822e','#465a8a','#7a4a6b','#8a5a36','#3d7a82','#6b6b5a'];
+const e62AutoCache = new Map();
+function e62NormTag(s){ return String(s == null ? '' : s).replace(/^#+/, '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24); }
+function e62ManualTags(it){ const raw = Array.isArray(it && it.tags) ? it.tags : (it && it.tag ? [it.tag] : []); const out = []; for (const t of raw){ const n = e62NormTag(t); if (n && !out.includes(n)) out.push(n); } return out.slice(0, 20); }
+function e62TagColor(ownerId, name){ const scope = String(ownerId || 'admin'); const m = (db.tagMeta && db.tagMeta[scope]) || {}; if (m[name] && /^#[0-9a-f]{6}$/i.test(m[name])) return m[name]; let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return E62_TAG_COLORS[h % E62_TAG_COLORS.length]; }
+function e62AutoTags(it){
+  if (!it || it.kind === 'folder') return [];
+  const key = String(it.id) + '|' + String(it.modified || '') + '|' + String(it.size || 0) + '|' + String(it.name || '') + '|' + (it.hasContent ? 1 : 0);
+  if (e62AutoCache.has(key)) return e62AutoCache.get(key);
+  const out = [];
+  const kindMap = { image:'图片', video:'视频', audio:'音频', pdf:'文档', doc:'文档', sheet:'表格', slide:'演示文稿', archive:'压缩包', code:'代码' };
+  if (kindMap[it.kind]) out.push(kindMap[it.kind]);
+  if (Number(it.size) >= 50 * 1024 * 1024) out.push('大文件');
+  const mt = Date.parse(it.modified || it.created || '');
+  if (Number.isFinite(mt) && Math.abs(Date.now() - mt) <= 7 * 86400000) out.push('近期');
+  if (/^(剪贴板|粘贴文本)/.test(String(it.name || ''))) out.push('剪贴板');
+  let hay = String(it.name || '');
+  if (it.hasContent && (/^text\/|json|csv|markdown|xml/i.test(String(it.mime || '')) || /\.(txt|md|csv|json|js|ts|css|html|yml|yaml|log|py|sh|sql|conf)$/i.test(String(it.name || '')))){
+    try{
+      const fp = path.join(BLOBS, safe(it.id)); const st = fs.statSync(fp);
+      if (st.isFile()){ const n = Math.min(st.size, 8192); const fd = fs.openSync(fp, 'r'); const buf = Buffer.alloc(n); fs.readSync(fd, buf, 0, n, 0); fs.closeSync(fd); hay += '\n' + buf.toString('utf8'); }
+    }catch(e){}
+  }
+  const kw = [
+    ['合同', /合同|采购|协议|法务/], ['预算', /预算|报价|财务|对账|成本|费用/],
+    ['设计', /设计|视觉|品牌|logo|figma|ui|海报|封面/i], ['会议', /会议|纪要|访谈|录音|meeting/i],
+    ['报告', /报告|周报|汇报|年度|总结|复盘/], ['数据', /数据|统计|分析|看板|报表|csv/i], ['需求', /需求|方案|路线图|计划|提案|roadmap/i],
+  ];
+  for (const [tag, re] of kw) if (re.test(hay) && !out.includes(tag)) out.push(tag);
+  if (e62AutoCache.size > 1200) e62AutoCache.clear();
+  e62AutoCache.set(key, out); return out;
+}
+function e62PathOf(it, ownerId){
+  const names = [it.name]; const seen = new Set([it.id]); let par = it.parent;
+  while (par && par !== 'root' && !seen.has(par)){ seen.add(par); const p0 = db.items[par]; if (!p0 || !itemOwnedBy(p0, ownerId)) break; names.unshift(p0.name); par = p0.parent; }
+  return names.join(' / ');
+}
+function e62VersionPolicy(ownerId){
+  const scope = String(ownerId || 'admin');
+  const raw = (db.versionPolicy && db.versionPolicy[scope]) || {};
+  const mc = Number(raw.maxCount), md = Number(raw.maxDays);
+  return { maxCount: Number.isFinite(mc) ? Math.max(0, Math.min(50, Math.floor(mc))) : 0, maxDays: Number.isFinite(md) ? Math.max(0, Math.min(3650, Math.floor(md))) : 0 };
+}
 function trimVersions(id, rec){
   if (!Array.isArray(rec.versions)) rec.versions = [];
-  while (rec.versions.length > VERSION_MAX){
-    const v = rec.versions.pop();
-    const f = versionPath(id, v.id);
-    if (f) try{ fs.unlinkSync(f); }catch(e){}
-  }
+  let removed = 0, bytes = 0;
+  const dropAt = ix => { const v = rec.versions[ix]; rec.versions.splice(ix, 1); const f = versionPath(id, v.id); if (f) try{ fs.unlinkSync(f); }catch(e){} removed++; bytes += Number(v.size || 0); };
   if (!VERSION_MAX){
+    for (let i = rec.versions.length - 1; i >= 0; i--) dropAt(i);
     try{ fs.rmSync(path.join(VERSIONS, safe(id)), { recursive:true, force:true }); }catch(e){}
     rec.versions = [];
+    return { removed, bytes };
   }
+  const pol = e62VersionPolicy(rec.ownerId || 'admin');
+  const limit = pol.maxCount > 0 ? Math.min(VERSION_MAX, pol.maxCount) : VERSION_MAX;
+  while (rec.versions.length > limit) dropAt(rec.versions.length - 1);
+  if (pol.maxDays > 0){
+    const cutoff = Date.now() - pol.maxDays * 86400000;
+    for (let i = rec.versions.length - 1; i >= 0; i--){
+      const v = rec.versions[i]; const t = Date.parse(v.created || v.modified || '');
+      if (Number.isFinite(t) && t < cutoff) dropAt(i);
+    }
+  }
+  return { removed, bytes };
+}
+function pruneOwnerVersions(ownerId){
+  let removed = 0, bytes = 0, files = 0;
+  for (const it of Object.values(db.items)){
+    if (!itemOwnedBy(it, ownerId) || !Array.isArray(it.versions) || !it.versions.length) continue;
+    const r = trimVersions(it.id, it);
+    if (r.removed){ removed += r.removed; bytes += r.bytes; files++; }
+  }
+  return { removed, bytes, files };
 }
 async function snapshotCurrent(id, rec){
   if (!VERSION_MAX || !rec || !rec.hasContent) return null;
@@ -1723,7 +1951,7 @@ async function snapshotCurrent(id, rec){
   const dest = path.join(dir, versionId), temp = dest + '.tmp';
   await fs.promises.copyFile(current, temp);
   await fs.promises.rename(temp, dest);
-  const v = { id:versionId, size:st.size, mime:rec.mime || mimeOf(rec.name), modified:rec.modified || st.mtime.toISOString(), created:new Date().toISOString(), name:rec.name };
+  const v = { id:versionId, size:st.size, mime:rec.mime || mimeOf(rec.name), modified:rec.modified || st.mtime.toISOString(), created:new Date().toISOString(), name:rec.name, note:'' };
   if (!Array.isArray(rec.versions)) rec.versions = [];
   rec.versions.unshift(v);
   trimVersions(id, rec);
@@ -1732,8 +1960,78 @@ async function snapshotCurrent(id, rec){
 function listVersions(id, rec){
   if (!rec || !Array.isArray(rec.versions)) return [];
   return rec.versions.filter(v => v && versionPath(id, v.id) && fs.existsSync(versionPath(id, v.id)))
-    .map(v => ({ id:v.id, size:v.size, mime:v.mime || '', modified:v.modified || '', created:v.created || '', name:v.name || rec.name || '' }));
+    .map(v => ({ id:v.id, size:v.size, mime:v.mime || '', modified:v.modified || '', created:v.created || '', name:v.name || rec.name || '', note:v.note || '' }));
 }
+
+/* ── E64：在线文档创作与编辑辅助 ── */
+const E64_EDIT_MAX = 2 * 1024 * 1024;
+const E64_TEXT_EXT = new Set(['txt','md','markdown','json','js','ts','tsx','jsx','css','html','htm','xml','yml','yaml','log','py','sh','sql','conf','ini','csv']);
+function e64TextName(name){ const ext = path.extname(String(name || '')).slice(1).toLowerCase(); return E64_TEXT_EXT.has(ext); }
+function e64TextMime(name){ const ext = path.extname(String(name || '')).toLowerCase(); if (ext === '.md' || ext === '.markdown') return 'text/markdown; charset=utf-8'; return mimeOf(name) || 'text/plain; charset=utf-8'; }
+function e64UniqueDocName(parent, name, ownerId){
+  const siblings = new Set(ownerItems(ownerId).filter(it => !it.trashed && String(it.parent || 'root') === String(parent || 'root')).map(it => it.name));
+  if (!siblings.has(name)) return name;
+  const ext = path.extname(name), base = ext ? name.slice(0, -ext.length) : name;
+  for (let i = 2; i < 1000; i++){ const cand = base + ' (' + i + ')' + ext; if (!siblings.has(cand)) return cand; }
+  return base + ' (' + Date.now().toString(36) + ')' + ext;
+}
+/* ── E62：版本差异、版本内容与重复文件扫描辅助 ── */
+function e62ReadLimited(file, maxBytes=262144){
+  if (!fs.existsSync(file)) return null;
+  const st = fs.statSync(file); const n = Math.min(st.size, maxBytes);
+  const fd = fs.openSync(file, 'r'); const buf = Buffer.alloc(n); fs.readSync(fd, buf, 0, n, 0); fs.closeSync(fd);
+  if (buf.includes(0)) return { binary:true, buf, truncated:st.size > maxBytes, size:st.size };
+  return { binary:false, text:buf.toString('utf8'), truncated:st.size > maxBytes, size:st.size };
+}
+function e62LineDiff(aText, bText){
+  let A = String(aText).split(/\r?\n/), B = String(bText).split(/\r?\n/);
+  const trA = A.length > 800, trB = B.length > 800;
+  if (trA) A = A.slice(0, 800); if (trB) B = B.slice(0, 800);
+  const n = A.length, m = B.length;
+  const dp = Array.from({ length:n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const lines = []; let i = 0, j = 0, added = 0, removed = 0;
+  while (i < n && j < m){
+    if (A[i] === B[j]){ lines.push({ t:' ', text:A[i] }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]){ lines.push({ t:'-', text:A[i] }); i++; removed++; }
+    else { lines.push({ t:'+', text:B[j] }); j++; added++; }
+  }
+  while (i < n){ lines.push({ t:'-', text:A[i++] }); removed++; }
+  while (j < m){ lines.push({ t:'+', text:B[j++] }); added++; }
+  const truncated = trA || trB || lines.length > 4000;
+  return { lines: lines.slice(0, 4000), added, removed, truncated };
+}
+async function e62Duplicates(ownerId){
+  const items = ownerItems(ownerId).filter(it => it.kind !== 'folder' && !it.trashed && it.hasContent && Number(it.size) > 0);
+  const sig = items.map(it => it.id + ':' + (it._rev || 0) + ':' + (it.size || 0)).sort().join(',');
+  if (!e62DupCache) e62DupCache = new Map();
+  const hit = e62DupCache.get(ownerId); if (hit && hit.sig === sig) return hit.groups;
+  const bySize = new Map();
+  for (const it of items){ const k = Number(it.size); if (!bySize.has(k)) bySize.set(k, []); bySize.get(k).push(it); }
+  const groups = [];
+  for (const [size, list] of bySize){
+    if (list.length < 2) continue;
+    if (list.length > 200) continue;
+    const byHash = new Map();
+    for (const it of list){
+      const fp = path.join(BLOBS, safe(it.id)); if (!fs.existsSync(fp)) continue;
+      if (size > 200 * 1024 * 1024) continue;
+      let sha; try{ sha = await hashFile(fp); }catch(e){ continue; }
+      if (!byHash.has(sha)) byHash.set(sha, []); byHash.get(sha).push(it);
+    }
+    for (const [sha, same] of byHash){
+      if (same.length < 2) continue;
+      groups.push({
+        sha, size, count: same.length, wasted: size * (same.length - 1),
+        items: same.map(it => ({ id:it.id, name:it.name, parent:it.parent, modified:it.modified || '', path:e62PathOf(it, ownerId) })),
+      });
+    }
+  }
+  groups.sort((a, b) => b.wasted - a.wasted);
+  e62DupCache.set(ownerId, { sig, groups });
+  return groups;
+}
+let e62DupCache = null;
 
 /* ── 内容哈希索引（秒传 / 去重） ── */
 async function indexHash(id){
@@ -2234,10 +2532,11 @@ function serveLanding(req, res){
 /* ── 内容输出（Range / 下载头 / 防脚本执行） ──────────── */
 function serveBlob(req, res, id, download, nameHint, etagHint){
   const f = path.join(BLOBS, safe(id));
+  const rec = db.items[id] || {};
+  if (rec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
   let st;
   try{ st = fs.statSync(f); }
   catch(e){ return send(res, 404, { error: 'no content' }); }
-  const rec = db.items[id] || {};
   const size = st.size;
   const etag = etagHint || ('"' + size.toString(16) + '-' + Math.trunc(st.mtimeMs).toString(16) + '"');
   const ifMatch = String(req.headers['if-match'] || '').trim();
@@ -2634,16 +2933,476 @@ function computeSnippetRanges(snippet, terms){
   return merged;
 }
 
+/* ── E67 可观测性：请求追踪号与最近错误环形缓冲 ───────── */
+const recentErrors = [];
+function pushRecentError(info){
+  try{
+    recentErrors.unshift({ at:new Date().toISOString(), ...info });
+    if (recentErrors.length > 40) recentErrors.length = 40;
+  }catch(_){}
+}
+function collectDiagnostics(){
+  const broken = [], missingBlobs = [], sizeMismatch = [];
+  let itemCount = 0, fileCount = 0, contentCount = 0, blobBytes = 0, corruptCount = 0, versionCount = 0;
+  try{
+    const entries = fs.existsSync(BLOBS) ? fs.readdirSync(BLOBS) : [];
+    const known = new Set(Object.keys(db.items || {}));
+    for (const it of Object.values(db.items || {})){
+      itemCount++;
+      if (it.kind !== 'folder') fileCount++;
+      if (Array.isArray(it.versions)) versionCount += it.versions.length;
+      if (it.quarantine) corruptCount++;
+      if (it.trashed || it.kind === 'folder' || !it.hasContent) continue;
+      contentCount++;
+      const abs = path.join(BLOBS, safe(it.id));
+      let st = null; try{ st = fs.statSync(abs); }catch(e){}
+      if (!st || !st.isFile()){
+        const row = { id:it.id, name:it.name, ownerId:it.ownerId || 'admin', size:Number(it.size || 0), actual:null, reason:'missing-blob' };
+        missingBlobs.push(row); broken.push(row); continue;
+      }
+      blobBytes += st.size;
+      if (Number(it.size >= 0 ? it.size : st.size) !== st.size){
+        const row = { id:it.id, name:it.name, ownerId:it.ownerId || 'admin', size:Number(it.size || 0), actual:st.size, reason:'size-mismatch' };
+        sizeMismatch.push(row); broken.push(row);
+      }
+    }
+    let orphanBlobs = 0;
+    for (const n of entries){
+      const base = String(n).replace(/\.(thumb|corrupt-.+)$/, '');
+      if (!known.has(base) && !n.includes('.corrupt-')) orphanBlobs++;
+    }
+    var blobDirCount = entries.length;
+    var orphanCount = orphanBlobs;
+  }catch(e){ var blobDirCount = 0, orphanCount = 0; }
+  let uploadCount = 0, staleUploads = 0, tmpFiles = 0;
+  try{
+    const now = Date.now();
+    for (const n of (fs.existsSync(TMP) ? fs.readdirSync(TMP) : [])){
+      tmpFiles++;
+      if (!n.endsWith('.upload.json')) continue;
+      uploadCount++;
+      try{ const meta = JSON.parse(fs.readFileSync(path.join(TMP, n), 'utf8')); if (!meta.touched || now - Number(meta.touched) > 30 * 60 * 1000) staleUploads++; }catch(_){ staleUploads++; }
+    }
+  }catch(e){}
+  let disk = null;
+  try{ const st = fs.statfsSync(DATA_DIR); disk = { freeBytes: Number(st.bavail) * Number(st.bsize), totalBytes: Number(st.blocks) * Number(st.bsize) }; }catch(e){}
+  let dbStat = null; try{ dbStat = fs.statSync(DBF); }catch(e){}
+  const dbOk = !!(dbStat && dbStat.isFile());
+  const checks = [
+    { id:'database', label:'数据库', status: dbOk ? 'ok' : 'fail', detail: dbOk ? `可读 · ${dbStat.size} B` : 'db.json 不存在或不可读' },
+    { id:'integrity', label:'文件完整性', status: broken.length ? 'fail' : 'ok', detail: broken.length ? `${broken.length} 项异常（缺失 ${missingBlobs.length} · 大小不符 ${sizeMismatch.length}）` : `已核对 ${contentCount} 个有内容文件` },
+    { id:'orphans', label:'孤立内容', status: orphanCount ? 'warn' : 'ok', detail: orphanCount ? `${orphanCount} 个未登记文件` : '无孤立内容块' },
+    { id:'uploads', label:'上传临时文件', status: staleUploads ? 'warn' : 'ok', detail: `${uploadCount} 个断点会话${staleUploads ? ' · ' + staleUploads + ' 个已超 30 分钟' : ''}` },
+    { id:'disk', label:'磁盘空间', status: disk ? (disk.freeBytes > 128 * 1024 * 1024 ? 'ok' : 'warn') : 'warn', detail: disk ? `可用 ${(disk.freeBytes / 1024 / 1024).toFixed(1)} MB / 共 ${(disk.totalBytes / 1024 / 1024).toFixed(0)} MB` : '无法读取磁盘信息' },
+    { id:'errors', label:'近期错误', status: recentErrors.length ? 'warn' : 'ok', detail: recentErrors.length ? `最近记录 ${recentErrors.length} 条失败请求` : '近期无失败请求' },
+  ];
+  const mem = process.memoryUsage();
+  return {
+    ok: checks.every(c => c.status !== 'fail'),
+    at: new Date().toISOString(), version: 8, uptime: Math.round(process.uptime()),
+    node: process.version, pid: process.pid,
+    memory: { rss: mem.rss, heapUsed: mem.heapUsed },
+    data: { dbBytes: dbStat ? dbStat.size : 0, itemCount, fileCount, contentCount, versionCount, corruptCount, blobDirCount, blobBytes, orphanBlobs: orphanCount },
+    uploads: { active: uploadCount, stale: staleUploads, tmpFiles },
+    disk: disk && { ...disk, freeMB: +(disk.freeBytes / 1048576).toFixed(1), totalMB: +(disk.totalBytes / 1048576).toFixed(0) },
+    checks, broken, missingBlobs, sizeMismatch,
+    recentErrors: recentErrors.slice(0, 20),
+    features: { shareEdit:true, notifications:true, diagnostics:true, quarantine:true },
+  };
+}
+
+/* ── E74 文档协同房间（内存在线状态） ─────────────────── */
+const collabRooms = new Map();
+const COLLAB_TTL = 12000;
+function collabRoomKey(ownerId, id){ return String(ownerId || 'admin') + ':' + String(id); }
+function collabRoom(ownerId, id){
+  const key = collabRoomKey(ownerId, id);
+  let room = collabRooms.get(key);
+  if (!room){ room = { participants:new Map() }; collabRooms.set(key, room); }
+  return room;
+}
+function collabPrune(room){
+  const now = Date.now();
+  if (!room || !room.participants) return room;
+  for (const [cid, p] of room.participants){
+    if (!p || now - Number(p.lastSeen || 0) > COLLAB_TTL) room.participants.delete(cid);
+  }
+  return room;
+}
+function collabColor(seed){
+  const palette = ['#b4472e', '#3f7258', '#b0822e', '#465a8a', '#7a4a6b', '#3d7a82', '#8a5a36', '#6b6b5a'];
+  let h = 0; for (const ch of String(seed || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return palette[h % palette.length];
+}
+function collabPub(p){
+  return { clientId:p.clientId, name:p.name, role:p.role, color:p.color, line:p.line, col:p.col, joinedAt:p.joinedAt, lastSeen:p.lastSeen };
+}
+const collabCleanupTimer = setInterval(() => { for (const [k, room] of collabRooms){ collabPrune(room); if (!room.participants.size) collabRooms.delete(k); } }, 30000);
+if (collabCleanupTimer.unref) collabCleanupTimer.unref();
+
+/* ── E75 远程链接下载（零依赖，SSRF 校验 + 队列 worker） ── */
+const remoteLive = new Map();
+const remoteAborts = new Map();
+let remotePumpScheduled = false;
+function remoteErr(message, code, status){ const e = new Error(message); e.code = code || 'REMOTE_ERROR'; e.statusCode = status || 400; return e; }
+function remoteAllowedHost(host){
+  const list = Array.isArray(CFG.remoteFetchAllowedHosts) ? CFG.remoteFetchAllowedHosts : [];
+  const h = String(host || '').replace(/^\[|\]$/g, '').toLowerCase();
+  return list.some(x => String(x || '').toLowerCase() === h);
+}
+function remoteIpPrivate(ip){
+  const s = String(ip || '').replace(/^\[|\]$/g, '').toLowerCase();
+  if (net.isIPv4(s)){
+    const p = s.split('.').map(Number), a = p[0], b = p[1];
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 192 && b === 0 && (p[2] === 0 || p[2] === 2)) return true;
+    if (a === 198 && (b === 18 || b === 19 || b === 51)) return true;
+    if (a === 203 && b === 0 && p[2] === 113) return true;
+    return false;
+  }
+  if (net.isIPv6(s)){
+    if (s === '::' || s === '::1') return true;
+    if (s.startsWith('::ffff:')){
+      const tail = s.slice(7);
+      if (net.isIPv4(tail)) return remoteIpPrivate(tail);
+      const m = tail.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+      if (m){ const hi = parseInt(m[1], 16), lo = parseInt(m[2], 16); return remoteIpPrivate([(hi >> 8) & 255, hi & 255, (lo >> 8) & 255, lo & 255].join('.')); }
+      return true;
+    }
+    if (s.startsWith('fc') || s.startsWith('fd')) return true;
+    if (/^fe[89ab]/.test(s)) return true;
+    if (s.startsWith('ff')) return true;
+    if (s.startsWith('2001:db8:')) return true;
+    return false;
+  }
+  return true;
+}
+async function remoteValidateUrl(raw){
+  let url;
+  try{ url = new URL(String(raw || '').trim()); }catch(_){ throw remoteErr('链接格式无效', 'REMOTE_BAD_URL', 400); }
+  if (!['http:', 'https:'].includes(url.protocol)) throw remoteErr('仅支持 http/https 链接', 'REMOTE_BAD_URL', 400);
+  if (url.username || url.password) throw remoteErr('链接不能包含用户名或密码', 'REMOTE_BAD_URL', 400);
+  if (url.href.length > 2048) throw remoteErr('链接过长', 'REMOTE_BAD_URL', 400);
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!host) throw remoteErr('链接缺少主机名', 'REMOTE_BAD_URL', 400);
+  if (remoteAllowedHost(host)) return url;
+  let addrs = [];
+  if (net.isIP(host)) addrs = [host];
+  else {
+    try{ addrs = (await dns.promises.lookup(host, { all:true, verbatim:true })).map(a => a.address); }
+    catch(_){ throw remoteErr('无法解析链接主机', 'REMOTE_HOST_UNRESOLVED', 400); }
+  }
+  if (!addrs.length || addrs.some(remoteIpPrivate)) throw remoteErr('该链接指向受限网络地址，已拒绝', 'REMOTE_HOST_BLOCKED', 400);
+  return url;
+}
+function remoteCleanName(raw){
+  let s = String(raw == null ? '' : raw).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim();
+  s = s.replace(/^\.+$/, '').replace(/^\.+/, '');
+  if (!s) return '';
+  return [...s].slice(0, 180).join('');
+}
+function remoteDispositionName(h){
+  const s = String(h || '');
+  let m = s.match(/filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i);
+  if (m){ try{ return decodeURIComponent(m[1].trim().replace(/^"|"$/g, '')); }catch(_){} }
+  m = s.match(/filename\s*=\s*"([^"]+)"/i) || s.match(/filename\s*=\s*([^;]+)/i);
+  if (m) return m[1].trim().replace(/^"|"$/g, '');
+  return '';
+}
+function remoteNameFromUrl(raw){
+  try{
+    const u = new URL(String(raw || ''));
+    const base = u.pathname.split('/').filter(Boolean).pop() || '';
+    return remoteCleanName(decodeURIComponent(base));
+  }catch(_){ return ''; }
+}
+function remoteExtFromMime(mime){
+  const m = String(mime || '').toLowerCase();
+  if (m === 'image/png') return '.png';
+  if (m === 'image/jpeg') return '.jpg';
+  if (m === 'image/webp') return '.webp';
+  if (m === 'image/gif') return '.gif';
+  if (m === 'application/pdf') return '.pdf';
+  if (m === 'text/plain') return '.txt';
+  if (m === 'video/mp4') return '.mp4';
+  if (m === 'audio/mpeg') return '.mp3';
+  if (m === 'application/zip') return '.zip';
+  return '';
+}
+function remoteJobView(job){
+  if (!job) return null;
+  const live = remoteLive.get(job.id);
+  const bytes = live && Number.isFinite(live.bytes) ? live.bytes : Number(job.bytes || 0);
+  const total = live && live.total ? live.total : (job.total || null);
+  const status = live ? live.status : job.status;
+  const view = {
+    id:job.id, url:job.url, name:job.name || '', fileName:job.fileName || '',
+    parent:job.parent || 'root', status, bytes, total,
+    progress: total && total > 0 ? Math.max(0, Math.min(100, Math.round(bytes / total * 1000) / 10)) : null,
+    error: live && live.error ? live.error : (job.error || ''), fileId:job.fileId || null,
+    created:job.created, updated:job.updated, finishedAt:job.finishedAt || null,
+  };
+  return view;
+}
+function remoteDownloadToFile(startUrl, tmpAbs, ownerId, live, ctl){
+  return new Promise((resolve, reject) => {
+    let redirects = 0;
+    const go = async (input) => {
+      try{
+        if (ctl.aborted) return reject(remoteErr('已取消', 'REMOTE_CANCELED', 499));
+        const u = await remoteValidateUrl(input.href || input);
+        if (ctl.aborted) return reject(remoteErr('已取消', 'REMOTE_CANCELED', 499));
+        const mod = u.protocol === 'https:' ? https : http;
+        const req = mod.request(u, { method:'GET', headers:{ 'User-Agent':'Yunshu-Remote/1.0', 'Accept':'*/*' }, timeout:30000 }, res => {
+          if (ctl.req === req) ctl.req = null;
+          const code = Number(res.statusCode || 0);
+          if ([301,302,303,307,308].includes(code) && res.headers.location){
+            res.resume();
+            if (redirects >= 5) return reject(remoteErr('重定向次数过多', 'REMOTE_TOO_MANY_REDIRECTS', 400));
+            redirects++;
+            let next;
+            try{ next = new URL(String(res.headers.location), u); }catch(_){ return reject(remoteErr('重定向地址无效', 'REMOTE_BAD_URL', 400)); }
+            return go(next);
+          }
+          if (code < 200 || code >= 300){ res.resume(); return reject(remoteErr('源站返回 HTTP ' + code, 'REMOTE_HTTP_' + code, 400)); }
+          const cl = Number(res.headers['content-length'] || 0);
+          const remaining = Math.max(0, quotaFor(ownerId) - used(undefined, ownerId));
+          const limit = Math.min(MAX_FILE, remaining > 0 ? remaining : MAX_FILE);
+          if (Number.isFinite(cl) && cl > 0 && cl > limit){
+            res.resume();
+            return reject(remoteErr(cl > MAX_FILE ? '文件超过单文件大小上限' : '空间不足', 'REMOTE_TOO_LARGE', 413));
+          }
+          if (Number.isFinite(cl) && cl > 0) live.total = cl;
+          const hint = remoteCleanName(remoteDispositionName(res.headers['content-disposition'])) || remoteNameFromUrl(u.href);
+          if (hint) live.name = hint;
+          live.mime = String(res.headers['content-type'] || '').split(';')[0].trim();
+          const ws = fs.createWriteStream(tmpAbs, { flags:'wx', mode:0o600 });
+          let bytes = 0, done = false;
+          const finish = (err) => {
+            if (done) return; done = true;
+            if (err){ try{ ws.destroy(); }catch(_){} reject(err); }
+            else {
+              ws.end(() => resolve({ bytes, total:live.total || bytes, name:live.name || '', mime:live.mime || '' }));
+            }
+          };
+          ws.on('error', finish);
+          res.on('data', chunk => {
+            if (done) return;
+            if (ctl.aborted){ res.destroy(); finish(remoteErr('已取消', 'REMOTE_CANCELED', 499)); return; }
+            bytes += chunk.length; live.bytes = bytes;
+            if (bytes > limit){ res.destroy(); finish(remoteErr(limit < MAX_FILE ? '空间不足' : '文件超过单文件大小上限', 'REMOTE_TOO_LARGE', 413)); return; }
+            if (!ws.write(chunk)){ res.pause(); ws.once('drain', () => res.resume()); }
+          });
+          res.on('end', () => finish());
+          res.on('aborted', () => finish(remoteErr('下载连接中断', 'REMOTE_ABORTED', 502)));
+          res.on('error', err => finish(err));
+        });
+        ctl.req = req;
+        req.on('timeout', () => { try{ req.destroy(remoteErr('连接超时', 'REMOTE_TIMEOUT', 504)); }catch(_){} });
+        req.on('error', err => {
+          if (ctl.aborted) reject(remoteErr('已取消', 'REMOTE_CANCELED', 499));
+          else if (err && err.statusCode) reject(err);
+          else reject(remoteErr('下载失败：' + String((err && (err.code || err.message)) || 'network'), 'REMOTE_NETWORK', 502));
+        });
+        req.end();
+      }catch(e){ reject(e); }
+    };
+    go(startUrl);
+  });
+}
+function remoteStartJob(jobId){
+  if (remoteLive.has(jobId)) return;
+  const live = { status:'running', bytes:0, total:null, name:'', mime:'', error:'' };
+  const ctl = { aborted:false, req:null };
+  remoteLive.set(jobId, live);
+  remoteAborts.set(jobId, ctl);
+  (async () => {
+    let tmpAbs = '';
+    try{
+      const snapshot = db.remoteJobs && db.remoteJobs[jobId];
+      if (!snapshot || snapshot.status !== 'queued') return;
+      const jobCopy = { ...snapshot };
+      const owner = String(jobCopy.ownerId || 'admin');
+      tmpAbs = path.join(TMP, 'remote-' + jobId + '-' + crypto.randomBytes(4).toString('hex') + '.part');
+      const result = await remoteDownloadToFile(jobCopy.url, tmpAbs, owner, live, ctl);
+      if (ctl.aborted) throw remoteErr('已取消', 'REMOTE_CANCELED', 499);
+      let finalErr = null;
+      await withDbWriteLock(() => {
+        const job = db.remoteJobs && db.remoteJobs[jobId];
+        if (!job){ finalErr = remoteErr('任务已删除', 'REMOTE_GONE', 404); return; }
+        if (job.cancelRequested || ctl.aborted){
+          job.status = 'canceled'; job.bytes = result.bytes; job.total = result.total || result.bytes;
+          job.error = '已取消'; job.updated = new Date().toISOString(); job.finishedAt = job.updated;
+          save(); finalErr = remoteErr('已取消', 'REMOTE_CANCELED', 499); return;
+        }
+        if (used(undefined, owner) + result.bytes > quotaFor(owner)){
+          finalErr = remoteErr('空间不足', 'REMOTE_TOO_LARGE', 413); return;
+        }
+        let desired = remoteCleanName(job.name) || remoteCleanName(result.name) || remoteNameFromUrl(job.url) || 'remote-file';
+        if (!path.extname(desired) && result.mime){
+          const ext = remoteExtFromMime(result.mime);
+          if (ext) desired += ext;
+        }
+        const parent = parentIsValid(job.parent, owner) ? job.parent : 'root';
+        const finalName = e64UniqueDocName(parent, desired, owner);
+        const id = 'f' + crypto.randomBytes(12).toString('hex');
+        fs.renameSync(tmpAbs, path.join(BLOBS, safe(id))); tmpAbs = '';
+        db.items[id] = {
+          id, ownerId:owner, name:finalName, kind:kindOf(finalName), parent, size:result.bytes,
+          modified:new Date().toISOString(), owner:'我', hasContent:true,
+          mime:result.mime || mimeOf(finalName), _rev:bumpRevision(owner),
+        };
+        job.status = 'done'; job.fileId = id; job.fileName = finalName; job.bytes = result.bytes;
+        job.total = result.bytes; job.mime = result.mime || ''; job.error = ''; job.cancelRequested = false;
+        job.updated = new Date().toISOString(); job.finishedAt = job.updated;
+        recordActivity(owner, 'upload', { actor:'远程下载', itemId:id, name:finalName, kind:db.items[id].kind, size:result.bytes, detail:{ via:'remote' } });
+        pushNotification(owner, { type:'remote', actor:'远程下载', name:finalName, itemId:id, size:result.bytes });
+        save();
+        setImmediate(() => { try{ indexHash(id); }catch(_){} });
+      });
+      if (finalErr) throw finalErr;
+      auditRecord({ actor:'remote:' + owner, method:'REMOTE_DONE', path:'/remote/' + jobId, status:200, owner, size:result.bytes });
+    }catch(e){
+      const canceled = ctl.aborted || (e && e.code === 'REMOTE_CANCELED');
+      const msg = activityClean(String((e && e.message) || e || '下载失败'), 200) || '下载失败';
+      try{
+        await withDbWriteLock(() => {
+          const job = db.remoteJobs && db.remoteJobs[jobId]; if (!job) return;
+          job.status = canceled ? 'canceled' : 'failed';
+          job.error = canceled ? '已取消' : msg;
+          job.updated = new Date().toISOString(); job.finishedAt = job.updated;
+          if (live.total) job.total = live.total;
+          if (live.bytes) job.bytes = live.bytes;
+          save();
+        });
+      }catch(_){}
+      auditRecord({ actor:'remote', method:'REMOTE_' + (canceled ? 'CANCELED' : 'FAILED'), path:'/remote/' + jobId, status:canceled ? 499 : 502, error:msg.slice(0, 120) });
+    }finally{
+      if (tmpAbs){ try{ fs.unlinkSync(tmpAbs); }catch(_){} }
+      remoteLive.delete(jobId);
+      remoteAborts.delete(jobId);
+      remotePump();
+    }
+  })().catch(()=>{});
+}
+function remotePump(){
+  if (remotePumpScheduled) return;
+  remotePumpScheduled = true;
+  setImmediate(() => {
+    remotePumpScheduled = false;
+    try{
+      const running = [...remoteLive.values()].filter(x => x.status === 'running').length;
+      const slots = Math.max(0, 2 - running);
+      if (!slots) return;
+      const queued = Object.values(db.remoteJobs || {}).filter(j => j && j.status === 'queued' && !j.cancelRequested && !remoteLive.has(j.id))
+        .sort((a, b) => String(a.created || '').localeCompare(String(b.created || ''))).slice(0, slots);
+      for (const j of queued) remoteStartJob(j.id);
+    }catch(_){}
+  });
+}
+
+/* ── E76 私人保险箱（scrypt + AES-256-GCM，内容与元数据加密落盘） ── */
+const VAULT_TTL = 10 * 60 * 1000;
+const VAULT_MAX_FILE = Math.min(MAX_FILE, 64 * 1024 * 1024);
+const vaultSessions = new Map();
+const vaultFails = new Map();
+function vaultErr(message, code, status){ const e = new Error(message); e.code = code || 'VAULT_ERROR'; e.statusCode = status || 400; return e; }
+function vaultAad(kind, ownerId, itemId){ return Buffer.from('yunshu-vault:' + kind + ':' + String(ownerId || 'admin') + ':' + String(itemId || ''), 'utf8'); }
+function vaultKdf(pass, saltHex){ return crypto.scryptSync(String(pass), Buffer.from(String(saltHex), 'hex'), 32, { N:16384, r:8, p:1, maxmem:64 * 1024 * 1024 }); }
+function vaultEncrypt(key, plain, aad){
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', key, iv); c.setAAD(aad);
+  const ct = Buffer.concat([c.update(Buffer.isBuffer(plain) ? plain : Buffer.from(plain)), c.final()]);
+  return { iv:iv.toString('base64'), tag:c.getAuthTag().toString('base64'), ct:ct.toString('base64') };
+}
+function vaultDecrypt(key, obj, aad){
+  const iv = Buffer.from(obj && obj.iv || '', 'base64'), tag = Buffer.from(obj && obj.tag || '', 'base64'), ct = Buffer.from(obj && obj.ct || '', 'base64');
+  const d = crypto.createDecipheriv('aes-256-gcm', key, iv); d.setAAD(aad); d.setAuthTag(tag);
+  return Buffer.concat([d.update(ct), d.final()]);
+}
+function vaultUsedBytes(ownerId){
+  try{
+    const rec = db.vaults && db.vaults[String(ownerId || 'admin')];
+    if (!rec || !rec.items) return 0;
+    return Object.values(rec.items).reduce((n, it) => n + (Number(it && it.size) || 0), 0);
+  }catch(_){ return 0; }
+}
+function vaultCleanName(raw){
+  let s = String(raw == null ? '' : raw).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim();
+  s = s.replace(/^\.+$/, '');
+  if (!s) return '';
+  return [...s].slice(0, 180).join('');
+}
+function vaultIssueSession(ownerId, key){
+  const token = crypto.randomBytes(24).toString('base64url');
+  const now = Date.now();
+  vaultSessions.set(token, { ownerId:String(ownerId || 'admin'), key:Buffer.from(key), expiresAt:now + VAULT_TTL });
+  return token;
+}
+function vaultSessionOf(req, ownerId){
+  const token = String(req.headers['x-vault-token'] || '').trim();
+  if (!token) return null;
+  const s = vaultSessions.get(token);
+  if (!s || s.ownerId !== String(ownerId || 'admin')) return null;
+  if (Date.now() > s.expiresAt){ vaultSessions.delete(token); return null; }
+  s.expiresAt = Date.now() + VAULT_TTL;
+  return { token, ...s };
+}
+function vaultRevokeOwner(ownerId){
+  const scope = String(ownerId || 'admin');
+  for (const [tok, s] of vaultSessions){ if (s.ownerId === scope) vaultSessions.delete(tok); }
+}
+function vaultVerifyPassphrase(ownerId, pass){
+  const scope = String(ownerId || 'admin');
+  const rec = db.vaults && db.vaults[scope];
+  if (!rec) return null;
+  try{
+    const kek = vaultKdf(pass, rec.salt);
+    const master = vaultDecrypt(kek, rec.wrapped, vaultAad('key', scope, ''));
+    if (!master || master.length !== 32) return null;
+    return master;
+  }catch(_){ return null; }
+}
+function vaultPassphraseOk(pass){
+  const s = String(pass == null ? '' : pass);
+  const len = [...s].length;
+  return len >= 8 && len <= 128 && s.trim().length > 0;
+}
+function vaultMeta(sess, ownerId, item){
+  try{
+    const meta = JSON.parse(vaultDecrypt(sess.key, item.meta, vaultAad('meta', ownerId, item.id)).toString('utf8')) || {};
+    return { name:String(meta.name || 'vault-item'), mime:String(meta.mime || 'application/octet-stream'), kind:String(meta.kind || 'file') };
+  }catch(_){ return null; }
+}
+const vaultCleanupTimer = setInterval(() => {
+  const now = Date.now();
+  for (const [tok, s] of vaultSessions){ if (now > s.expiresAt) vaultSessions.delete(tok); }
+  for (const [k, list] of vaultFails){ const kept = list.filter(t => now - t < 60000); if (kept.length) vaultFails.set(k, kept); else vaultFails.delete(k); }
+}, 60000);
+if (vaultCleanupTimer.unref) vaultCleanupTimer.unref();
+
 /* ── 主服务 ───────────────────────────────────────────── */
 async function handleRequest(req, res) {
   res.setHeader('Access-Control-Allow-Origin', ORIGIN);
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type,Range,Depth,Destination,Overwrite,Timeout,Lock-Token,If,If-Match,If-None-Match,If-Range,Content-Range');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type,Range,Depth,Destination,Overwrite,Timeout,Lock-Token,If,If-Match,If-None-Match,If-Range,Content-Range,X-Vault-Token');
   res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS,PROPFIND,MKCOL,MOVE,COPY,LOCK,UNLOCK,PROPPATCH');
   res.setHeader('Access-Control-Expose-Headers', 'Accept-Ranges,Content-Range,Content-Length,ETag,DAV,Lock-Token,X-Yunshu-Rev,X-Download-Ack-Token');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  const requestId = 'r' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex');
+  res.setHeader('X-Request-Id', requestId);
+  res.once('finish', () => {
+    if (res.statusCode >= 400){
+      const q = String(req.url || '');
+      pushRecentError({ requestId, method:req.method || 'GET', path:q.split('?')[0].slice(0, 160), status:res.statusCode });
+    }
+  });
   if (req.socket.encrypted || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   const u = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS'){
@@ -2659,10 +3418,10 @@ async function handleRequest(req, res) {
     ok: true, name: 'yunshu', version: 8,
     accessMode: ACCESS_MODE, publicMode: PUBLIC_MODE, publicName: PUBLIC_NAME,
     uptime: Math.round(process.uptime()),
-    features: { dedup: true, zip: true, share: true, incremental: true, range: true, resume: true, personalSpaces:!PUBLIC_MODE, publicDrop:PUBLIC_MODE, downloadQueue:true, durableDownloads:true, rangeDownloads:true, downloadAck:true, searchIndex:true, searchHighlight:true, shareComments:true, transferControls:true, downloadQueuePrune:true, searchRebuild:true, activityLedger:!PUBLIC_MODE, activityFilters:!PUBLIC_MODE, activityClear:!PUBLIC_MODE },
+    features: { dedup: true, zip: true, share: true, incremental: true, range: true, resume: true, personalSpaces:!PUBLIC_MODE, publicDrop:PUBLIC_MODE, downloadQueue:true, durableDownloads:true, rangeDownloads:true, downloadAck:true, searchIndex:true, searchHighlight:true, shareComments:true, shareEdit:true, shareLoginGate:true, notifications:true, transferControls:true, downloadQueuePrune:true, searchRebuild:true, activityLedger:!PUBLIC_MODE, activityFilters:!PUBLIC_MODE, activityClear:!PUBLIC_MODE },
   });
 
-  if (p[0] === 's' && p[1] && (req.method === 'GET' || req.method === 'POST')){
+  if (p[0] === 's' && p[1] && (req.method === 'GET' || req.method === 'POST' || req.method === 'PUT')){
     /* E53: 浏览器直接打开 /s/<slug>（或 /s/<slug>/view）时跳转到真人分享页；
        JSON API 客户端（Accept 不含 text/html）仍得到原有 JSON 内容。 */
     if (req.method === 'GET' && ((p.length === 2 && /text\/html/i.test(String(req.headers.accept || ''))) || (p.length === 3 && p[2] === 'view'))){
@@ -2677,6 +3436,9 @@ async function handleRequest(req, res) {
     const shSlug = p[1];
     let sh = shareValid(shares()[shSlug]);
     if (!sh) return send(res, 404, { error: '分享不存在或已过期' });
+    if (!PUBLIC_MODE && sh.requireLogin && !sessionOf(req, u)){
+      return send(res, 401, { error:'请先登录后访问', code:'login-required', loginRequired:true });
+    }
     /* 提取码暴力破解防护：先限速后验码（限流期间正确码也拦）
        per-IP 8 次/分 + per-slug 20 次/10 分 */
     const ip0 = req.socket.remoteAddress || '?', t0 = Date.now();
@@ -2710,6 +3472,7 @@ async function handleRequest(req, res) {
         id: it.id, name: it.name, kind: it.kind, size: it.size || 0,
         modified: it.modified, mime: it.mime || null, parent: it.parent,
         hasContent: !!(it.hasContent), path: sharePath(it, sh.ownerId || 'admin'),
+        etag: itemEtag(it),
       }));
       const dropTarget = sh.perm === 'drop' && Array.isArray(sh.ids) && sh.ids.length === 1 && db.items[sh.ids[0]]
         ? { id: sh.ids[0], name: db.items[sh.ids[0]].name } : null;
@@ -2718,6 +3481,7 @@ async function handleRequest(req, res) {
       const comments = commentsEnabled ? (Array.isArray(sh.comments) ? sh.comments.slice(-100) : []) : [];
       return send(res, 200, {
         slug: sh.slug, name: sh.name || '云枢分享', perm: sh.perm || 'download',
+        requireLogin: !!sh.requireLogin || (!PUBLIC_MODE && !!sh.requireLogin),
         codeRequired: !!sh.code, expires: sh.expires || null,
         accessCount: access.count, maxAccess: access.max,
         remaining: access.max > 0 ? Math.max(0, access.max - access.count) : null,
@@ -2759,12 +3523,15 @@ async function handleRequest(req, res) {
           live.comments.push(comment);
           const ownerId = String(live.ownerId || 'admin');
           const firstItem = Array.isArray(live.ids) && live.ids.length === 1 ? db.items[live.ids[0]] : null;
+          const shareTitle = live.name || (firstItem ? firstItem.name : '分享链接');
           recordActivity(ownerId, 'comment', {
             actor:name, ...(Array.isArray(live.ids) && live.ids.length === 1 ? { itemId:live.ids[0] } : {}),
-            name:live.name || (firstItem ? firstItem.name : '分享链接'),
+            name:shareTitle,
             kind:firstItem ? firstItem.kind : 'share',
             detail:{ commentId:comment.id, chars:len, perm:live.perm || 'download' },
           });
+          pushNotification(ownerId, { type:'comment', actor:name, name:shareTitle, share:shSlug, shareName:shareTitle,
+            ...(Array.isArray(live.ids) && live.ids.length === 1 ? { itemId:live.ids[0] } : {}) });
           save(); saved = comment; count = live.comments.length;
         });
       }catch(e){ return send(res, e && e.code ? e.code : 500, { error:String(e.message || '留言失败') }); }
@@ -2821,6 +3588,8 @@ async function handleRequest(req, res) {
             actor:'投递访客', itemId:id, name:finalName, kind:db.items[id].kind, size:buf.length,
             detail:{ via:'drop', folder:liveFolder.name },
           });
+          pushNotification(owner, { type:'drop', actor:'投递访客', name:finalName, itemId:id, size:buf.length,
+            share:shSlug, shareName:liveShare.name || liveFolder.name || '公开投递' });
           save();
           auditRecord({actor:'share:' + shSlug,method:'SHARE_DROP_UPLOAD',path:'/s/' + shSlug + '/upload',status:201,owner,size:buf.length});
         });
@@ -2883,6 +3652,68 @@ async function handleRequest(req, res) {
     if (p[2] === 'content' && p[3]){
       if (!validId(p[3])) return send(res,404,{error:'not found'});
       const id = p[3];
+      if (req.method === 'PUT'){
+        if (sh.perm !== 'edit') return send(res, 403, { error:'该分享不允许在线编辑', code:'share-not-editable' });
+        let raw;
+        try{ raw = await body(req, E64_EDIT_MAX + 1); }
+        catch(e){ return send(res, e && e.code === 413 ? 413 : 400, { error:'内容读取失败' }); }
+        if (raw.length > E64_EDIT_MAX) return send(res, 413, { error:'document too large (max 2 MiB)', code:'TOO_LARGE' });
+        if (raw.includes(0)) return send(res, 400, { error:'text contains NUL byte' });
+        const ifMatch = String(req.headers['if-match'] || '').trim();
+        let result, conflict = null;
+        try{
+          result = await withDbWriteLock(async () => {
+            const live = db.shares[shSlug];
+            if (!live || !shareValid(live)) throw Object.assign(new Error('分享不存在或已过期'), { code:404 });
+            if (live.perm !== 'edit') throw Object.assign(new Error('该分享不允许在线编辑'), { code:403 });
+            const liveItems = shareItems(shSlug);
+            const rec = liveItems.find(it => it.id === id);
+            if (!rec) throw Object.assign(new Error('not found'), { code:404 });
+            if (rec.kind === 'folder' || rec.trashed) throw Object.assign(new Error('not found'), { code:404 });
+            if (!e64TextName(rec.name) && !/^text\//i.test(String(rec.mime || ''))) throw Object.assign(new Error('该文件不是可在线编辑的文本格式'), { code:415 });
+            const ownerId = String(live.ownerId || 'admin');
+            if (ifMatch && !ifMatchForItem(ifMatch, rec)){
+              conflict = { error:'文件已被他人更新', code:'EDIT_CONFLICT', etag:itemEtag(rec), current:{ size:Number(rec.size || 0), modified:rec.modified || null, etag:itemEtag(rec) } };
+              return null;
+            }
+            const out = Buffer.from(raw.toString('utf8').replace(/^\uFEFF/, ''), 'utf8');
+            const oldSize = Number(rec.size || 0);
+            const target = path.join(BLOBS, id);
+            const oldHad = !!rec.hasContent && fs.existsSync(target);
+            const snapshotBytes = VERSION_MAX && oldHad ? oldSize : 0;
+            const projected = used(null, ownerId) - (oldHad ? oldSize : 0) + out.length + snapshotBytes;
+            if (projected > quotaFor(ownerId)) throw Object.assign(new Error('quota exceeded'), { code:413 });
+            const temp = target + '.e66.tmp';
+            let snap = null;
+            try{
+              fs.writeFileSync(temp, out, { mode:0o600 });
+              if (oldHad) snap = await snapshotCurrent(id, rec);
+              fs.renameSync(temp, target); fsyncDirectorySync(path.dirname(target));
+            }catch(e){ try{ fs.unlinkSync(temp); }catch(e2){}; throw e; }
+            rec.size = out.length; rec.hasContent = true;
+            rec.mime = e64TextMime(rec.name) || rec.mime || 'text/plain; charset=utf-8';
+            rec.modified = new Date().toISOString(); rec._rev = bumpRevision(ownerId);
+            const shareTitle = live.name || rec.name || '分享链接';
+            recordActivity(ownerId, 'edit', {
+              actor:'分享访客', itemId:id, name:rec.name, kind:rec.kind, size:out.length,
+              detail:{ previousSize:oldSize, versioned:!!snap, via:'share', share:shSlug },
+            });
+            pushNotification(ownerId, { type:'share_edit', actor:'分享访客', name:rec.name, itemId:id, size:out.length, share:shSlug, shareName:shareTitle });
+            save();
+            return { ok:true, item:{ id:rec.id, name:rec.name, size:rec.size, modified:rec.modified, kind:rec.kind }, etag:itemEtag(rec),
+              version:snap ? { id:snap.id, size:snap.size, created:snap.created } : null };
+          });
+        }catch(e){
+          const c = e && e.code ? e.code : 500;
+          return send(res, [400,403,404,409,413,415].includes(c) ? c : 500, { error:String(e.message || '保存失败') });
+        }
+        if (conflict) return send(res, 409, conflict);
+        setImmediate(() => indexHash(id));
+        res.setHeader('ETag', result.etag);
+        auditRecord({ actor:'share:' + shSlug, method:'SHARE_EDIT', path:'/s/' + shSlug + '/content/' + id, status:200, owner:String(sh.ownerId || 'admin'), size:result.item.size });
+        return send(res, 200, result);
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error:'method not allowed' });
       const allow = shareItems(sh.slug).some(it => it.id === id);
       if (!allow) return send(res, 404, { error: 'not found' });
       return serveBlob(req, res, id, sh.perm === 'download' && u.searchParams.get('download') === '1');
@@ -2892,6 +3723,11 @@ async function handleRequest(req, res) {
 
   /* ── 登录与后台（公开入口 + 会话鉴权） ─────────────── */
   if (p[0] === 'auth'){
+    if (p[1] === 'announcements' && req.method === 'GET'){
+      const nowMs = Date.now();
+      const list = (Array.isArray(db.announcements) ? db.announcements : []).filter(a => a && a.active !== false && (!a.expiresAt || Date.parse(a.expiresAt) > nowMs)).sort((a,b) => String(b.created || '').localeCompare(String(a.created || ''))).slice(0, 5).map(a => ({ id:a.id, text:a.text, level:a.level || 'info', created:a.created, expiresAt:a.expiresAt || null }));
+      return send(res, 200, { announcements:list, now:nowMs });
+    }
     /* 登录状态：公开，用来决定页面显示登录页还是后台 */
     if (p[1] === 'session' && req.method === 'GET'){
       if (PUBLIC_MODE){
@@ -3099,6 +3935,14 @@ async function handleRequest(req, res) {
         auditRecord({ actor:user || 'unknown', method:'LOGIN', path:'/auth/login', status:401, ip });
         return send(res, 401, { error: '用户名或密码/令牌不正确，或账户已停用' });
       }
+      const totpRec = totpRecord(principal.id, false);
+      if (totpRec && totpRec.enabled){
+        const code = String(r.totp || '').trim();
+        if (!code){ loginFailed(ip); return send(res, 401, { error:'需要输入双因素验证码', code:'TOTP_REQUIRED', totpRequired:true }); }
+        let passed = verifyTotp(totpRec.secret, code);
+        if (!passed && /^[A-Za-z0-9-]{8,16}$/.test(code)){ passed = consumeRecovery(totpRec, code); if (passed) save(); }
+        if (!passed){ loginFailed(ip); auditRecord({ actor:principal.user, method:'LOGIN_TOTP', path:'/auth/login', status:401, ip }); return send(res, 401, { error:'双因素验证码不正确', code:'TOTP_INVALID', totpRequired:true }); }
+      }
       const createdSession = createAccountSession(req,principal,account,r.deviceId);
       if (account){ account.lastLogin = new Date().toISOString(); save(); }
       const secure = !!req.socket.encrypted || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
@@ -3130,7 +3974,8 @@ async function handleRequest(req, res) {
     res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     return res.end(JSON.stringify({
       name: '云枢 · 网盘', short_name: '云枢', description: '纸本档案美学的网盘',
-      start_url: '/', scope: '/', display: 'standalone',
+      id: '/', start_url: '/', scope: '/', display: 'standalone', display_override: ['standalone', 'minimal-ui'],
+      lang: 'zh-CN', dir: 'ltr', categories: ['productivity', 'utilities'],
       background_color: '#faf6ed', theme_color: '#b4472e',
       icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
     }));
@@ -3138,6 +3983,14 @@ async function handleRequest(req, res) {
   if (p[0] === 'icon.svg' && req.method === 'GET'){
     res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
     return res.end("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect x=\"2\" y=\"2\" width=\"60\" height=\"60\" rx=\"14\" fill=\"#b4472e\"/><text x=\"32\" y=\"45\" font-size=\"34\" text-anchor=\"middle\" fill=\"#faf6ed\" font-family=\"Georgia,serif\">云</text></svg>");
+  }
+  if (p[0] === 'sw.js' && !p[1] && req.method === 'GET'){
+    if (!CFG.serveStatic) return send(res, 404, { error: 'not found' });
+    try{
+      const swBody = fs.readFileSync(path.join(__dirname, 'sw.js'));
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Service-Worker-Allowed': '/' });
+      return res.end(swBody);
+    }catch(e){ return send(res, 404, { error: 'sw.js not found' }); }
   }
 
   /* ── WebDAV（自带 Basic/令牌/会话认证，挂载网盘用） ── */
@@ -3169,7 +4022,8 @@ async function handleRequest(req, res) {
   // ZIP job creation only prepares a read-only download of existing workspace entries; viewers may use it.
   const isReadOnlyZipPost = req.method === 'POST' && p[0] === 'zip' && !p[1];
   const isDownloadQueueMutation = ['POST','PATCH','DELETE'].includes(req.method) && p[0] === 'downloads';
-  if (isWriteRequest && !roleCanWrite(req._principal.role) && !isReadOnlyZipPost && !isDownloadQueueMutation) return send(res, 403, { error:'read-only account', code:'ROLE_READ_ONLY' });
+  const isNotificationReadPost = req.method === 'POST' && p[0] === 'notifications' && p[1] === 'read' && p.length === 2;
+  if (isWriteRequest && !roleCanWrite(req._principal.role) && !isReadOnlyZipPost && !isDownloadQueueMutation && !isNotificationReadPost) return send(res, 403, { error:'read-only account', code:'ROLE_READ_ONLY' });
   if ((p[0] === 'export' || p[0] === 'import' || p[0] === 'admin') && req._principal.role !== 'admin') return send(res, 403, { error:'administrator role required' });
   if (['POST','PUT','PATCH','DELETE','MKCOL','MOVE','COPY','PROPPATCH','LOCK','UNLOCK'].includes(req.method) && !(p[0] === 'uploads' && p[2] === 'parts')){
     res.once('finish',()=>auditRecord({ actor:sess ? sess.user : 'token', method:req.method, path:u.pathname, status:res.statusCode, ip:req.socket.remoteAddress || '?' }));
@@ -3189,8 +4043,9 @@ async function handleRequest(req, res) {
   }
   /* JSON 体端点只接受 application/json（挡住表单 CSRF 与误用） */
   const wantsJson = (req.method === 'POST' || req.method === 'PATCH') &&
-    (p[0] === 'files' || p[0] === 'shares' || p[0] === 'zip' ||
-     (p[0] === 'uploads' && (p[1] === 'check' || p[2] === 'complete')) || p[0] === 'downloads');
+    (p[0] === 'files' || p[0] === 'tags' || p[0] === 'shares' || p[0] === 'zip' || p[0] === 'groups' || p[0] === 'libraries' || p[0] === 'ai' || p[0] === 'security' || p[0] === 'remote' ||
+     (p[0] === 'vault' && p[1] !== 'items') ||
+     (p[0] === 'uploads' && (p[1] === 'check' || p[2] === 'complete')) || p[0] === 'downloads' || p[0] === 'notifications');
   if (wantsJson && !/application\/json/i.test(String(req.headers['content-type'] || ''))){
     return send(res, 415, { error: 'expecting application/json' });
   }
@@ -3361,6 +4216,28 @@ async function handleRequest(req, res) {
         return send(res,200,{ok:true,emailAuth:emailConfigPublic(),message:'邮件与验证码配置已保存'});
       }
       return send(res,404,{error:'not found'});
+    }
+    if (p[0] === 'admin' && p[1] === 'announcements'){
+      if (p.length === 2 && req.method === 'GET'){
+        const list = (Array.isArray(db.announcements) ? db.announcements : []).slice().sort((a,b) => String(b.created || '').localeCompare(String(a.created || '')));
+        return send(res, 200, { announcements:list });
+      }
+      if (p.length === 2 && req.method === 'POST'){
+        const r = JSON.parse(await body(req, 32*1024)) || {};
+        const text = String(r.text || '').trim().slice(0, 500); if (!text) return send(res, 400, { error:'请填写公告内容' });
+        const level = ['info','warn','critical'].includes(r.level) ? r.level : 'info';
+        let expiresAt = null; if (r.expiresAt){ const ts = Date.parse(r.expiresAt); if (!Number.isFinite(ts) || ts <= Date.now()) return send(res, 400, { error:'到期时间无效或已过期' }); expiresAt = new Date(ts).toISOString(); }
+        const a = { id:'an' + crypto.randomBytes(8).toString('hex'), text, level, active:true, createdBy:req._principal.username, created:new Date().toISOString(), expiresAt };
+        db.announcements = Array.isArray(db.announcements) ? db.announcements : []; db.announcements.push(a); save();
+        auditRecord({ actor:req._principal.username, method:'ANNOUNCEMENT_CREATE', path:'/admin/announcements', status:201, id:a.id });
+        return send(res, 201, { announcement:a });
+      }
+      if (p.length === 3 && p[2] && req.method === 'DELETE'){
+        const before = (db.announcements || []).length; db.announcements = (db.announcements || []).filter(a => a.id !== p[2]);
+        if ((db.announcements || []).length === before) return send(res, 404, { error:'公告不存在' });
+        save(); return send(res, 200, { ok:true });
+      }
+      return send(res, 404, { error:'not found' });
     }
     if (p[0] === 'admin' && p[1] === 'users'){
       if (req._principal.role !== 'admin') return send(res, 403, { error:'administrator role required' });
@@ -3634,7 +4511,7 @@ async function handleRequest(req, res) {
           const group = e9Group[it.kind] || 'other';
           if (!(group === value || it.kind === value || String(e9Label[it.kind] || '').toLowerCase().includes(value))) return false;
         }
-        for (const value of filters.tag) if (!String(it.tag || '').toLowerCase().includes(value)) return false;
+        for (const value of filters.tag) if (![...e62ManualTags(it), ...e62AutoTags(it)].some(t => t.toLowerCase().includes(value))) return false;
         for (const value of filters.owner) if (!String(it.owner || '我').toLowerCase().includes(value)) return false;
         for (const value of filters.is){
           if (value === 'star' || value === '收藏'){ if (!it.star) return false; }
@@ -3673,7 +4550,8 @@ async function handleRequest(req, res) {
         const hasTerms = terms.length > 0;
         const rawPath = pathOf(it);
         const fullPath = rawPath.toLocaleLowerCase();
-        const nameHay = (String(it.name || '') + ' ' + String(it.tag || '')).toLocaleLowerCase();
+        const effTags = [...new Set([...e62ManualTags(it), ...e62AutoTags(it)])];
+        const nameHay = (String(it.name || '') + ' ' + String(it.tag || '') + ' ' + effTags.join(' ')).toLocaleLowerCase();
         const nameMatch = hasTerms ? terms.every(t => nameHay.includes(t)) : true;
         const pathMatch = hasTerms ? terms.every(t => fullPath.includes(t)) : true;
         let hay = fullPath, rawHay = rawPath, snippet = '', contentMatch = false, contentOffset = -1;
@@ -3718,6 +4596,102 @@ async function handleRequest(req, res) {
       const page = matches.slice(offset, offset + limit);
       const indexInfo = indexSync ? { ...searchIndexSummary(ownerId, indexSync.index), scanned:indexSync.stats.scanned, reused:indexSync.stats.reused, pruned:indexSync.stats.pruned, recovered:indexSync.stats.recovered } : null;
       return send(res, 200, { query, total, offset, limit, hasMore: offset + page.length < total, results:page, index:indexInfo });
+    }
+
+    /* ── E62 标签系统：手动标签 + 自动规则标签 + 组合统计 ── */
+    if (p[0] === 'tags'){
+      if (p.length === 1 && req.method === 'GET'){
+        const map = new Map();
+        for (const it of ownerItems(ownerId)){
+          if (it.trashed) continue;
+          const manual = e62ManualTags(it), auto = e62AutoTags(it);
+          for (const t of manual){ if (!map.has(t)) map.set(t, { name:t, manualCount:0, autoCount:0 }); map.get(t).manualCount++; }
+          for (const t of auto){ if (!map.has(t)) map.set(t, { name:t, manualCount:0, autoCount:0 }); map.get(t).autoCount++; }
+        }
+        const tags = [...map.values()].map(x => ({ ...x, count: x.manualCount + x.autoCount, color: e62TagColor(ownerId, x.name), autoOnly: x.manualCount === 0 }))
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-Hans-CN'));
+        return send(res, 200, { tags, total: tags.length, rules:['类型','大文件','近期','剪贴板','关键词'] });
+      }
+      if (p[1] === 'batch' && p.length === 2 && req.method === 'POST'){
+        const r = JSON.parse(await body(req)) || {};
+        const mode = ['add','remove','replace'].includes(String(r.mode || '')) ? String(r.mode) : 'add';
+        const rawTags = Array.isArray(r.tags) ? r.tags.slice(0, 30) : [];
+        const tags = []; for (const t of rawTags){ const n = e62NormTag(t); if (n && !tags.includes(n)) tags.push(n); }
+        if (mode !== 'remove' && !tags.length) return send(res, 400, { error:'no tags' });
+        const ids = [...new Set((Array.isArray(r.ids) ? r.ids : []).filter(validId))].slice(0, 200);
+        let updated = 0;
+        for (const id of ids){
+          const it = db.items[id];
+          if (!it || !itemOwnedBy(it, ownerId) || it.trashed) continue;
+          const cur = e62ManualTags(it);
+          let next = mode === 'add' ? [...cur, ...tags.filter(t => !cur.includes(t))] : mode === 'remove' ? cur.filter(t => !tags.includes(t)) : tags.slice();
+          next = [...new Set(next)].slice(0, 20);
+          if (JSON.stringify(next) === JSON.stringify(cur)) continue;
+          it.tags = next; it.tag = next[0] || ''; it._rev = bumpRevision(ownerId); updated++;
+          recordActivity(ownerId, 'tag', { actor:'我', itemId:id, name:it.name, kind:it.kind, size:Number(it.size || 0), detail:{ tags:next.join('、').slice(0,120), mode } });
+        }
+        if (updated) save();
+        auditRecord({ actor:req._principal.username, method:'TAGS_BATCH', path:'/tags/batch', status:200, mode, updated, requested:ids.length });
+        return send(res, 200, { ok:true, updated, ids, tags });
+      }
+      if (p[1] === 'meta' && p.length === 2 && req.method === 'POST'){
+        const r = JSON.parse(await body(req)) || {};
+        const name = e62NormTag(r.name); const color = String(r.color || '');
+        if (!name || !/^#[0-9a-f]{6}$/i.test(color)) return send(res, 400, { error:'bad tag meta' });
+        const scope = String(ownerId); if (!db.tagMeta[scope] || typeof db.tagMeta[scope] !== 'object') db.tagMeta[scope] = {};
+        db.tagMeta[scope][name] = color.toLowerCase(); save();
+        return send(res, 200, { ok:true, name, color:db.tagMeta[scope][name] });
+      }
+      if (p[1] && p.length === 2 && req.method === 'DELETE'){
+        const name = e62NormTag(decodeURIComponent(p[1]));
+        if (!name) return send(res, 400, { error:'bad tag' });
+        let updated = 0;
+        for (const it of Object.values(db.items)){
+          if (!itemOwnedBy(it, ownerId)) continue;
+          const cur = e62ManualTags(it); if (!cur.includes(name)) continue;
+          const next = cur.filter(t => t !== name); it.tags = next; it.tag = next[0] || ''; it._rev = bumpRevision(ownerId); updated++;
+        }
+        const scope = String(ownerId); if (db.tagMeta[scope]) delete db.tagMeta[scope][name];
+        if (updated) save();
+        auditRecord({ actor:req._principal.username, method:'TAG_DELETE', path:'/tags/' + encodeURIComponent(name), status:200, updated });
+        return send(res, 200, { ok:true, name, removedFrom:updated, filesDeleted:0 });
+      }
+      if (p[1] === 'auto' && p.length === 2 && req.method === 'GET'){
+        return send(res, 200, { rules:[
+          { id:'kind', label:'按文件类型', tags:['图片','视频','音频','文档','表格','演示文稿','压缩包','代码'] },
+          { id:'size', label:'大文件（≥50MB）', tags:['大文件'] }, { id:'recent', label:'近 7 天改动', tags:['近期'] },
+          { id:'source', label:'剪贴板来源', tags:['剪贴板'] }, { id:'keywords', label:'文件名/正文关键词', tags:['合同','预算','设计','会议','报告','数据','需求'] },
+        ] });
+      }
+      return send(res, 404, { error:'not found' });
+    }
+
+    /* ── E62 存储清理助手：配额、构成、版本占用与重复文件扫描 ── */
+    if (p[0] === 'storage' && p[1] === 'overview' && p.length === 2 && req.method === 'GET'){
+      const all = ownerItems(ownerId);
+      const active = all.filter(it => !it.trashed);
+      const quota = quotaFor(ownerId), usedBytes = used(undefined, ownerId);
+      const byMap = new Map();
+      for (const it of active){
+        if (it.kind === 'folder') continue;
+        const cur = byMap.get(it.kind) || { kind:it.kind, bytes:0, count:0 };
+        cur.bytes += Number(it.size || 0); cur.count++; byMap.set(it.kind, cur);
+      }
+      const byKind = [...byMap.values()].sort((a, b) => b.bytes - a.bytes);
+      const largest = active.filter(it => it.kind !== 'folder').sort((a, b) => (b.size || 0) - (a.size || 0)).slice(0, 8)
+        .map(it => ({ id:it.id, name:it.name, kind:it.kind, size:Number(it.size || 0), modified:it.modified || '', path:e62PathOf(it, ownerId) }));
+      const verTop = active.filter(it => versionBytes(it) > 0).map(it => ({ id:it.id, name:it.name, kind:it.kind, size:Number(it.size || 0), versionCount:it.versions.length, versionBytes:versionBytes(it), modified:it.modified || '' })).sort((a, b) => b.versionBytes - a.versionBytes).slice(0, 8);
+      const trashBytes = all.filter(it => it.trashed).reduce((n, it) => n + Number(it.size || 0) + versionBytes(it), 0);
+      const totalVersionBytes = all.reduce((n, it) => n + versionBytes(it), 0);
+      let dupGroups = [];
+      try{ dupGroups = await e62Duplicates(ownerId); }catch(e){ dupGroups = []; }
+      return send(res, 200, {
+        quota, used: usedBytes, free: Math.max(0, quota - usedBytes), percent: quota > 0 ? Math.min(100, Math.round(usedBytes / quota * 1000) / 10) : 0,
+        items: all.length, files: active.filter(it => it.kind !== 'folder').length, folders: active.filter(it => it.kind === 'folder').length,
+        trashed: all.filter(it => it.trashed).length, trashBytes, versionBytes: totalVersionBytes, versionTop: verTop,
+        byKind, largest, duplicates: dupGroups, duplicateGroups: dupGroups.length, duplicateWasted: dupGroups.reduce((n, g) => n + g.wasted, 0),
+        policy: e62VersionPolicy(ownerId), versionMax: VERSION_MAX, scannedAt:new Date().toISOString(),
+      });
     }
 
     /* ── 文件内容预览 ─────────────────────────────────── */
@@ -3774,7 +4748,595 @@ async function handleRequest(req, res) {
       return send(res, 200, { ...base, previewKind: 'none' });
     }
 
+    /* E67 系统自检与损坏文件隔离（仅管理员） */
+    if (p[0] === 'diagnostics'){
+      if (req._principal.role !== 'admin') return send(res, 403, { error:'administrator role required', code:'ADMIN_REQUIRED' });
+      if (p.length === 1 && req.method === 'GET'){
+        return send(res, 200, collectDiagnostics());
+      }
+      if (p[1] === 'quarantine' && p.length === 2 && req.method === 'POST'){
+        if (!/application\/json/i.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error:'expecting application/json' });
+        let r; try{ r = JSON.parse((await body(req, 32 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, 400, { error:'bad json' }); }
+        const diag = collectDiagnostics();
+        const wanted = Array.isArray(r.ids) ? new Set(r.ids.map(String)) : null;
+        const targets = diag.broken.filter(b => !wanted || wanted.has(b.id));
+        const done = [];
+        for (const b of targets){
+          const it = db.items[b.id];
+          if (!it || it.quarantine) continue;
+          let moved = null;
+          const abs = path.join(BLOBS, safe(b.id));
+          try{
+            if (fs.existsSync(abs) && fs.statSync(abs).isFile()){
+              moved = path.basename(abs) + '.corrupt-' + Date.now();
+              fs.renameSync(abs, path.join(BLOBS, moved));
+            }
+          }catch(e){ moved = null; }
+          it.quarantine = { at:new Date().toISOString(), reason:b.reason, originalSize:Number(it.size || 0), actualSize:b.actual == null ? null : Number(b.actual), movedTo:moved };
+          it.hasContent = false; it._rev = bumpRevision(it.ownerId || 'admin');
+          recordActivity(it.ownerId || 'admin', 'update', { actor:'我', itemId:it.id, name:it.name, kind:it.kind,
+            detail:{ quarantine:true, reason:b.reason } });
+          done.push({ id:b.id, name:it.name, reason:b.reason, movedTo:moved });
+        }
+        if (done.length){
+          save();
+          auditRecord({ actor:req._principal.username, method:'DIAGNOSTICS_QUARANTINE', path:'/diagnostics/quarantine', status:200, count:done.length });
+        }
+        return send(res, 200, { ok:true, quarantined:done, diagnostics:collectDiagnostics() });
+      }
+      return send(res, 404, { error:'not found' });
+    }
+
+    /* E66 通知中心：当前账户的协作通知（留言 / 访客编辑 / 投递） */
+    if (p[0] === 'notifications'){
+      const scope = ownerId;
+      const list = () => Array.isArray(db.notifications[scope]) ? db.notifications[scope] : [];
+      if (p.length === 1 && req.method === 'GET'){
+        const all = list().slice().sort((a,b) => String(b.at || '').localeCompare(String(a.at || '')));
+        const unread = all.filter(n => !n.read).length;
+        const limit = Math.max(1, Math.min(100, Number(u.searchParams.get('limit')) || 30));
+        return send(res, 200, { items: all.slice(0, limit), unread, total: all.length });
+      }
+      if (p[1] === 'read' && p.length === 2 && req.method === 'POST'){
+        if (!/application\/json/i.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error:'expecting application/json' });
+        let r; try{ r = JSON.parse((await body(req, 32 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, 400, { error:'bad json' }); }
+        const listNow = list(); let changed = 0;
+        if (r.all === true || !Array.isArray(r.ids)){
+          for (const n of listNow){ if (!n.read){ n.read = true; n.readAt = new Date().toISOString(); changed++; } }
+        } else {
+          const want = new Set(r.ids.map(String).slice(0, 500));
+          for (const n of listNow){ if (want.has(n.id) && !n.read){ n.read = true; n.readAt = new Date().toISOString(); changed++; } }
+        }
+        if (changed) save();
+        return send(res, 200, { ok:true, changed, unread: listNow.filter(n => !n.read).length });
+      }
+      return send(res, 404, { error:'not found' });
+    }
+
+    /* E74 文档协同房间：在线成员、光标行号与修订同步 */
+    if (p[0] === 'files' && p[2] === 'collab' && !PUBLIC_MODE){
+      if (!validId(p[1])) return send(res, 404, { error:'not found' });
+      const docId = p[1], doc = db.items[docId];
+      if (!itemOwnedBy(doc, ownerId) || doc.trashed || doc.kind === 'folder') return send(res, 404, { error:'not found' });
+      if (!e64TextName(doc.name) && !/^text\//i.test(String(doc.mime || ''))) return send(res, 415, { error:'该文件不支持协同编辑' });
+      if (p.length === 4 && p[3] === 'leave' && req.method === 'POST'){
+        let r; try{ r = JSON.parse((await body(req, 8 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, e.code === 413 ? 413 : 400, { error:'bad json' }); }
+        const cid = String(r.clientId || '');
+        if (/^[A-Za-z0-9_-]{6,64}$/.test(cid)){
+          const room = collabRooms.get(collabRoomKey(ownerId, docId));
+          if (room){ room.participants.delete(cid); collabPrune(room); }
+        }
+        return send(res, 200, { ok:true });
+      }
+      if (p.length === 3 && req.method === 'GET'){
+        const cid = String(u.searchParams.get('clientId') || '');
+        if (!/^[A-Za-z0-9_-]{6,64}$/.test(cid)) return send(res, 400, { error:'clientId required', code:'COLLAB_CLIENT_REQUIRED' });
+        const line = Math.max(0, Math.min(1000000, Math.floor(Number(u.searchParams.get('line')) || 0)));
+        const col = Math.max(0, Math.min(1000000, Math.floor(Number(u.searchParams.get('col')) || 0)));
+        const room = collabPrune(collabRoom(ownerId, docId));
+        const prev = room.participants.get(cid);
+        room.participants.set(cid, {
+          clientId:cid, name:String(req._principal.username || '成员').slice(0, 80), role:req._principal.role || 'editor',
+          color:collabColor(cid), line, col, joinedAt:(prev && prev.joinedAt) || new Date().toISOString(), lastSeen:Date.now(),
+        });
+        const rev = String(doc._rev || 0);
+        const sinceRev = String(u.searchParams.get('sinceRev') || '');
+        const list = [...room.participants.values()].map(x => ({ ...collabPub(x), self:x.clientId === cid }));
+        return send(res, 200, {
+          ok:true, docId, revision:rev, etag:itemEtag(doc), modified:doc.modified || null,
+          changed:!!sinceRev && sinceRev !== rev, participants:list, activeCount:list.length,
+        });
+      }
+      return send(res, 404, { error:'not found' });
+    }
+
+    /* E75 远程链接下载：队列、进度、取消与重试 */
+    if (p[0] === 'remote' && !PUBLIC_MODE){
+      if (p.length === 1 && req.method === 'GET'){
+        const jobs = Object.values(db.remoteJobs || {}).filter(j => j && String(j.ownerId || 'admin') === ownerId)
+          .sort((a, b) => String(b.created || '').localeCompare(String(a.created || ''))).map(remoteJobView);
+        return send(res, 200, { jobs, limits:{ maxBytes:MAX_FILE } });
+      }
+      if (p.length === 1 && req.method === 'POST'){
+        let r; try{ r = JSON.parse((await body(req, 64 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, e.code === 413 ? 413 : 400, { error:'请求格式无效' }); }
+        let parsedUrl;
+        try{ parsedUrl = await remoteValidateUrl(r.url); }
+        catch(e){ return send(res, e.statusCode || 400, { error:e.message, code:e.code || 'REMOTE_BAD_URL' }); }
+        if (r.parent !== undefined && r.parent !== 'root' && !parentIsValid(r.parent, ownerId)) return send(res, 400, { error:'目标文件夹无效' });
+        let reqName = '';
+        if (r.name !== undefined && r.name !== null && String(r.name).trim()){
+          reqName = remoteCleanName(r.name);
+          if (!reqName || !validName(reqName)) return send(res, 400, { error:'文件名无效' });
+        }
+        const id = 'rm' + crypto.randomBytes(9).toString('hex');
+        const nowIso = new Date().toISOString();
+        db.remoteJobs[id] = {
+          id, ownerId, url:parsedUrl.href, name:reqName, parent:(r.parent && r.parent !== 'root') ? r.parent : 'root',
+          status:'queued', bytes:0, total:null, fileId:null, fileName:'', error:'',
+          created:nowIso, updated:nowIso, finishedAt:null,
+        };
+        save();
+        auditRecord({ actor:req._principal.username, method:'REMOTE_CREATE', path:'/remote', status:201, owner:ownerId });
+        setImmediate(remotePump);
+        return send(res, 201, { ok:true, job:remoteJobView(db.remoteJobs[id]) });
+      }
+      if (p.length === 2 && p[1]){
+        if (!validId(p[1])) return send(res, 404, { error:'任务不存在' });
+        const job = db.remoteJobs[p[1]];
+        if (!job || String(job.ownerId || 'admin') !== ownerId) return send(res, 404, { error:'任务不存在' });
+        if (req.method === 'GET') return send(res, 200, { job:remoteJobView(job) });
+        if (req.method === 'DELETE'){
+          if (remoteLive.has(job.id) || job.status === 'queued') return send(res, 409, { error:'请先取消进行中的任务', code:'REMOTE_ACTIVE' });
+          delete db.remoteJobs[job.id]; save();
+          return send(res, 200, { ok:true });
+        }
+      }
+      if (p.length === 3 && p[1] && p[2] === 'cancel' && req.method === 'POST'){
+        if (!validId(p[1])) return send(res, 404, { error:'任务不存在' });
+        try{ await body(req, 4 * 1024); }catch(_){}
+        const job = db.remoteJobs[p[1]];
+        if (!job || String(job.ownerId || 'admin') !== ownerId) return send(res, 404, { error:'任务不存在' });
+        if (['done', 'failed', 'canceled'].includes(job.status)) return send(res, 409, { error:'任务已结束', code:'REMOTE_DONE' });
+        const ctl = remoteAborts.get(job.id), live = remoteLive.get(job.id);
+        job.cancelRequested = true; job.updated = new Date().toISOString();
+        if (ctl){ ctl.aborted = true; try{ if (ctl.req) ctl.req.destroy(); }catch(_){} }
+        if (live){ live.status = 'canceled'; live.error = '已取消'; }
+        if (!ctl && !live){ job.status = 'canceled'; job.error = '已取消'; job.finishedAt = job.updated; }
+        save();
+        return send(res, 200, { ok:true, job:remoteJobView(job) });
+      }
+      if (p.length === 3 && p[1] && p[2] === 'retry' && req.method === 'POST'){
+        if (!validId(p[1])) return send(res, 404, { error:'任务不存在' });
+        try{ await body(req, 4 * 1024); }catch(_){}
+        const job = db.remoteJobs[p[1]];
+        if (!job || String(job.ownerId || 'admin') !== ownerId) return send(res, 404, { error:'任务不存在' });
+        if (remoteLive.has(job.id)) return send(res, 409, { error:'任务仍在运行', code:'REMOTE_ACTIVE' });
+        if (!['failed', 'canceled'].includes(job.status)) return send(res, 409, { error:'当前状态不可重试', code:'REMOTE_NOT_RETRYABLE' });
+        job.status = 'queued'; job.cancelRequested = false; job.bytes = 0; job.total = null; job.fileId = null; job.fileName = ''; job.error = ''; job.finishedAt = null; job.updated = new Date().toISOString();
+        save();
+        setImmediate(remotePump);
+        return send(res, 200, { ok:true, job:remoteJobView(job) });
+      }
+      return send(res, 404, { error:'not found' });
+    }
+
+    /* E76 私人保险箱：口令派生密钥、AES-256-GCM 静态加密、内存解锁会话 */
+    if (p[0] === 'vault' && !PUBLIC_MODE){
+      const vaultRec = () => db.vaults && db.vaults[ownerId];
+      const vaultErrSend = (res, e) => send(res, (e && e.statusCode) || 400, { error:String((e && e.message) || e || '请求失败'), code:(e && e.code) || 'VAULT_ERROR' });
+      if (p[1] === 'status' && p.length === 2 && req.method === 'GET'){
+        const rec = vaultRec(), sess = vaultSessionOf(req, ownerId);
+        return send(res, 200, {
+          enabled:!!rec, unlocked:!!sess,
+          itemCount:rec && rec.items ? Object.keys(rec.items).length : 0,
+          usedBytes:vaultUsedBytes(ownerId), autoLockMinutes:Math.round(VAULT_TTL / 60000),
+          updatedAt:rec ? (rec.updated || null) : null,
+        });
+      }
+      if (p[1] === 'setup' && p.length === 2 && req.method === 'POST'){
+        let r; try{ r = JSON.parse((await body(req, 16 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, e.code === 413 ? 413 : 400, { error:'请求格式无效' }); }
+        if (vaultRec()) return send(res, 409, { error:'保险箱已设置', code:'VAULT_EXISTS' });
+        const pass = String(r.passphrase == null ? '' : r.passphrase);
+        if (!vaultPassphraseOk(pass)) return send(res, 400, { error:'主密码至少需要 8 个字符', code:'VAULT_WEAK_PASSPHRASE' });
+        const salt = crypto.randomBytes(16).toString('hex');
+        const master = crypto.randomBytes(32);
+        const kek = vaultKdf(pass, salt);
+        const wrapped = vaultEncrypt(kek, master, vaultAad('key', ownerId, ''));
+        const nowIso = new Date().toISOString();
+        if (!db.vaults || typeof db.vaults !== 'object' || Array.isArray(db.vaults)) db.vaults = {};
+        db.vaults[ownerId] = { enabled:true, salt, wrapped, items:{}, created:nowIso, updated:nowIso };
+        save();
+        const token = vaultIssueSession(ownerId, master);
+        const sess = vaultSessions.get(token);
+        auditRecord({ actor:req._principal.username, method:'VAULT_SETUP', path:'/vault/setup', status:200, owner:ownerId });
+        return send(res, 200, { ok:true, vaultToken:token, expiresAt:new Date(sess.expiresAt).toISOString(), enabled:true, itemCount:0, usedBytes:0 });
+      }
+      if (p[1] === 'unlock' && p.length === 2 && req.method === 'POST'){
+        let r; try{ r = JSON.parse((await body(req, 16 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, e.code === 413 ? 413 : 400, { error:'请求格式无效' }); }
+        const rec = vaultRec();
+        if (!rec) return send(res, 404, { error:'尚未设置保险箱', code:'VAULT_NOT_SETUP' });
+        const nowMs = Date.now();
+        const hits = (vaultFails.get(ownerId) || []).filter(t => nowMs - t < 60000);
+        if (hits.length >= 6) return send(res, 429, { error:'尝试次数过多，请稍后再试', code:'VAULT_TOO_MANY_ATTEMPTS' });
+        const master = vaultVerifyPassphrase(ownerId, r.passphrase);
+        if (!master){ hits.push(nowMs); vaultFails.set(ownerId, hits); return send(res, 401, { error:'主密码错误', code:'VAULT_BAD_PASSPHRASE' }); }
+        vaultFails.delete(ownerId);
+        const token = vaultIssueSession(ownerId, master);
+        const sess = vaultSessions.get(token);
+        return send(res, 200, { ok:true, vaultToken:token, expiresAt:new Date(sess.expiresAt).toISOString(), enabled:true });
+      }
+      if (p[1] === 'lock' && p.length === 2 && req.method === 'POST'){
+        try{ await body(req, 4 * 1024); }catch(_){}
+        vaultRevokeOwner(ownerId);
+        return send(res, 200, { ok:true });
+      }
+      if (p[1] === 'passphrase' && p.length === 2 && req.method === 'POST'){
+        let r; try{ r = JSON.parse((await body(req, 16 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, e.code === 413 ? 413 : 400, { error:'请求格式无效' }); }
+        const rec = vaultRec();
+        if (!rec) return send(res, 404, { error:'尚未设置保险箱', code:'VAULT_NOT_SETUP' });
+        const master = vaultVerifyPassphrase(ownerId, r.oldPassphrase);
+        if (!master) return send(res, 401, { error:'原主密码错误', code:'VAULT_BAD_PASSPHRASE' });
+        const newPass = String(r.newPassphrase == null ? '' : r.newPassphrase);
+        if (!vaultPassphraseOk(newPass)) return send(res, 400, { error:'新主密码至少需要 8 个字符', code:'VAULT_WEAK_PASSPHRASE' });
+        const salt = crypto.randomBytes(16).toString('hex');
+        const kek = vaultKdf(newPass, salt);
+        rec.salt = salt; rec.wrapped = vaultEncrypt(kek, master, vaultAad('key', ownerId, '')); rec.updated = new Date().toISOString();
+        vaultRevokeOwner(ownerId);
+        save();
+        const token = vaultIssueSession(ownerId, master);
+        const sess = vaultSessions.get(token);
+        auditRecord({ actor:req._principal.username, method:'VAULT_PASSPHRASE', path:'/vault/passphrase', status:200, owner:ownerId });
+        return send(res, 200, { ok:true, vaultToken:token, expiresAt:new Date(sess.expiresAt).toISOString() });
+      }
+      if (p[1] === 'items' && p.length === 2 && req.method === 'GET'){
+        const rec = vaultRec(), sess = vaultSessionOf(req, ownerId);
+        if (!rec) return send(res, 404, { error:'尚未设置保险箱', code:'VAULT_NOT_SETUP' });
+        if (!sess) return send(res, 401, { error:'保险箱已锁定', code:'VAULT_LOCKED' });
+        const items = [];
+        for (const it of Object.values(rec.items || {})){
+          const meta = vaultMeta(sess, ownerId, it); if (!meta) continue;
+          items.push({ id:it.id, name:meta.name, mime:meta.mime, kind:meta.kind, size:Number(it.size || 0), created:it.created || null });
+        }
+        items.sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
+        return send(res, 200, { items, usedBytes:vaultUsedBytes(ownerId), autoLockMinutes:Math.round(VAULT_TTL / 60000) });
+      }
+      if (p[1] === 'items' && p.length === 2 && req.method === 'POST'){
+        const rec = vaultRec(), sess = vaultSessionOf(req, ownerId);
+        if (!rec) return send(res, 404, { error:'尚未设置保险箱', code:'VAULT_NOT_SETUP' });
+        if (!sess) return send(res, 401, { error:'保险箱已锁定', code:'VAULT_LOCKED' });
+        const rawName = u.searchParams.get('name') || req.headers['x-filename'] || '';
+        const name = vaultCleanName(rawName);
+        if (!name || !validName(name)) return send(res, 400, { error:'文件名无效' });
+        const declared = Number(req.headers['content-length'] || 0);
+        if (declared > VAULT_MAX_FILE) return send(res, 413, { error:'保险箱单个文件不能超过 ' + Math.round(VAULT_MAX_FILE / 1024 / 1024) + ' MB', code:'VAULT_TOO_LARGE' });
+        let buf;
+        try{ buf = await body(req, VAULT_MAX_FILE + 1); }
+        catch(e){ return send(res, 413, { error:'保险箱文件读取失败或超过上限', code:'VAULT_TOO_LARGE' }); }
+        if (!buf || !buf.length) return send(res, 400, { error:'空文件不能放入保险箱', code:'VAULT_EMPTY' });
+        if (buf.length > VAULT_MAX_FILE) return send(res, 413, { error:'保险箱文件超过上限', code:'VAULT_TOO_LARGE' });
+        if (used(undefined, ownerId) + buf.length > quotaFor(ownerId)) return send(res, 413, { error:'空间不足', code:'QUOTA_EXCEEDED' });
+        const id = 'vi' + crypto.randomBytes(10).toString('hex');
+        const created = new Date().toISOString();
+        const mime = mimeOf(name), kind = kindOf(name);
+        const metaEnc = vaultEncrypt(sess.key, Buffer.from(JSON.stringify({ name, mime, kind }), 'utf8'), vaultAad('meta', ownerId, id));
+        let contentEnc;
+        try{ contentEnc = vaultEncrypt(sess.key, buf, vaultAad('content', ownerId, id)); }
+        catch(e){ return send(res, 500, { error:'保险箱加密失败', code:'VAULT_CRYPTO_FAILED' }); }
+        const abs = path.join(VAULT_DIR, safe(id) + '.enc'), tmp = abs + '.tmp.' + crypto.randomBytes(4).toString('hex');
+        try{
+          fs.writeFileSync(tmp, Buffer.from(contentEnc.ct, 'base64'), { mode:0o600 });
+          fs.renameSync(tmp, abs);
+        }catch(e){ try{ fs.unlinkSync(tmp); }catch(_){}; return send(res, 500, { error:'保险箱写入失败', code:'VAULT_WRITE_FAILED' }); }
+        if (!rec.items || typeof rec.items !== 'object' || Array.isArray(rec.items)) rec.items = {};
+        rec.items[id] = { id, size:buf.length, created, meta:metaEnc, content:{ iv:contentEnc.iv, tag:contentEnc.tag } };
+        rec.updated = created;
+        try{ save(); }
+        catch(e){ delete rec.items[id]; try{ fs.unlinkSync(abs); }catch(_){}; return send(res, 500, { error:'保险箱保存失败', code:'VAULT_WRITE_FAILED' }); }
+        auditRecord({ actor:req._principal.username, method:'VAULT_ITEM_UPLOAD', path:'/vault/items', status:201, owner:ownerId, size:buf.length });
+        return send(res, 201, { ok:true, item:{ id, name, mime, kind, size:buf.length, created } });
+      }
+      if (p[1] === 'items' && p.length === 3 && p[2] && req.method === 'DELETE'){
+        const rec = vaultRec(), sess = vaultSessionOf(req, ownerId);
+        if (!rec) return send(res, 404, { error:'尚未设置保险箱', code:'VAULT_NOT_SETUP' });
+        if (!sess) return send(res, 401, { error:'保险箱已锁定', code:'VAULT_LOCKED' });
+        if (!validId(p[2]) || !rec.items || !rec.items[p[2]]) return send(res, 404, { error:'条目不存在' });
+        delete rec.items[p[2]]; rec.updated = new Date().toISOString();
+        try{ fs.unlinkSync(path.join(VAULT_DIR, safe(p[2]) + '.enc')); }catch(_){}
+        save();
+        auditRecord({ actor:req._principal.username, method:'VAULT_ITEM_DELETE', path:'/vault/items/' + p[2], status:200, owner:ownerId });
+        return send(res, 200, { ok:true });
+      }
+      if (p[1] === 'items' && p.length === 4 && p[2] && p[3] === 'download' && req.method === 'GET'){
+        const rec = vaultRec(), sess = vaultSessionOf(req, ownerId);
+        if (!rec) return send(res, 404, { error:'尚未设置保险箱', code:'VAULT_NOT_SETUP' });
+        if (!sess) return send(res, 401, { error:'保险箱已锁定', code:'VAULT_LOCKED' });
+        if (!validId(p[2]) || !rec.items || !rec.items[p[2]]) return send(res, 404, { error:'条目不存在' });
+        const it = rec.items[p[2]];
+        const meta = vaultMeta(sess, ownerId, it);
+        if (!meta) return send(res, 500, { error:'保险箱元数据损坏', code:'VAULT_CORRUPT' });
+        let plain;
+        try{
+          const raw = fs.readFileSync(path.join(VAULT_DIR, safe(p[2]) + '.enc'));
+          if (!it.content || !it.content.iv || !it.content.tag) throw new Error('missing content envelope');
+          plain = vaultDecrypt(sess.key, { iv:it.content.iv, tag:it.content.tag, ct:raw.toString('base64') }, vaultAad('content', ownerId, p[2]));
+        }catch(_){
+          return send(res, 500, { error:'保险箱数据损坏', code:'VAULT_CORRUPT' });
+        }
+        if (!plain) return send(res, 500, { error:'保险箱数据损坏', code:'VAULT_CORRUPT' });
+        res.writeHead(200, {
+          'Content-Type': meta.mime || 'application/octet-stream',
+          'Content-Length': String(plain.length),
+          'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(meta.name || 'vault-item'),
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        return res.end(plain);
+      }
+      return send(res, 404, { error:'not found' });
+    }
+
     /* 分享管理 */
+    /* ── E70 团队空间：用户组、共享库、引用与文件锁 ─────────── */
+    if (p[0] === 'groups' && !PUBLIC_MODE){
+      const isAdmin = req._principal.role === 'admin';
+      const groupPub = g => ({ id:g.id, name:g.name, description:g.description || '', members:(g.members || []).slice(), createdBy:g.createdBy, created:g.created, updated:g.updated });
+      if (p.length === 1 && req.method === 'GET'){
+        const all = Object.values(db.groups || {}).map(groupPub);
+        const visible = isAdmin ? all : all.filter(g => g.members.includes(req._principal.id) || g.createdBy === req._principal.id);
+        return send(res, 200, { groups:visible });
+      }
+      if (p.length === 1 && req.method === 'POST'){
+        if (!isAdmin) return send(res, 403, { error:'administrator role required' });
+        const r = JSON.parse(await body(req, 64*1024)) || {};
+        const name = String(r.name || '').trim().slice(0, 60);
+        if (!name) return send(res, 400, { error:'请填写用户组名称' });
+        const members = Array.isArray(r.members) ? [...new Set(r.members.map(String).filter(id => id === 'admin' || db.users[id]))] : [];
+        const id = 'g' + crypto.randomBytes(8).toString('hex');
+        const g = { id, name, description:String(r.description || '').slice(0, 200), members, createdBy:req._principal.username, created:new Date().toISOString(), updated:new Date().toISOString() };
+        db.groups[id] = g; save(); auditRecord({ actor:req._principal.username, method:'GROUP_CREATE', path:'/groups', status:201, group:id });
+        return send(res, 201, { group:groupPub(g) });
+      }
+      if (p[1] && p.length === 2 && (req.method === 'PATCH' || req.method === 'DELETE')){
+        const g = db.groups[p[1]]; if (!g) return send(res, 404, { error:'用户组不存在' });
+        if (!isAdmin) return send(res, 403, { error:'administrator role required' });
+        if (req.method === 'DELETE'){ delete db.groups[p[1]]; save(); return send(res, 200, { ok:true }); }
+        const r = JSON.parse(await body(req, 64*1024)) || {};
+        if (r.name !== undefined){ const n = String(r.name || '').trim().slice(0, 60); if (!n) return send(res, 400, { error:'请填写用户组名称' }); g.name = n; }
+        if (r.description !== undefined) g.description = String(r.description || '').slice(0, 200);
+        if (Array.isArray(r.members)) g.members = [...new Set(r.members.map(String).filter(id => id === 'admin' || db.users[id]))];
+        g.updated = new Date().toISOString(); save(); return send(res, 200, { group:groupPub(g) });
+      }
+      return send(res, 404, { error:'not found' });
+    }
+    if (p[0] === 'libraries' && !PUBLIC_MODE){
+      const libRank = { viewer:1, editor:2, manager:3 };
+      const userIdsOf = principal => {
+        const ids = new Set([principal.id]);
+        for (const g of Object.values(db.groups || {})) if ((g.members || []).includes(principal.id)) ids.add('group:' + g.id);
+        return ids;
+      };
+      const roleOfMember = (lib, principal) => {
+        if (principal.role === 'admin') return 'manager';
+        const ids = userIdsOf(principal); let best = '';
+        for (const m of (lib.members || [])){
+          if (!ids.has(m.type === 'group' ? 'group:' + m.id : m.id)) continue;
+          if (!best || (libRank[m.role] || 0) > (libRank[best] || 0)) best = m.role;
+        }
+        return best;
+      };
+      const nameOfUser = id => id === 'admin' ? ADMIN_USER : ((db.users[id] && (db.users[id].email || db.users[id].username)) || '未知成员');
+      const lockActive = ref => !!(ref.lock && ref.lock.by && (!ref.lock.until || Number(ref.lock.until) > Date.now()));
+      const cleanRef = ref => {
+        const it = db.items[ref.itemId];
+        return { id:ref.id, itemId:ref.itemId, ownerId:ref.ownerId, addedBy:ref.addedBy, added:ref.added,
+          name:it ? it.name : '（已移除）', kind:it ? it.kind : 'file', size:it ? Number(it.size || 0) : 0, mime:it ? (it.mime || '') : '',
+          modified:it ? (it.modified || '') : '', exists:!!(it && ref.ownerId === (it.ownerId || 'admin')), trash:!!(it && it.trashed),
+          lock:lockActive(ref) ? { by:ref.lock.by, byName:ref.lock.byName, note:ref.lock.note || '', at:ref.lock.at, until:ref.lock.until || 0, mine:ref.lock.by === req._principal.id } : null,
+          contentUrl:'/libraries/' + ref.libraryId + '/items/' + ref.id + '/content' };
+      };
+      const pubLib = lib => {
+        const my = roleOfMember(lib, req._principal) || (req._principal.role === 'admin' ? 'manager' : '');
+        return { id:lib.id, name:lib.name, description:lib.description || '', createdBy:lib.createdBy, created:lib.created, updated:lib.updated, myRole:my,
+          members:(lib.members || []).map(m => ({ type:m.type || 'user', id:m.id, role:m.role, name:m.type === 'group' ? ((db.groups[m.id] && db.groups[m.id].name) || '已删除用户组') : nameOfUser(m.id) })),
+          items:(lib.items || []).map(cleanRef) };
+      };
+      if (p.length === 1 && req.method === 'GET'){
+        const libs = Object.values(db.libraries || {}).filter(lib => !!roleOfMember(lib, req._principal)).map(pubLib);
+        return send(res, 200, { libraries:libs });
+      }
+      if (p.length === 1 && req.method === 'POST'){
+        const r = JSON.parse(await body(req, 128*1024)) || {};
+        const name = String(r.name || '').trim().slice(0, 80);
+        if (!name) return send(res, 400, { error:'请填写共享库名称' });
+        const id = 'lib' + crypto.randomBytes(8).toString('hex');
+        const members = [{ type:'user', id:req._principal.id, role:'manager' }];
+        for (const m of (Array.isArray(r.members) ? r.members : []).slice(0, 100)){
+          const type = m.type === 'group' ? 'group' : 'user'; const gid = String(m.id || ''); const role = libRank[m.role] ? m.role : 'viewer';
+          if (type === 'group' ? !db.groups[gid] : !(gid === 'admin' || db.users[gid])) continue;
+          if (members.some(x => x.type === type && x.id === gid)) continue;
+          members.push({ type, id:gid, role });
+        }
+        const lib = { id, name, description:String(r.description || '').slice(0, 300), createdBy:req._principal.username, created:new Date().toISOString(), updated:new Date().toISOString(), members, items:[] };
+        db.libraries[id] = lib; save(); auditRecord({ actor:req._principal.username, method:'LIBRARY_CREATE', path:'/libraries', status:201, library:id });
+        return send(res, 201, { library:pubLib(lib) });
+      }
+      const lib = p[1] ? db.libraries[p[1]] : null;
+      if (p[1] && !lib) return send(res, 404, { error:'共享库不存在' });
+      const myRole = lib ? roleOfMember(lib, req._principal) : '';
+      if (lib && !myRole) return send(res, 403, { error:'access denied', code:'LIBRARY_FORBIDDEN' });
+      if (lib && p.length === 2 && req.method === 'PATCH'){
+        if (myRole !== 'manager') return send(res, 403, { error:'需要共享库管理员权限' });
+        const r = JSON.parse(await body(req, 128*1024)) || {};
+        if (r.name !== undefined){ const n = String(r.name || '').trim().slice(0, 80); if (!n) return send(res, 400, { error:'请填写共享库名称' }); lib.name = n; }
+        if (r.description !== undefined) lib.description = String(r.description || '').slice(0, 300);
+        if (Array.isArray(r.members)){
+          const members = [{ type:'user', id:req._principal.id, role:'manager' }];
+          for (const m of r.members.slice(0, 100)){
+            const type = m.type === 'group' ? 'group' : 'user'; const gid = String(m.id || ''); const role = libRank[m.role] ? m.role : 'viewer';
+            if (type === 'group' ? !db.groups[gid] : !(gid === 'admin' || db.users[gid])) continue;
+            if (members.some(x => x.type === type && x.id === gid)) continue;
+            members.push({ type, id:gid, role });
+          }
+          lib.members = members;
+        }
+        lib.updated = new Date().toISOString(); save(); return send(res, 200, { library:pubLib(lib) });
+      }
+      if (lib && p.length === 2 && req.method === 'DELETE'){
+        if (myRole !== 'manager') return send(res, 403, { error:'需要共享库管理员权限' });
+        delete db.libraries[lib.id]; save(); auditRecord({ actor:req._principal.username, method:'LIBRARY_DELETE', path:'/libraries/'+lib.id, status:200, library:lib.id });
+        return send(res, 200, { ok:true });
+      }
+      if (lib && p.length === 2 && req.method === 'GET'){
+        return send(res, 200, { library:pubLib(lib) });
+      }
+      if (lib && p.length === 3 && p[2] === 'items' && req.method === 'POST'){
+        if (myRole === 'viewer') return send(res, 403, { error:'只读成员不能添加项目' });
+        const r = JSON.parse(await body(req, 128*1024)) || {};
+        const ids = Array.isArray(r.itemIds) ? [...new Set(r.itemIds.map(String))].slice(0, 50) : [];
+        if (!ids.length) return send(res, 400, { error:'请选择要添加的文件' });
+        let added = 0; const skipped = [];
+        for (const iid of ids){
+          const it = db.items[iid];
+          if (!it || it.trashed || it.kind === 'folder' || it.ownerId !== ownerId) continue;
+          if ((lib.items || []).some(x => x.ownerId === ownerId && x.itemId === iid)) continue;
+          const ref = { id:'lr' + crypto.randomBytes(8).toString('hex'), libraryId:lib.id, itemId:iid, ownerId, addedBy:req._principal.username, added:new Date().toISOString() };
+          lib.items.push(ref); added++;
+        }
+        if (!added) return send(res, 400, { error:'没有可添加的文件（仅当前空间中的文件，且不能重复）' });
+        lib.updated = new Date().toISOString(); save(); auditRecord({ actor:req._principal.username, method:'LIBRARY_ADD', path:'/libraries/'+lib.id+'/items', status:200, added });
+        return send(res, 200, { ok:true, added, library:pubLib(lib) });
+      }
+      if (lib && p.length === 4 && p[2] === 'items' && req.method === 'DELETE'){
+        const ref = (lib.items || []).find(x => x.id === p[3]); if (!ref) return send(res, 404, { error:'项目不存在' });
+        if (myRole !== 'manager' && ref.addedBy !== req._principal.username) return send(res, 403, { error:'只有共享库管理员或添加者可以移除' });
+        if (lockActive(ref) && ref.lock.by !== req._principal.id && myRole !== 'manager') return send(res, 409, { error:'文件已被其他成员锁定', code:'ITEM_LOCKED' });
+        lib.items = lib.items.filter(x => x.id !== ref.id); lib.updated = new Date().toISOString(); save();
+        return send(res, 200, { ok:true, library:pubLib(lib) });
+      }
+      if (lib && p.length === 5 && p[2] === 'items' && p[4] === 'content' && req.method === 'GET'){
+        const ref = (lib.items || []).find(x => x.id === p[3]); if (!ref) return send(res, 404, { error:'项目不存在' });
+        const it = db.items[ref.itemId];
+        if (!it || it.trashed || it.ownerId !== ref.ownerId) return send(res, 404, { error:'文件已不存在' });
+        return serveBlob(req, res, it.id, true, it.name);
+      }
+      if (lib && p.length === 5 && p[2] === 'items' && p[4] === 'lock' && (req.method === 'POST' || req.method === 'DELETE')){
+        const ref = (lib.items || []).find(x => x.id === p[3]); if (!ref) return send(res, 404, { error:'项目不存在' });
+        if (req.method === 'POST'){
+          if (myRole === 'viewer') return send(res, 403, { error:'只读成员不能锁定文件' });
+          if (lockActive(ref) && ref.lock.by !== req._principal.id) return send(res, 409, { error:'文件已被 ' + ref.lock.byName + ' 锁定', code:'ITEM_LOCKED', lock:ref.lock });
+          const r = JSON.parse(await body(req, 16*1024)) || {};
+          const note = String(r.note || '').slice(0, 120);
+          const minutes = Math.max(1, Math.min(480, Number(r.minutes) || 30));
+          ref.lock = { by:req._principal.id, byName:req._principal.username, note, at:new Date().toISOString(), until:Date.now() + minutes*60000 };
+          lib.updated = new Date().toISOString(); save();
+          return send(res, 200, { ok:true, item:cleanRef(ref), library:pubLib(lib) });
+        }
+        if (!lockActive(ref)) return send(res, 200, { ok:true, item:cleanRef(ref), library:pubLib(lib) });
+        if (ref.lock.by !== req._principal.id && myRole !== 'manager') return send(res, 403, { error:'只有锁定者或共享库管理员可以解锁' });
+        ref.lock = null; lib.updated = new Date().toISOString(); save();
+        return send(res, 200, { ok:true, item:cleanRef(ref), library:pubLib(lib) });
+      }
+      return send(res, 404, { error:'not found' });
+    }
+    /* ── E72 智能查阅：本地 TF-IDF 检索、提取式摘要与问答 ── */
+    if (p[0] === 'ai' && !PUBLIC_MODE){
+      if (p[1] === 'overview' && req.method === 'GET'){
+        const corpus = await aiCorpus(ownerId);
+        const top = [...corpus.df.entries()].filter(([t]) => t.length >= 2 && !AI_STOP.has(t)).sort((a,b) => b[1] - a[1]).slice(0, 12).map(([term,count]) => ({ term, count }));
+        const indexed = corpus.list.filter(d => d.text.length > 0).length;
+        const bytes = corpus.list.reduce((n,d) => n + d.text.length, 0);
+        return send(res, 200, { docs:corpus.list.length, indexed, bytes, topTerms:top, mode:'local-tfidf', note:'本地统计与提取式摘要，不调用外部模型' });
+      }
+      if (p[1] === 'search' && req.method === 'POST'){
+        const r = JSON.parse(await body(req, 32*1024)) || {};
+        const q = String(r.query || '').trim().slice(0, 200);
+        if (!q) return send(res, 400, { error:'请输入检索内容' });
+        const limit = Math.max(1, Math.min(20, Number(r.limit) || 8));
+        const corpus = await aiCorpus(ownerId);
+        const ranked = aiRank(corpus, aiTokens(q), limit);
+        const results = ranked.map(({ doc, score, hits }) => {
+          const sents = aiSentences(doc.text); const qt = new Set(aiTokens(q));
+          let snip = '';
+          for (const s of sents){ if (aiTokens(s).some(t => qt.has(t))){ snip = s.slice(0, 220); break; } }
+          if (!snip) snip = (doc.text || '').slice(0, 180);
+          return { id:doc.it.id, name:doc.it.name, kind:doc.it.kind, modified:doc.it.modified || '', score:Number(score.toFixed(3)), hits, snippet:snip, tags:doc.it.tags || [] };
+        });
+        return send(res, 200, { query:q, total:results.length, results, mode:'local-tfidf' });
+      }
+      if (p[1] === 'summary' && p.length === 2 && req.method === 'GET'){
+        const id = String(u.searchParams.get('id') || '');
+        if (!validId(id)) return send(res, 400, { error:'bad request' });
+        const it = db.items[id]; if (!it || !itemOwnedBy(it, ownerId) || it.trashed) return send(res, 404, { error:'文件不存在' });
+        const corpus = await aiCorpus(ownerId);
+        const doc = corpus.list.find(d => d.it.id === id);
+        if (!doc || !doc.text.trim()) return send(res, 200, { id, name:it.name, summary:'', sentences:[], keywords:[], sentenceCount:0, chars:0, readingMinutes:0, empty:true });
+        return send(res, 200, aiSummaryFor(doc, corpus));
+      }
+      if (p[1] === 'ask' && req.method === 'POST'){
+        const r = JSON.parse(await body(req, 32*1024)) || {};
+        const q = String(r.question || '').trim().slice(0, 300);
+        if (!q) return send(res, 400, { error:'请输入问题' });
+        const corpus = await aiCorpus(ownerId);
+        const ranked = aiRank(corpus, aiTokens(q), 3);
+        const qt = new Set(aiTokens(q));
+        const picked = []; const sources = [];
+        for (const { doc, score } of ranked){
+          const sents = aiSentences(doc.text);
+          const scoredS = sents.map((s, i) => { const ts = aiTokens(s); const hit = ts.filter(t => qt.has(t)).length; return { s, i, hit, ratio:hit / Math.sqrt(Math.max(6, ts.length)) }; }).filter(x => x.hit > 0).sort((a,b) => b.ratio - a.ratio).slice(0, 2);
+          if (!scoredS.length) continue;
+          sources.push({ id:doc.it.id, name:doc.it.name, score:Number(score.toFixed(3)) });
+          for (const x of scoredS) picked.push({ text:x.s.slice(0, 260), docId:doc.it.id, docName:doc.it.name });
+          if (picked.length >= 4) break;
+        }
+        const answer = picked.length ? picked.map(p => p.text).join(' ') : '未在已索引文档中找到与问题相关的内容。可以换一个说法，或先上传包含文本的文件。';
+        return send(res, 200, { question:q, answer, sentences:picked.slice(0,4), sources, mode:'extractive-local', note:'答案摘自文档原文，不会生成未出现的结论' });
+      }
+      return send(res, 404, { error:'not found' });
+    }
+
+    /* ── E73 双因素认证（TOTP）管理 ─────────────────────── */
+    if (p[0] === 'security' && p[1] === 'totp' && !PUBLIC_MODE){
+      const rec = totpRecord(req._principal.id, false);
+      if (p.length === 2 && req.method === 'GET'){
+        return send(res, 200, { enabled:!!(rec && rec.enabled), recoveryRemaining:rec && Array.isArray(rec.recovery) ? rec.recovery.length : 0 });
+      }
+      if (p[2] === 'setup' && req.method === 'POST'){
+        if (rec && rec.enabled) return send(res, 409, { error:'双因素认证已启用', code:'TOTP_ALREADY_ENABLED' });
+        const r2 = totpRecord(req._principal.id, true);
+        const secret = b32Encode(crypto.randomBytes(20));
+        r2.pendingSecret = secret; r2.pendingAt = new Date().toISOString(); save();
+        const label = encodeURIComponent('Yunshu:' + req._principal.username);
+        const uri = 'otpauth://totp/' + label + '?secret=' + secret + '&issuer=Yunshu&algorithm=SHA1&digits=6&period=30';
+        return send(res, 200, { ok:true, secret, uri, digits:6, period:30 });
+      }
+      if (p[2] === 'enable' && req.method === 'POST'){
+        const r = JSON.parse(await body(req, 4096)) || {};
+        const r2 = totpRecord(req._principal.id, true);
+        if (r2.enabled) return send(res, 409, { error:'双因素认证已启用' });
+        if (!r2.pendingSecret) return send(res, 400, { error:'请先生成密钥', code:'TOTP_NO_SETUP' });
+        if (!verifyTotp(r2.pendingSecret, r.code)) return send(res, 400, { error:'验证码不正确，请检查设备时间后重试', code:'TOTP_INVALID' });
+        const codes = Array.from({length:8}, () => crypto.randomBytes(4).toString('hex').toUpperCase().match(/.{1,4}/g).join('-'));
+        r2.secret = r2.pendingSecret; delete r2.pendingSecret; r2.enabled = true; r2.enabledAt = new Date().toISOString(); r2.recovery = codes.map(hashRecovery);
+        save(); auditRecord({ actor:req._principal.username, method:'TOTP_ENABLE', path:'/security/totp/enable', status:200 });
+        return send(res, 200, { ok:true, enabled:true, recoveryCodes:codes });
+      }
+      if (p[2] === 'disable' && req.method === 'POST'){
+        const r = JSON.parse(await body(req, 4096)) || {};
+        const r2 = totpRecord(req._principal.id, false);
+        if (!r2 || !r2.enabled) return send(res, 200, { ok:true, enabled:false });
+        const pass = String(r.password || '');
+        const account = req._principal.id === 'admin' ? null : db.users[req._principal.id];
+        const passOk = account ? verifyPassword(pass, account) : (!!TOKEN && same(pass, TOKEN));
+        if (!passOk) return send(res, 403, { error:'当前密码不正确', code:'BAD_PASSWORD' });
+        let codeOk = verifyTotp(r2.secret, r.code);
+        if (!codeOk) codeOk = consumeRecovery(r2, r.code);
+        if (!codeOk) return send(res, 400, { error:'双因素验证码不正确', code:'TOTP_INVALID' });
+        db.totp[req._principal.id] = { enabled:false };
+        save(); auditRecord({ actor:req._principal.username, method:'TOTP_DISABLE', path:'/security/totp/disable', status:200 });
+        return send(res, 200, { ok:true, enabled:false });
+      }
+      return send(res, 404, { error:'not found' });
+    }
     if (p[0] === 'shares'){
       if (!p[1] && req.method === 'GET'){
         return send(res, 200, Object.values(db.shares).filter(s => String(s.ownerId || 'admin') === ownerId).map(s => ({ ...s, itemCount: shareItems(s.slug).length, commentCount: Array.isArray(s.comments) ? s.comments.length : 0 })));
@@ -3793,13 +5355,14 @@ async function handleRequest(req, res) {
         const days = r.expiryDays === 0 ? 0 : (Number.isFinite(daysRaw) ? Math.max(1, Math.min(365, Math.floor(daysRaw))) : 7);
         const maxAccessRaw = Number(r.maxAccess);
         const maxAccess = Number.isFinite(maxAccessRaw) ? Math.max(0, Math.min(100000, Math.floor(maxAccessRaw))) : 0;
-        const perm = ['view','download','drop'].includes(r.perm) ? r.perm : 'download';
+        const perm = ['view','download','edit','drop'].includes(r.perm) ? r.perm : 'download';
         const allowComments = perm === 'drop' ? false : (r.allowComments === undefined ? (prev ? prev.allowComments !== false : true) : r.allowComments !== false);
         db.shares[slug] = {
           ...(prev || {}),
           slug, ownerId, ids,
           code: r.code ? String(r.code).slice(0, 16) : '',
           perm,
+          requireLogin: perm === 'drop' ? false : (r.requireLogin === undefined ? !!(prev && prev.requireLogin) : r.requireLogin === true),
           allowComments,
           comments: Array.isArray(prev && prev.comments) ? prev.comments : [],
           name: r.name ? String(r.name).slice(0, 80) : '',
@@ -3816,7 +5379,7 @@ async function handleRequest(req, res) {
           ...(ids.length === 1 ? { itemId:ids[0] } : {}),
           name: savedShare.name || (firstShareItem ? firstShareItem.name : '分享链接'),
           kind: firstShareItem ? firstShareItem.kind : 'share',
-          detail:{ perm, allowComments, itemCount:ids.length, maxAccess, expiresDays:days },
+          detail:{ perm, allowComments, requireLogin: db.shares[slug].requireLogin, itemCount:ids.length, maxAccess, expiresDays:days },
         });
         save();
         return send(res, 201, db.shares[slug]);
@@ -4135,6 +5698,8 @@ async function handleRequest(req, res) {
       // Restore is a new global state transition: revisions must move beyond the live DB,
       // not merely beyond the imported snapshot, otherwise clients with a newer cursor miss it.
       const previousDb = db;
+      nextDb.remoteJobs = previousDb.remoteJobs && typeof previousDb.remoteJobs === 'object' && !Array.isArray(previousDb.remoteJobs) ? previousDb.remoteJobs : {};
+      nextDb.vaults = previousDb.vaults && typeof previousDb.vaults === 'object' && !Array.isArray(previousDb.vaults) ? previousDb.vaults : {};
       const previousScopes = ['admin', ...Object.keys(previousDb.users || {}), ...Object.keys(nextDb.users || {})];
       const previousMaxRev = Math.max(Number(previousDb.rev) || 0, ...previousScopes.map(scope => currentRevision(scope)));
       const R = Math.max(Number(nextDb.rev) || 0, previousMaxRev) + 1;
@@ -4189,6 +5754,34 @@ async function handleRequest(req, res) {
       return send(res, 200, { ok: true, imported: Object.keys(db.items).length, blobs: blobCount });
     }
 
+    /* ── E64 新建在线文本文档 ───────────────────────── */
+    if (p[0] === 'files' && p[1] === 'doc' && p.length === 2 && req.method === 'POST'){
+      const r = JSON.parse(await body(req, E64_EDIT_MAX + 65536)) || {};
+      let name = String(r.name == null ? '' : r.name).trim();
+      if (!name) name = '未命名文档';
+      if (/[\x00-\x1f\x7f\\/]/.test(name)) return send(res, 400, { error:'bad document name' });
+      if ([...name].length > 180) name = [...name].slice(0, 180).join('');
+      const chosenExt = String(r.ext || '').toLowerCase() === '.txt' ? '.txt' : '.md';
+      if (!e64TextName(name)) name += chosenExt;
+      if (!validName(name)) return send(res, 400, { error:'bad document name' });
+      const content = String(r.content == null ? '' : r.content).replace(/^\uFEFF/, '');
+      if (content.includes('\u0000')) return send(res, 400, { error:'text contains NUL byte' });
+      const buf = Buffer.from(content, 'utf8');
+      if (buf.length > E64_EDIT_MAX) return send(res, 413, { error:'document too large (max 2 MiB)' });
+      const parent = r.parent || 'root';
+      if (!parentIsValid(parent, ownerId)) return send(res, 409, { error:'parent folder not found' });
+      if (used(undefined, ownerId) + buf.length > quotaFor(ownerId)) return send(res, 413, { error:'quota exceeded' });
+      name = e64UniqueDocName(parent, name, ownerId);
+      let id; do { id = 'doc' + crypto.randomBytes(8).toString('hex'); } while (db.items[id]);
+      const target = path.join(BLOBS, id);
+      atomicWriteFileSync(target, buf, 0o600);
+      const now = new Date().toISOString();
+      db.items[id] = { id, name, kind:'code', parent, ownerId, size:buf.length, mime:e64TextMime(name), modified:now, created:now, hasContent:true, versions:[], _rev:bumpRevision(ownerId) };
+      recordActivity(ownerId, 'file_create', { actor:'我', itemId:id, name, kind:'code', size:buf.length, detail:{ editor:true } });
+      save(); setImmediate(() => indexHash(id));
+      res.setHeader('ETag', itemEtag(db.items[id]));
+      return send(res, 201, { ok:true, item:pub(db.items[id]), etag:itemEtag(db.items[id]) });
+    }
     /* 条目 CRUD */
     if (p[0] === 'files' && !p[1]){
       if (req.method === 'GET'){
@@ -4239,6 +5832,144 @@ async function handleRequest(req, res) {
         return send(res, existing ? 200 : 201, pub(db.items[r.id]));
       }
     }
+    /* ── E61 批量文件操作（逐项回执、同名冲突三态） ─────── */
+    if (p[0] === 'files' && p[1] === 'batch' && p.length === 2 && req.method === 'POST'){
+      const r = JSON.parse(await body(req)) || {};
+      const action = String(r.action || '');
+      const allowed = ['move','trash','restore','star','unstar','rename','delete'];
+      if (!allowed.includes(action)) return send(res, 400, { error:'bad batch action' });
+      const rawIds = Array.isArray(r.ids) ? r.ids : [];
+      if (rawIds.length > 200) return send(res, 400, { error:'too many items (max 200)' });
+      const ids = [...new Set(rawIds.filter(validId))];
+      if (!ids.length) return send(res, 400, { error:'bad ids' });
+      const idSet = new Set(ids);
+      let target = null;
+      if (action === 'move'){
+        target = String(r.parent || 'root');
+        if (!parentIsValid(target, ownerId)) return send(res, 409, { error:'parent folder not found' });
+      }
+      const onConflict = ['rename','skip','overwrite'].includes(String(r.onConflict || '')) ? String(r.onConflict) : '';
+      const names = (r.names && typeof r.names === 'object' && !Array.isArray(r.names)) ? r.names : {};
+      const stemExt = name => { const i = name.lastIndexOf('.'); return i > 0 ? [name.slice(0,i), name.slice(i)] : [name, '']; };
+      const originalSets = new Map();
+      const takenFor = parent => {
+        if (!originalSets.has(parent)){
+          originalSets.set(parent, new Set(Object.values(db.items)
+            .filter(it => it.parent === parent && !it.trashed && itemOwnedBy(it, ownerId) && !idSet.has(it.id))
+            .map(it => String(it.name))));
+        }
+        return new Set(originalSets.get(parent));
+      };
+      const freeName = (baseName, taken) => {
+        if (!taken.has(baseName)){ taken.add(baseName); return baseName; }
+        const [b, e] = stemExt(baseName);
+        let n = 2, cand = b + '（' + n + '）' + e;
+        while (taken.has(cand)){ n++; cand = b + '（' + n + '）' + e; }
+        taken.add(cand); return cand;
+      };
+      const plans = [], conflicts = [];
+      for (const id of ids){
+        const it = db.items[id];
+        if (!it || !itemOwnedBy(it, ownerId)){ plans.push({ id, ok:false, error:'not found' }); continue; }
+        if (action === 'move'){
+          if (it.trashed){ plans.push({ id, ok:false, error:'item is in trash' }); continue; }
+          if (it.parent === target){ plans.push({ id, ok:true, unchanged:true }); continue; }
+          if (target === id || (it.kind === 'folder' && isWithin(target, id))){ plans.push({ id, ok:false, error:'folder cycle' }); continue; }
+          const taken = takenFor(target);
+          if (taken.has(it.name)) conflicts.push({ id, name:it.name, existingName:it.name, parent:target, reason:'name-conflict' });
+          plans.push({ id, ok:true, parent:target, taken });
+        } else if (action === 'restore'){
+          if (!it.trashed){ plans.push({ id, ok:true, unchanged:true }); continue; }
+          const dest = parentIsValid(it.parent, ownerId) ? it.parent : 'root';
+          if (it.kind === 'folder' && isWithin(dest, id)){ plans.push({ id, ok:false, error:'folder cycle' }); continue; }
+          const taken = takenFor(dest);
+          if (taken.has(it.name)) conflicts.push({ id, name:it.name, existingName:it.name, parent:dest, reason:'name-conflict' });
+          plans.push({ id, ok:true, parent:dest, taken });
+        } else if (action === 'rename'){
+          const next = names[id];
+          if (typeof next !== 'string' || !validName(next)){ plans.push({ id, ok:false, error:'bad name' }); continue; }
+          const trimmed = next.trim();
+          if (trimmed === it.name){ plans.push({ id, ok:true, unchanged:true }); continue; }
+          const taken = takenFor(it.parent);
+          if (taken.has(trimmed)) conflicts.push({ id, name:trimmed, from:it.name, existingName:trimmed, parent:it.parent, reason:'name-conflict' });
+          plans.push({ id, ok:true, parent:it.parent, nextName:trimmed, taken });
+        } else if (action === 'trash'){
+          if (it.trashed){ plans.push({ id, ok:true, unchanged:true }); continue; }
+          plans.push({ id, ok:true });
+        } else if (action === 'delete'){
+          if (!it.trashed){ plans.push({ id, ok:false, error:'not in trash' }); continue; }
+          plans.push({ id, ok:true });
+        } else if (action === 'star' || action === 'unstar'){
+          plans.push({ id, ok:true, star:action === 'star' });
+        }
+      }
+      if (conflicts.length && !onConflict) return send(res, 409, { error:'目标位置已有同名文件', code:'NAME_CONFLICT', conflicts });
+      const results = [];
+      let applied = 0, skipped = 0, failed = 0;
+      const parentLabel = pid => pid === 'root' ? '我的文件' : ((db.items[pid] && itemOwnedBy(db.items[pid], ownerId)) ? db.items[pid].name : '文件夹');
+      for (const plan of plans){
+        if (!plan.ok){ failed++; results.push({ id:plan.id, status:'failed', error:plan.error }); continue; }
+        const it = db.items[plan.id];
+        if (!it){ failed++; results.push({ id:plan.id, status:'failed', error:'not found' }); continue; }
+        if (plan.unchanged){ skipped++; results.push({ id:plan.id, status:'skipped', reason:'unchanged', item:pub(it) }); continue; }
+        try{
+          if (action === 'move' || action === 'restore' || action === 'rename'){
+            const destParent = plan.parent !== undefined ? plan.parent : it.parent;
+            const taken = plan.taken;
+            const originalSet = originalSets.get(destParent) || new Set();
+            let finalName = action === 'rename' ? plan.nextName : it.name;
+            let replacedId = null;
+            if (taken.has(finalName)){
+              const existing = Object.values(db.items).find(x => !idSet.has(x.id) && x.id !== it.id && x.parent === destParent && !x.trashed && itemOwnedBy(x, ownerId) && String(x.name) === finalName) || null;
+              if (onConflict === 'skip'){ skipped++; results.push({ id:it.id, status:'skipped', reason:'name-conflict', item:pub(it) }); continue; }
+              if (onConflict === 'overwrite' && existing){
+                existing.trashed = true; existing.trashedAt = new Date().toISOString(); existing._rev = bumpRevision(ownerId);
+                replacedId = existing.id;
+                taken.delete(finalName); taken.add(finalName);
+                recordActivity(ownerId, 'trash', { actor:'我', itemId:existing.id, name:existing.name, kind:existing.kind, size:Number(existing.size || 0), detail:{ replacedBy:it.id } });
+              } else {
+                finalName = freeName(finalName, taken);
+              }
+            } else {
+              taken.add(finalName);
+            }
+            const fromParent = it.parent, fromName = it.name, wasTrashed = !!it.trashed;
+            const upd = { _rev: bumpRevision(ownerId) };
+            if (action === 'move') upd.parent = destParent;
+            if (action === 'restore'){ upd.trashed = false; upd.trashedAt = null; if (destParent !== it.parent) upd.parent = destParent; }
+            if (finalName !== it.name) upd.name = finalName;
+            const updated = Object.assign({}, it, upd);
+            db.items[it.id] = updated;
+            const actBase = { actor:'我', itemId:it.id, name:updated.name, kind:updated.kind, size:Number(updated.size || 0) };
+            if (action === 'move') recordActivity(ownerId, 'move', { ...actBase, detail:{ from:parentLabel(fromParent), to:parentLabel(destParent) } });
+            else if (action === 'restore') recordActivity(ownerId, 'restore', actBase);
+            else if (action === 'rename') recordActivity(ownerId, 'rename', { ...actBase, detail:{ from:fromName, to:updated.name } });
+            if (wasTrashed && action !== 'restore') { /* move/rename only touch active items above */ }
+            applied++;
+            results.push({ id:it.id, status:'ok', item:pub(updated), replacedId:replacedId || undefined, renamedTo:updated.name !== fromName ? updated.name : undefined });
+          } else if (action === 'trash'){
+            it.trashed = true; it.trashedAt = new Date().toISOString(); it._rev = bumpRevision(ownerId);
+            recordActivity(ownerId, 'trash', { actor:'我', itemId:it.id, name:it.name, kind:it.kind, size:Number(it.size || 0) });
+            applied++; results.push({ id:it.id, status:'ok', item:pub(it) });
+          } else if (action === 'delete'){
+            recordActivity(ownerId, 'delete', { actor:'我', itemId:it.id, name:it.name, kind:it.kind, size:Number(it.size || 0) });
+            deleteTree(it.id, new Set(), ownerId);
+            applied++; results.push({ id:it.id, status:'ok', deleted:true });
+          } else if (action === 'star' || action === 'unstar'){
+            const nextStar = action === 'star';
+            if (!!it.star === nextStar){ skipped++; results.push({ id:it.id, status:'skipped', reason:'unchanged', item:pub(it) }); continue; }
+            it.star = nextStar; it._rev = bumpRevision(ownerId);
+            recordActivity(ownerId, nextStar ? 'star' : 'unstar', { actor:'我', itemId:it.id, name:it.name, kind:it.kind, size:Number(it.size || 0), detail:{ on:nextStar } });
+            applied++; results.push({ id:it.id, status:'ok', item:pub(it) });
+          }
+        }catch(err){
+          failed++; results.push({ id:plan.id, status:'failed', error:String((err && err.message) || err) });
+        }
+      }
+      if (applied) save();
+      auditRecord({ actor:req._principal.username, method:'FILES_BATCH', path:'/files/batch', status:200, action, applied, skipped, failed, conflicts:conflicts.length });
+      return send(res, 200, { ok:true, action, summary:{ requested:ids.length, applied, skipped, failed }, results, conflicts });
+    }
     if (p[0] === 'files' && p[1]){
       if (!validId(p[1])) return send(res, 400, { error: 'bad id' });
       const id = p[1];
@@ -4246,7 +5977,68 @@ async function handleRequest(req, res) {
       const rec = itemOwnedBy(rawRec, ownerId) ? rawRec : null;
       if (p[2] === 'versions' && req.method === 'GET' && p.length === 3){
         if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
-        return send(res, 200, { id, enabled:VERSION_MAX > 0, versions:listVersions(id, rec), current:{ size:rec.size || 0, modified:rec.modified || '', name:rec.name } });
+        const tr = trimVersions(id, rec); if (tr.removed) save();
+        return send(res, 200, { id, enabled:VERSION_MAX > 0, versions:listVersions(id, rec), current:{ size:rec.size || 0, modified:rec.modified || '', name:rec.name, mime:rec.mime || mimeOf(rec.name), hasContent:!!rec.hasContent }, totalBytes:versionBytes(rec), policy:e62VersionPolicy(ownerId), globalMax:VERSION_MAX });
+      }
+      if (p[2] === 'versions' && p[3] === 'policy' && p.length === 4 && req.method === 'GET'){
+        const pr = pruneOwnerVersions(ownerId); if (pr.removed) save();
+        return send(res, 200, { policy:e62VersionPolicy(ownerId), globalMax:VERSION_MAX, pruned:pr, versionBytes:ownerItems(ownerId).reduce((n, it) => n + versionBytes(it), 0) });
+      }
+      if (p[2] === 'versions' && p[3] === 'policy' && p.length === 4 && req.method === 'POST'){
+        const r = JSON.parse(await body(req)) || {};
+        const mc = Number(r.maxCount), md = Number(r.maxDays);
+        if ((r.maxCount !== undefined && (!Number.isFinite(mc) || mc < 0 || mc > 50)) || (r.maxDays !== undefined && (!Number.isFinite(md) || md < 0 || md > 3650))) return send(res, 400, { error:'bad version policy' });
+        const scope = String(ownerId); if (!db.versionPolicy[scope] || typeof db.versionPolicy[scope] !== 'object') db.versionPolicy[scope] = {};
+        db.versionPolicy[scope] = { maxCount: Number.isFinite(mc) ? Math.floor(mc) : 0, maxDays: Number.isFinite(md) ? Math.floor(md) : 0 };
+        const pr = pruneOwnerVersions(ownerId);
+        if (pr.removed){ recordActivity(ownerId, 'version_prune', { actor:'我', name:'历史版本', detail:{ removed:pr.removed, bytes:pr.bytes } }); }
+        save();
+        auditRecord({ actor:req._principal.username, method:'VERSION_POLICY', path:'/files/' + id + '/versions/policy', status:200, maxCount:db.versionPolicy[scope].maxCount, maxDays:db.versionPolicy[scope].maxDays, removed:pr.removed });
+        return send(res, 200, { ok:true, policy:e62VersionPolicy(ownerId), globalMax:VERSION_MAX, pruned:pr, versionBytes:ownerItems(ownerId).reduce((n, it) => n + versionBytes(it), 0) });
+      }
+      if (p[2] === 'versions' && p[3] === 'prune' && p.length === 4 && req.method === 'POST'){
+        const pr = pruneOwnerVersions(ownerId);
+        if (pr.removed){ recordActivity(ownerId, 'version_prune', { actor:'我', name:'历史版本', detail:{ removed:pr.removed, bytes:pr.bytes } }); save(); }
+        auditRecord({ actor:req._principal.username, method:'VERSION_PRUNE', path:'/files/' + id + '/versions/prune', status:200, removed:pr.removed, bytes:pr.bytes });
+        return send(res, 200, { ok:true, pruned:pr, policy:e62VersionPolicy(ownerId), versionBytes:ownerItems(ownerId).reduce((n, it) => n + versionBytes(it), 0) });
+      }
+      if (p[2] === 'versions' && p[3] === 'diff' && p.length === 4 && req.method === 'GET'){
+        if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
+        const fromRef = String(u.searchParams.get('from') || 'current').slice(0, 80);
+        const toRef = String(u.searchParams.get('to') || 'current').slice(0, 80);
+        const readRef = ref => {
+          if (ref === 'current'){ if (!rec.hasContent) return null; return { label:'当前版本', ...e62ReadLimited(path.join(BLOBS, safe(id)), 262144) }; }
+          const v = Array.isArray(rec.versions) ? rec.versions.find(x => x.id === ref) : null; const vp = versionPath(id, ref);
+          if (!v || !vp || !fs.existsSync(vp)) return null;
+          return { label:'版本 ' + String(v.created || v.modified || '').slice(0, 16).replace('T', ' '), ...e62ReadLimited(vp, 262144) };
+        };
+        const A = readRef(fromRef), B = readRef(toRef);
+        if (!A || !B) return send(res, 404, { error:'version not found' });
+        if (A.binary || B.binary) return send(res, 415, { error:'仅文本文件支持版本对比' });
+        const d = e62LineDiff(A.text, B.text);
+        return send(res, 200, { ok:true, from:{ ref:fromRef, label:A.label, size:A.size, truncated:A.truncated }, to:{ ref:toRef, label:B.label, size:B.size, truncated:B.truncated }, ...d });
+      }
+      if (p[2] === 'versions' && p[3] && p[4] === 'content' && (req.method === 'GET' || req.method === 'HEAD')){
+        if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
+        const v = Array.isArray(rec.versions) ? rec.versions.find(x => x.id === p[3]) : null; const vp = versionPath(id, p[3]);
+        if (!v || !vp || !fs.existsSync(vp)) return send(res, 404, { error:'version not found' });
+        const st = fs.statSync(vp); const mime = v.mime || rec.mime || mimeOf(rec.name) || 'application/octet-stream';
+        const h = { 'Content-Type': mime, 'Content-Length': st.size, 'Cache-Control':'private, no-cache', 'X-Content-Type-Options':'nosniff',
+          'Content-Disposition': (u.searchParams.get('download') === '1' ? 'attachment' : 'inline') + "; filename*=UTF-8''" + encodeURIComponent(v.name || rec.name || 'version') };
+        if (/html|svg|xml|javascript/i.test(mime)) h['Content-Security-Policy'] = 'sandbox';
+        res.writeHead(200, h);
+        if (req.method === 'HEAD') return res.end();
+        const stream = fs.createReadStream(vp); stream.on('error', () => { try{ res.destroy(); }catch(e){} }); return stream.pipe(res);
+      }
+      if (p[2] === 'versions' && p[3] && p.length === 4 && req.method === 'PATCH'){
+        if (!rec || !Array.isArray(rec.versions)) return send(res, 404, { error:'version not found' });
+        const v = rec.versions.find(x => x.id === p[3]); if (!v) return send(res, 404, { error:'version not found' });
+        const r = JSON.parse(await body(req)) || {};
+        const note = String(r.note == null ? '' : r.note).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+        v.note = note; rec._rev = bumpRevision(ownerId);
+        recordActivity(ownerId, 'version_note', { actor:'我', itemId:id, name:rec.name, kind:rec.kind, size:Number(rec.size || 0), detail:{ versionId:v.id, note } });
+        save();
+        return send(res, 200, { ok:true, version:{ ...v, note }, versions:listVersions(id, rec) });
       }
       if (p[2] === 'versions' && p[3] && p[4] === 'restore' && req.method === 'POST'){
         if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
@@ -4278,6 +6070,37 @@ async function handleRequest(req, res) {
         recordActivity(ownerId, 'version_delete', { actor:'我', itemId:id, name:rec.name, kind:rec.kind, size:Number(rec.size || 0), detail:{ versionId:p[3] } });
         save();
         return send(res, 200, { ok:true, versions:listVersions(id, rec) });
+      }
+      if (p[2] === 'content' && p.length === 3 && req.method === 'PUT'){
+        if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
+        if (rec.trashed) return send(res, 409, { error:'该项目在回收站中，先还原它', code:'IN_TRASH' });
+        if (!e64TextName(rec.name) && !/^text\//i.test(String(rec.mime || ''))) return send(res, 415, { error:'该文件不是可在线编辑的文本格式' });
+        const ifMatch = req.headers['if-match'];
+        if (ifMatch && !ifMatchForItem(ifMatch, rec)) return send(res, 409, { error:'文件已在其他设备修改', code:'EDIT_CONFLICT', current:pub(rec), etag:itemEtag(rec) });
+        const raw = await body(req, E64_EDIT_MAX + 1);
+        if (raw.length > E64_EDIT_MAX) return send(res, 413, { error:'document too large (max 2 MiB)' });
+        if (raw.includes(0)) return send(res, 400, { error:'text contains NUL byte' });
+        const out = Buffer.from(raw.toString('utf8').replace(/^\uFEFF/, ''), 'utf8');
+        const oldSize = Number(rec.size || 0);
+        const target = path.join(BLOBS, id);
+        const oldHad = !!rec.hasContent && fs.existsSync(target);
+        const snapshotBytes = VERSION_MAX && oldHad ? oldSize : 0;
+        const projected = used(null, ownerId) - (oldHad ? oldSize : 0) + out.length + snapshotBytes;
+        if (projected > quotaFor(ownerId)) return send(res, 413, { error:'quota exceeded' });
+        const temp = target + '.e64.tmp';
+        let snap = null;
+        try{
+          fs.writeFileSync(temp, out, { mode:0o600 });
+          if (oldHad) snap = await snapshotCurrent(id, rec);
+          fs.renameSync(temp, target); fsyncDirectorySync(path.dirname(target));
+        }catch(e){ try{ fs.unlinkSync(temp); }catch(e2){}; throw e; }
+        rec.size = out.length; rec.hasContent = true;
+        rec.mime = e64TextMime(rec.name) || rec.mime || 'text/plain; charset=utf-8';
+        rec.modified = new Date().toISOString(); rec._rev = bumpRevision(ownerId);
+        recordActivity(ownerId, 'edit', { actor:'我', itemId:id, name:rec.name, kind:rec.kind, size:out.length, detail:{ previousSize:oldSize, versioned:!!snap } });
+        save(); setImmediate(() => indexHash(id));
+        res.setHeader('ETag', itemEtag(rec));
+        return send(res, 200, { ok:true, item:pub(rec), etag:itemEtag(rec), version:snap ? { id:snap.id, size:snap.size, created:snap.created } : null, versions:listVersions(id, rec) });
       }
       if (p[2] === 'content' && (req.method === 'GET' || req.method === 'HEAD')){
         if (!rec || rec.trashed) return send(res, 404, { error:'not found' });
@@ -4388,6 +6211,13 @@ async function handleRequest(req, res) {
         const upd = JSON.parse(await body(req));
         if (!upd || typeof upd !== 'object' || Array.isArray(upd)) return send(res, 400, { error: 'bad update' });
         if (upd.kind !== undefined && upd.kind !== rec.kind) return send(res, 409, { error: 'item kind is immutable' });
+        if (upd.tags !== undefined){
+          if (!Array.isArray(upd.tags) || upd.tags.length > 20) return send(res, 400, { error:'bad tags' });
+          const clean = []; for (const t of upd.tags){ const n = e62NormTag(t); if (n && !clean.includes(n)) clean.push(n); }
+          upd.tags = clean; upd.tag = clean[0] || '';
+        } else if (upd.tag !== undefined){
+          const n = e62NormTag(upd.tag); upd.tag = n; upd.tags = n ? [n] : [];
+        }
         if (upd.name !== undefined && !validName(upd.name)) return send(res, 400, { error: 'bad name' });
         if (upd.parent !== undefined){
           if (!parentIsValid(upd.parent, ownerId)) return send(res, 409, { error: 'parent folder not found' });
@@ -4432,11 +6262,12 @@ async function handleRequest(req, res) {
           recordActivity(ownerId, upd.star ? 'star' : 'unstar', { ...actBase, detail:{ on:!!upd.star } });
           logged++;
         }
-        if (upd.tag !== undefined && String(upd.tag || '') !== String(rec.tag || '')){
-          recordActivity(ownerId, 'tag', { ...actBase, detail:{ tag:String(updated.tag || '') } });
+        const oldTags = e62ManualTags(rec), newTags = e62ManualTags(updated);
+        if (upd.tags !== undefined && (oldTags.length !== newTags.length || newTags.some((t, i) => t !== oldTags[i]))){
+          recordActivity(ownerId, 'tag', { ...actBase, detail:{ tag:newTags.join('、').slice(0,120), tags:newTags.join('、').slice(0,120) } });
           logged++;
         }
-        if (!logged && upd.name === undefined && upd.parent === undefined && upd.star === undefined && upd.tag === undefined && upd.trashed === undefined && upd.size !== undefined && Number(upd.size) !== Number(rec.size || 0)){
+        if (!logged && upd.name === undefined && upd.parent === undefined && upd.star === undefined && upd.tag === undefined && upd.tags === undefined && upd.trashed === undefined && upd.size !== undefined && Number(upd.size) !== Number(rec.size || 0)){
           recordActivity(ownerId, 'update', actBase);
         }
         save();

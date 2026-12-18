@@ -592,6 +592,40 @@ html[data-ys-lang="en"] .closing-card::after{ content:"Y"; }
 .lang-toggle{ white-space:nowrap; }
 
 </style>
+<style id="e68-landing-style">
+/* E68 官网精修：当前章节线索、卡片抬升与首屏层次 */
+.nav-links a{ position:relative; padding-bottom:2px; }
+.nav-links a::after{
+  content:''; position:absolute; left:0; right:0; bottom:-3px; height:2px; border-radius:2px;
+  background:linear-gradient(90deg, var(--seal), #c59a58);
+  transform:scaleX(0); transform-origin:left center; transition:transform .24s cubic-bezier(.2,.7,.2,1);
+}
+.nav-links a:hover::after, .nav-links a.is-current::after{ transform:scaleX(1); }
+.nav-links a.is-current{ color:var(--ink); }
+.site-header .btn svg, .hero-ctas .btn svg{ transition:transform .2s cubic-bezier(.2,.7,.2,1); }
+.site-header .btn:hover svg, .hero-ctas .btn:hover svg{ transform:translateX(3px); }
+.f-card{ transition:transform .26s cubic-bezier(.2,.8,.2,1), box-shadow .26s ease, border-color .22s ease; }
+.f-card:hover{ transform:translateY(-3px); border-color:rgba(180,71,46,.28); box-shadow:0 22px 46px -34px rgba(46,34,20,.55); }
+.hero-stage .stage-scene{ translate:0 calc(var(--e68-p, 0) * -16px); }
+.hero-stamp{ will-change:transform; }
+.btn:focus-visible, .nav-links a:focus-visible, .menu-toggle:focus-visible{ outline:2px solid var(--seal); outline-offset:3px; border-radius:6px; }
+@media (max-width:900px){
+  .f-card:hover{ transform:none; box-shadow:none; }
+  .hero-stage .stage-scene{ translate:none; }
+}
+@media (prefers-reduced-motion: reduce){
+  .nav-links a::after, .f-card, .site-header .btn svg, .hero-ctas .btn svg{ transition:none !important; }
+  .f-card:hover{ transform:none; box-shadow:none; }
+  .hero-stage .stage-scene{ translate:none !important; }
+}
+root[data-anim="off"] .nav-links a::after,
+:root[data-anim="off"] .f-card,
+:root[data-anim="off"] .site-header .btn svg,
+:root[data-anim="off"] .hero-ctas .btn svg{ transition:none !important; }
+:root[data-anim="off"] .f-card:hover{ transform:none; box-shadow:none; }
+:root[data-anim="off"] .hero-stage .stage-scene{ translate:none !important; }
+
+</style>
 </head>
 <body>
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -1673,6 +1707,58 @@ const reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-moti
   else boot();
   // re-apply shortly after boot for late scripts/modals
   window.addEventListener('load', () => { if (lang === 'en') applyAll(); }, { once:true });
+})();
+
+</script>
+<script id="e68-landing-script">
+(function(){
+'use strict';
+if (window.__E68Landing) return;
+const links = Array.from(document.querySelectorAll('.nav-links a[href^="#"]'));
+const ids = links.map(a => a.getAttribute('href')).filter(h => h && h.length > 1);
+const sections = ids.map(h => document.querySelector(h)).filter(Boolean);
+function setCurrent(id){
+  links.forEach(a => {
+    const on = a.getAttribute('href') === '#' + id;
+    a.classList.toggle('is-current', on);
+    if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+  });
+}
+if ('IntersectionObserver' in window && sections.length){
+  const visible = new Map();
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) visible.set(e.target.id, e.intersectionRatio || 1); else visible.delete(e.target.id); });
+    if (visible.size){
+      const id = Array.from(visible.entries()).sort((a,b) => b[1]-a[1])[0][0];
+      setCurrent(id);
+    }
+  }, { rootMargin:'-20% 0px -55% 0px', threshold:[0, .15, .4, .7] });
+  sections.forEach(s => io.observe(s));
+}
+let queued = false;
+function updateParallax(){
+  queued = false;
+  try{
+    if (matchMedia('(max-width: 900px)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.anim === 'off'){
+      document.documentElement.style.setProperty('--e68-p', '0'); return;
+    }
+    const y = window.scrollY || window.pageYOffset || 0;
+    const hero = document.querySelector('.hero');
+    const h = hero ? Math.max(1, hero.offsetHeight) : 600;
+    const p = Math.max(0, Math.min(1, y / h));
+    document.documentElement.style.setProperty('--e68-p', p.toFixed(3));
+  }catch(_){}
+}
+function onScroll(){ if (queued) return; queued = true; requestAnimationFrame(updateParallax); }
+window.addEventListener('scroll', onScroll, { passive:true });
+window.addEventListener('resize', onScroll);
+updateParallax();
+window.__E68Landing = {
+  version:'E68',
+  current: () => (document.querySelector('.nav-links a.is-current') || {}).getAttribute ? document.querySelector('.nav-links a.is-current').getAttribute('href') : null,
+  parallax: () => getComputedStyle(document.documentElement).getPropertyValue('--e68-p').trim(),
+  update: updateParallax,
+};
 })();
 
 </script>

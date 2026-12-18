@@ -8,7 +8,7 @@
  *   node tools/e42-data-guard.js restore <备份目录> ./data --yes
  *
  * 只处理云枢数据目录，不读取成员文件正文；备份包含 db.json、认证状态、
- * WebDAV 锁、audit.log、blobs/ 和 versions/。
+ * WebDAV 锁、audit.log、blobs/、versions/ 和 vault/（保险箱密文）。
  */
 const fs = require('fs');
 const path = require('path');
@@ -66,6 +66,8 @@ function backup(){
   }
   copyDir(path.join(dataDir, 'blobs'), path.join(dest, 'blobs'));
   copyDir(path.join(dataDir, 'versions'), path.join(dest, 'versions'));
+  copyDir(path.join(dataDir, 'vault'), path.join(dest, 'vault'));
+  const bkVault = path.join(dest, 'vault'); if (fs.existsSync(bkVault)) fs.chmodSync(bkVault, 0o700);
   console.log(JSON.stringify({ ok: true, backup: dest, note: '备份完成；恢复前先停止服务并确认 --yes' }, null, 2));
 }
 function restore(){
@@ -78,11 +80,12 @@ function restore(){
     const src = path.join(backupDir, name);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(targetDir, name));
   }
-  for (const name of ['blobs', 'versions']){
+  for (const name of ['blobs', 'versions', 'vault']){
     const src = path.join(backupDir, name);
     const dst = path.join(targetDir, name);
     if (fs.existsSync(src)){ fs.rmSync(dst, { recursive: true, force: true }); fs.cpSync(src, dst, { recursive: true }); }
   }
+  const rsVault = path.join(targetDir, 'vault'); if (fs.existsSync(rsVault)) fs.chmodSync(rsVault, 0o700);
   console.log(JSON.stringify({ ok: true, restored: targetDir, from: backupDir }, null, 2));
 }
 

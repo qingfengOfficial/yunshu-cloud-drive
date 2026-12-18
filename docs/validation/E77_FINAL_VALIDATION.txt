@@ -1,0 +1,23 @@
+云枢网盘 E77 / v1.2.0 最终验收记录
+日期：2026-12-19
+
+1. 语法与脚本
+- node --check server.js：通过
+- node --check sw.js：通过
+- index.html 42 段内联脚本 new Function 编译：42/42 通过
+
+2. 本批端到端验收
+- tests/e74-collab-check.py：6/6 通过
+- tests/e75-remote-check.py：8/8 通过
+- tests/e76-vault-check.py：6/6 通过
+- tests/e77-memory-check.py：8/8 通过
+
+3. 数据守护
+- node tools/e42-data-guard.js verify ./data：ok:true，issues:[]
+- node tools/e42-data-guard.js verify ./data-public：ok:true，issues:[]
+- 备份/恢复含 data/vault/；临时数据实测目录 0700、密文 600
+
+4. 生产与发布包
+- 账户版 8088 /health：200；公共版 8089 /health：200；/landing、/sw.js：200
+- 从 yunshu-drive-v1.2.0.zip 解压后：一键部署.sh 启动、健康检查、status、stop 通过
+- 根目录 / 账户空间版 / 公共投递版：server.js、index.html、landing.html、sw.js 哈希一致

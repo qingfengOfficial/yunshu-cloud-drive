@@ -37,6 +37,19 @@ The two editions must use different `dataDir` values; do not point their data di
 - Admin panel: members, quotas, recycle bin, audit, email verification codes, Turnstile, secure sessions.
 - Optional email verification code registration, password recovery, and new-device login alerts.
 
+## New Capabilities (E61–E77)
+
+- **Online documents and collaboration:** create/edit text and Markdown, live preview, draft recovery, ETag conflict protection, templates, outline, find/replace, export, and printing; same-account text files show online members and line numbers with 1.5-second polling sync and a remote-update banner.
+- **Media center:** monthly timeline for photos/videos, filters, and a zoomable lightbox; the full-screen Play memories slideshow supports a progress bar, autoplay, pause, shuffle, interval selection, keyboard and mobile swipe, Ken Burns motion, and reduced-motion fallback.
+- **Team spaces:** user groups, shared libraries, role grants, and file locks.
+- **Enterprise security:** TOTP two-factor authentication, one-time recovery codes, and admin announcements.
+- **Private vault:** `scrypt` + AES-256-GCM encrypts filenames and content; ciphertext lives in `data/vault/`, unlock sessions stay in memory only, the vault is locked by default, and the master passphrase can be changed.
+- **Remote URL downloads:** background queue fetches HTTP/HTTPS links with progress, cancel, retry, commit plus notification, and built-in SSRF/size/quota checks.
+- **Local smart lookup:** local TF-IDF full-text search, extractive summaries, and source-grounded Q&A with no external model.
+- **Offline and diagnostics:** the `sw.js` static shell opens cached pages offline; the admin diagnostics center aggregates integrity/disk/errors and can quarantine damaged files.
+- **Other enhancements:** guest online editing and notification center, batch conflict policies and undo, tags and version retention policies, storage cleanup assistant, mobile gestures, account-center recent activity, bilingual switching, and dossier motion.
+
+
 ## Public Delivery Edition
 
 - Open and immediately upload, download, rename, and delete files in the public space.
@@ -82,5 +95,7 @@ Upload, download, and organize the public space without an account; admin panel,
 - For public exposure, place it behind an HTTPS reverse proxy; do not expose it directly.
 - Application-layer space isolation is not disk encryption; admins still have server filesystem permissions.
 - Search returns at most 100 results per request; you can continue loading the next page; content search only reads the first 512 KB of text files and skips binary / non-text files; the latter part of large files and Office binary content are outside search scope.
+- A forgotten private-vault passphrase cannot be recovered; remote URL downloads offer no BT/magnet or external extraction; local smart lookup calls no external model; document collaboration syncs by polling rather than character-level OT.
+- The offline PWA caches only the static shell, never user files, shared content, or API responses.
 - Real Resend email delivery, ChmlFrp tunnel speed, physical disk tenant isolation, and long-term stability tests have not been verified within the release package.
 - The Public Delivery Edition is an anonymous space; do not put sensitive data in it.

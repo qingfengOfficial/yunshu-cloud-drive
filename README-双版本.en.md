@@ -2,7 +2,7 @@
 
 # Yunshu Drive · Dual-Edition Deployment
 
-The same `server.js` / `index.html` codebase is switched into two independent editions via `accessMode`. The two editions must use different `dataDir` values; otherwise, the public edition will see account-edition files.
+Current version: **v1.2.0 (E77)**. The same `server.js` / `index.html` / `landing.html` / `sw.js` codebase is switched into two independent editions via `accessMode`. The two editions must use different `dataDir` values; otherwise, the public edition will see account-edition files.
 
 | | Public Delivery Edition | Account Space Edition |
 |---|---|---|

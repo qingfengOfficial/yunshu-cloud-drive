@@ -1,0 +1,23 @@
+Yunshu Drive E77 / v1.2.0 Final Acceptance Record
+Date: 2026-12-19
+
+1. Syntax and scripts
+- node --check server.js: pass
+- node --check sw.js: pass
+- index.html 42 inline scripts compiled with new Function: 42/42 pass
+
+2. End-to-end acceptance for this batch
+- tests/e74-collab-check.py: 6/6 pass
+- tests/e75-remote-check.py: 8/8 pass
+- tests/e76-vault-check.py: 6/6 pass
+- tests/e77-memory-check.py: 8/8 pass
+
+3. Data guard
+- node tools/e42-data-guard.js verify ./data: ok:true, issues:[]
+- node tools/e42-data-guard.js verify ./data-public: ok:true, issues:[]
+- Backup/restore includes data/vault/; temporary fixture verified directory 0700 and ciphertext 600
+
+4. Production and release package
+- Account Edition 8088 /health: 200; Public Edition 8089 /health: 200; /landing and /sw.js: 200
+- Extracted yunshu-drive-v1.2.0.zip: 一键部署.sh startup, health check, status, stop pass
+- Root / 账户空间版 / 公共投递版: identical SHA-256 for server.js, index.html, landing.html, sw.js
