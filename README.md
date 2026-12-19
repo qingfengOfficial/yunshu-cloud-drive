@@ -140,9 +140,23 @@ bash ensure-up.sh
 
 ## 关键词 / Search keywords
 
-私有云盘、自托管网盘、自建网盘、开源网盘、开源私有云盘、个人网盘、个人云盘、家庭 NAS 文件服务器、NAS 网盘、homelab 文件存储、局域网文件共享、文件服务器、Node.js 网盘、Node.js 文件服务器、无数据库网盘、零依赖网盘、WebDAV 网盘、WebDAV 文件服务器、双版本网盘、私有云、大文件传输、大文件分享、访客上传、投递箱、投递收集、断点续传、文件分享、传输中心、远程下载、通知中心、文件审批、回收站、审计中心、版本历史、团队网盘、Passkey、TOTP、私人保险箱、离线 PWA、调阅台、中英文切换、官网宣传页、Nextcloud 轻量替代、Seafile 替代、Cloudreve 替代、阿里云盘替代。
+**中文关键词（按场景分类）**
 
-self-hosted cloud drive, self-hosted cloud storage, private cloud, private cloud storage, personal cloud, personal cloud storage, open-source cloud drive, file server, home NAS, NAS alternative, homelab file server, LAN file sharing, Node.js cloud drive, Node.js file server, zero-dependency cloud drive, no database file server, WebDAV server, WebDAV cloud drive, dual-edition cloud drive, large file transfer, large file sharing, guest upload, drop box, drop collection, resumable upload, file sharing, transfer center, remote download, notification center, file approvals, trash center, audit center, version history, team cloud drive, Passkey, TOTP, private vault, offline PWA, command palette, Chinese cloud drive, Nextcloud alternative, Seafile alternative, Cloudreve alternative, Google Drive alternative, Dropbox alternative.
+- **产品与部署**：私有云盘、自托管网盘、自建网盘、开源网盘、开源私有云、个人网盘、个人云盘、家庭 NAS、NAS 网盘、homelab 文件存储、局域网文件共享、文件服务器、本地部署、数据自主、零依赖网盘、无数据库网盘、Node.js 网盘、Node.js 文件服务器、轻量网盘、双版本网盘、私有云、Apache-2.0 开源协议。
+- **传输与分享**：WebDAV 网盘、WebDAV 文件服务器、WebDAV 2.0、大文件传输、大文件分享、文件分享链接、提取码分享、有效期分享、访客上传、投递箱、投递收集、访客留言、断点续传、上传队列、下载队列、远程下载、传输中心、实时吞吐、传输限速、上传并发、分片上传、Range 下载、秒传去重、整包 ZIP 下载。
+- **安全与治理**：文件审批、顺序审批、通知中心、审计中心、流转账本、回收站、版本历史、版本对比、版本时光机、团队空间、共享库、文件锁、Passkey、无密码登录、TOTP 双因素、两步验证、应用专用密码、API 令牌、私人保险箱、AES-256-GCM、scrypt、数据守护、备份恢复、完整性检查、管理员诊断。
+- **文档与体验**：在线文档、Markdown 编辑器、协同编辑、文档模板、媒体中心、照片灯箱、回忆幻灯片、调阅台、全局搜索、⌘K、中英文切换、中文界面、暗色夜读、离线 PWA、PWA、响应式布局、手机适配、纸本档案美学、官网宣传页。
+- **替代选型（轻量自托管参考，非等价）**：Nextcloud 轻量替代、Seafile 替代、Cloudreve 替代、ownCloud 替代、阿里云盘替代、百度网盘替代、Google Drive 替代、Dropbox 替代。
+- **边界说明**：不含原生桌面/手机同步客户端、S3/OSS/COS/OneDrive 多云存储适配、BT/FTP/S3 下载或视频转码；关键词仅描述已实现能力与适用选型。
+
+**English keywords (by category)**
+
+- **Product & deployment**: self-hosted cloud drive, self-hosted cloud storage, private cloud, private cloud storage, personal cloud, personal cloud storage, open-source cloud drive, open-source file server, home NAS, NAS alternative, homelab, homelab file server, LAN file sharing, on-premise cloud, local deployment, data ownership, zero-dependency cloud drive, zero-dependency file server, no database file server, Node.js cloud drive, Node.js file server, lightweight cloud drive, dual-edition cloud drive, Apache-2.0.
+- **Transfer & sharing**: WebDAV server, WebDAV cloud drive, WebDAV 2.0, large file transfer, large file sharing, file share link, extraction code, expiry link, guest upload, drop box, drop collection, guest comments, resumable upload, upload queue, download queue, remote download, transfer center, live throughput, bandwidth limit, upload concurrency, multipart upload, Range download, deduplication, streaming ZIP download.
+- **Security & governance**: file approvals, sequential approvals, notification center, audit center, activity ledger, trash center, version history, version compare, version time machine, team spaces, shared library, file lock, Passkey, passwordless login, TOTP, 2FA, two-factor authentication, app-specific password, API token, private vault, AES-256-GCM, scrypt, data guard, backup restore, integrity check, admin diagnostics.
+- **Docs & UX**: online documents, Markdown editor, collaborative editing, document templates, media center, photo lightbox, memories slideshow, command palette, global search, Cmd+K, Chinese/English switch, Chinese interface, dark reading mode, offline PWA, PWA, responsive layout, mobile friendly, paper-archive aesthetic, landing page.
+- **Alternative evaluation (lightweight self-hosted reference, not equivalent)**: Nextcloud alternative, Seafile alternative, Cloudreve alternative, ownCloud alternative, Aliyun Drive alternative, Baidu Netdisk alternative, Google Drive alternative, Dropbox alternative.
+- **Boundaries**: no native desktop/mobile sync clients, no S3/OSS/COS/OneDrive storage adapters, no BT/FTP/S3 downloads, no video transcoding; keywords describe implemented capabilities and selection scenarios only.
 
 ## 开源协议
 

@@ -141,7 +141,16 @@ The admin username is `admin`; the access token is generated on first start and 
 
 ## Keywords / Search keywords
 
-private cloud drive, self-hosted cloud drive, self-hosted cloud storage, private cloud, private cloud storage, personal cloud, personal cloud storage, open-source cloud drive, file server, home NAS, NAS alternative, homelab file server, LAN file sharing, Node.js cloud drive, Node.js file server, zero-dependency cloud drive, no database file server, WebDAV server, WebDAV cloud drive, dual-edition cloud drive, large file transfer, large file sharing, guest upload, drop box, drop collection, resumable upload, file sharing, transfer center, remote download, notification center, file approvals, trash center, audit center, version history, team cloud drive, Passkey, TOTP, private vault, offline PWA, command palette, Chinese cloud drive, Nextcloud alternative, Seafile alternative, Cloudreve alternative, Google Drive alternative, Dropbox alternative.
+**English keywords (by category)**
+
+- **Product & deployment**: self-hosted cloud drive, self-hosted cloud storage, private cloud, private cloud storage, personal cloud, personal cloud storage, open-source cloud drive, open-source file server, home NAS, NAS alternative, homelab, homelab file server, LAN file sharing, on-premise cloud, local deployment, data ownership, zero-dependency cloud drive, zero-dependency file server, no database file server, Node.js cloud drive, Node.js file server, lightweight cloud drive, dual-edition cloud drive, Apache-2.0.
+- **Transfer & sharing**: WebDAV server, WebDAV cloud drive, WebDAV 2.0, large file transfer, large file sharing, file share link, extraction code, expiry link, guest upload, drop box, drop collection, guest comments, resumable upload, upload queue, download queue, remote download, transfer center, live throughput, bandwidth limit, upload concurrency, multipart upload, Range download, deduplication, streaming ZIP download.
+- **Security & governance**: file approvals, sequential approvals, notification center, audit center, activity ledger, trash center, version history, version compare, version time machine, team spaces, shared library, file lock, Passkey, passwordless login, TOTP, 2FA, two-factor authentication, app-specific password, API token, private vault, AES-256-GCM, scrypt, data guard, backup restore, integrity check, admin diagnostics.
+- **Docs & UX**: online documents, Markdown editor, collaborative editing, document templates, media center, photo lightbox, memories slideshow, command palette, global search, Cmd+K, Chinese/English switch, Chinese interface, dark reading mode, offline PWA, PWA, responsive layout, mobile friendly, paper-archive aesthetic, landing page.
+- **Alternative evaluation (lightweight self-hosted reference, not equivalent)**: Nextcloud alternative, Seafile alternative, Cloudreve alternative, ownCloud alternative, Aliyun Drive alternative, Baidu Netdisk alternative, Google Drive alternative, Dropbox alternative.
+- **Boundaries**: no native desktop/mobile sync clients, no S3/OSS/COS/OneDrive storage adapters, no BT/FTP/S3 downloads, no video transcoding; keywords describe implemented capabilities and selection scenarios only.
+
+**Chinese search keywords (中文)**: 私有云盘、自托管网盘、自建网盘、家庭 NAS、文件服务器、WebDAV 文件服务器、大文件传输、大文件分享、访客上传、投递箱、文件审批、审计中心、回收站、版本历史、私人保险箱、离线 PWA、中英文切换、Nextcloud 轻量替代、Seafile 替代、Cloudreve 替代。
 
 ## Open Source License
 
