@@ -128,11 +128,21 @@ bash ensure-up.sh
 - [官网宣传页源码](landing.html)
 - [验收测试目录](tests/)
 
+## 常见搜索与适用场景
+
+- **自建私有云盘 / 自托管网盘 / 开源个人网盘**：账户空间版 + 公共投递版，Node.js ≥ 18 单机即可运行，适合家庭 NAS、homelab、小团队文件服务器。
+- **Node.js 零依赖网盘 / 无数据库文件服务器 / 轻量网盘**：不需要 npm install、数据库、Redis 或前端构建；单文件前端 `index.html` + 单文件后端 `server.js`。
+- **WebDAV 网盘 / WebDAV 文件服务器**：账户版支持 WebDAV 2.0、应用专用密码 / API 令牌、配额、并发分片上传与 Range 下载，可挂载到 Windows、macOS、Android 或 NAS 客户端。
+- **大文件分享 / 大文件传输 / 访客上传 / 投递箱 / 局域网文件共享**：支持断点续传、上传队列、提取码、有效期、访问上限、访客留言回复、投递收集 2.0 与整包 ZIP 流式下载。
+- **Nextcloud / Seafile / Cloudreve / 阿里云盘 / Google Drive / Dropbox 的轻量自托管替代选型**：云枢聚焦零依赖单机自托管、单文件前端与双版本治理；不提供原生桌面/手机同步客户端、S3/OSS/COS/OneDrive 多云存储适配或 BT 下载，选型前请核对边界。
+- **带审批、审计、回收站、通知、版本历史的团队网盘**：1–5 人顺序文件审批、审计中心、回收站 2.0、通知中心 2.0、团队空间、版本时光机 2.0 与流转账本。
+- **中文界面 / 中英文切换 / 离线 PWA / 手机适配的私有云盘**：桌面与手机 390×844 布局、暗色夜读主题、离线 PWA 静态外壳与全局中英文切换。
+
 ## 关键词 / Search keywords
 
-私有云盘、自托管网盘、开源网盘、个人网盘、家庭 NAS 文件服务器、Node.js 网盘、WebDAV 网盘、双版本网盘、零依赖、传输中心、远程下载、断点续传、文件分享、投递收集、通知中心、文件审批、回收站、审计中心、Passkey、TOTP、私人保险箱、离线 PWA、调阅台、官网宣传页。
+私有云盘、自托管网盘、自建网盘、开源网盘、开源私有云盘、个人网盘、个人云盘、家庭 NAS 文件服务器、NAS 网盘、homelab 文件存储、局域网文件共享、文件服务器、Node.js 网盘、Node.js 文件服务器、无数据库网盘、零依赖网盘、WebDAV 网盘、WebDAV 文件服务器、双版本网盘、私有云、大文件传输、大文件分享、访客上传、投递箱、投递收集、断点续传、文件分享、传输中心、远程下载、通知中心、文件审批、回收站、审计中心、版本历史、团队网盘、Passkey、TOTP、私人保险箱、离线 PWA、调阅台、中英文切换、官网宣传页、Nextcloud 轻量替代、Seafile 替代、Cloudreve 替代、阿里云盘替代。
 
-self-hosted cloud drive, private cloud storage, personal cloud server, Node.js file server, WebDAV file server, open-source cloud storage, transfer center, remote download, resumable upload, file sharing, drop collection, notification center, file approvals, trash center, audit center, Passkey, TOTP, private vault, offline PWA, command palette, NAS alternative, homelab file storage, zero-dependency.
+self-hosted cloud drive, self-hosted cloud storage, private cloud, private cloud storage, personal cloud, personal cloud storage, open-source cloud drive, file server, home NAS, NAS alternative, homelab file server, LAN file sharing, Node.js cloud drive, Node.js file server, zero-dependency cloud drive, no database file server, WebDAV server, WebDAV cloud drive, dual-edition cloud drive, large file transfer, large file sharing, guest upload, drop box, drop collection, resumable upload, file sharing, transfer center, remote download, notification center, file approvals, trash center, audit center, version history, team cloud drive, Passkey, TOTP, private vault, offline PWA, command palette, Chinese cloud drive, Nextcloud alternative, Seafile alternative, Cloudreve alternative, Google Drive alternative, Dropbox alternative.
 
 ## 开源协议
 

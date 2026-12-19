@@ -129,9 +129,19 @@ The admin username is `admin`; the access token is generated on first start and 
 - [Landing Page Source](landing.html)
 - [Validation Tests](tests/)
 
+## Common searches and use cases
+
+- **Self-hosted cloud drive / private cloud storage / open-source personal cloud**: Account Workspace + Public Delivery editions on a single Node.js ≥ 18 process—suitable for home NAS, homelab, and small-team file servers.
+- **Zero-dependency Node.js cloud drive / file server without a database**: no npm install, database, Redis, or frontend build; single-file `index.html` frontend and `server.js` backend.
+- **WebDAV server / WebDAV cloud drive**: the account edition supports WebDAV 2.0, app-specific passwords / API tokens, quotas, concurrent multipart uploads, and Range downloads for Windows, macOS, Android, or NAS clients.
+- **Large file transfer / large file sharing / guest upload / drop box / LAN file sharing**: resumable uploads, upload queue, extraction codes, expiry, access limits, guest comments and replies, Drop Collection 2.0, and streaming ZIP downloads.
+- **Lightweight self-hosted alternative evaluation for Nextcloud / Seafile / Cloudreve / Google Drive / Dropbox**: Yunshu focuses on zero-dependency single-node self-hosting, a single-file frontend, and dual-edition governance; it does not provide native desktop/mobile sync clients, S3/OSS/COS/OneDrive storage adapters, or BT downloads—check the boundaries before choosing.
+- **Team cloud drive with approvals, audit, trash, notifications, and version history**: 1–5 step file approvals, Audit Center, Trash 2.0, Notification Center 2.0, Team Spaces, Version Time Machine 2.0, and activity ledger.
+- **Chinese interface / Chinese-English switch / offline PWA / mobile-ready private cloud**: desktop and mobile 390×844 layouts, dark reading theme, offline PWA shell, and site-wide Chinese/English switching.
+
 ## Keywords / Search keywords
 
-private cloud drive, self-hosted cloud drive, open-source cloud drive, personal cloud drive, home NAS file server, Node.js cloud drive, WebDAV cloud drive, dual-edition cloud drive, zero dependencies, transfer center, remote download, resumable upload, file sharing, drop collection, notification center, file approvals, trash center, audit center, Passkey, TOTP, private vault, offline PWA, command palette, homelab file storage.
+private cloud drive, self-hosted cloud drive, self-hosted cloud storage, private cloud, private cloud storage, personal cloud, personal cloud storage, open-source cloud drive, file server, home NAS, NAS alternative, homelab file server, LAN file sharing, Node.js cloud drive, Node.js file server, zero-dependency cloud drive, no database file server, WebDAV server, WebDAV cloud drive, dual-edition cloud drive, large file transfer, large file sharing, guest upload, drop box, drop collection, resumable upload, file sharing, transfer center, remote download, notification center, file approvals, trash center, audit center, version history, team cloud drive, Passkey, TOTP, private vault, offline PWA, command palette, Chinese cloud drive, Nextcloud alternative, Seafile alternative, Cloudreve alternative, Google Drive alternative, Dropbox alternative.
 
 ## Open Source License
 
