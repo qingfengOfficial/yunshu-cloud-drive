@@ -1,4 +1,6 @@
 [简体中文](../功能介绍.md) | **English**
+> Historical document: for v2.0.0 Final features and delivery, see [README.en.md](../../README.en.md) and [Release Notes](RELEASE_v2.0.0.md).
+
 
 ![Yunshu Drive · Dual-Edition Private Cloud Drive](../assets/yunshu-promo-real.png)
 

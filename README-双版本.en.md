@@ -2,7 +2,7 @@
 
 # Yunshu Drive · Dual-Edition Deployment
 
-Current version: **v1.2.0 (E77)**. The same `server.js` / `index.html` / `landing.html` / `sw.js` codebase is switched into two independent editions via `accessMode`. The two editions must use different `dataDir` values; otherwise, the public edition will see account-edition files.
+The same `server.js` / `index.html` codebase is switched into two independent editions via `accessMode`. The two editions must use different `dataDir` values; otherwise, the public edition will see account-edition files.
 
 | | Public Delivery Edition | Account Space Edition |
 |---|---|---|
@@ -54,11 +54,24 @@ When `serveStatic` is enabled (default `true`), both editions publicly host the 
 - Accessible on desktop and mobile at 390×844, with support for `prefers-reduced-motion`; E57 adds a top-bar reading progress indicator and sticky state, fine-pointer hero parallax, staggered workflow entrance, pointer spotlight on capability cards, and FAQ answer fade-in;
 - The "Official Website Landing Page" entry in the drive app sidebar points to `/landing.html`, and the main button on the official website points to `/` to enter the current edition.
 
+## E78–E86 Dual-Edition Differences
+
+| Capability | Account Workspace Edition | Public Delivery Edition |
+|---|---|---|
+| Transfer Center 3.0 | Upload queue + download queue + remote jobs, account policy (upload lanes/speed limit, download lanes, default remote lanes), 7-day stats, and live throughput | Local policy and uploads only; `/transfer/*` returns 404 and no remote/download requests are made |
+| Remote Downloads 2.0 | 1–4 parallel Range connections, pause/resume, speed limit, schedule, retries, and archiving | Not available |
+| Security center | Passkey passwordless sign-in, TOTP two-factor with recovery codes, app-specific passwords / API tokens, AES-256-GCM private vault | Not available |
+| Collaboration and governance | Share hub, comment replies, Notification Center 2.0, file approvals, team spaces, Audit Center, Trash 2.0 | Only public share/drop pages and guest comments; no admin governance or account audit |
+| Documents and smart review | Online document studio, collaboration rooms, Version Time Machine, local TF-IDF Smart Review | Account document library and Smart Review not available |
+| Offline PWA | Installable, caches static shell and shows offline status | Same (static shell only; no account data cached) |
+
+Account-edition `WebDAV 2.0` supports username + app-specific password, quota properties, Range downloads, and account isolation; the public edition does not expose WebDAV. All account-module `/health` features are `false` in public mode.
+
 ## Public Edition Boundaries
 
 - Anyone with the URL can upload, download, rename, move, and delete files in the public space; do not place sensitive materials there.
 - Data in the public and account editions is completely separate; the public edition cannot read `data/`, and the account edition does not automatically read `data-public/`.
-- The public edition does not provide accounts, members, Security Center, admin statistics, export/import, or WebDAV, and does not display any administrator configuration fields.
+- The public edition does not provide accounts, members, Security Center, admin statistics, export/import, WebDAV, Transfer Center policy APIs (`/transfer/*` returns 404), remote downloads, the download queue, or approvals/notifications/audit/trash centers, and does not display any administrator configuration fields.
 - If both URLs are to be exposed externally at the same time, configure a separate tunnel or reverse proxy for 8088 and 8089; if only one port is mapped, the other can only be accessed on the internal network.
 
 ## Data Guard

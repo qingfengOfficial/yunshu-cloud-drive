@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 云枢网盘 · v1.2.0 双版本一键部署
+# 云枢网盘 · v2.0.0 最终版 双版本一键部署
 # 默认：生成/复用管理员令牌，写入两份配置，启动账户版 + 公共投递版，等待健康检查并打印登录信息。
 # 用法：
 #   bash 一键部署.sh
@@ -138,7 +138,7 @@ stop_systemd(){
 print_info(){
   local token="$1"
   cat > "$INFO" <<EOF
-云枢网盘 v1.2.0 双版本部署信息
+云枢网盘 v2.0.0 最终版 双版本部署信息
 生成时间：$(date '+%Y-%m-%d %H:%M:%S %z')
 账户空间版：http://127.0.0.1:${ACCOUNT_PORT}/
 公共投递版：http://127.0.0.1:${PUBLIC_PORT}/
@@ -151,7 +151,7 @@ print_info(){
 EOF
   chmod 600 "$INFO"
   echo
-  echo "云枢网盘 v1.2.0 · 已就绪"
+  echo "云枢网盘 v2.0.0 最终版 · 已就绪"
   echo "账户空间版：http://127.0.0.1:${ACCOUNT_PORT}/"
   echo "公共投递版：http://127.0.0.1:${PUBLIC_PORT}/"
   echo "管理员账号：admin"

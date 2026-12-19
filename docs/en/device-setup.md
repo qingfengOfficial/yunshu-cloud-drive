@@ -1,4 +1,6 @@
 [简体中文](../设备端配置教程.md) | **English**
+> Historical document: for v2.0.0 Final deployment and device notes, see [README.en.md](../../README.en.md) and [Release Notes](RELEASE_v2.0.0.md).
+
 
 ![Yunshu Drive · dual-edition private cloud drive](../assets/yunshu-promo-real.png)
 
