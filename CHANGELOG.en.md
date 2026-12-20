@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E100 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E101 maintenance)
 
-> This file combines stage announcements from E20 through E100. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E101. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E101 · Real-data audit: unified effective types, storage/admin/vault accounting, and live share counts (2026-12-20)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E101. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Legacy type resolution:** Older uploads/imports recorded most images, code, and archives as `kind:'file'`, so the storage assistant and admin breakdown lumped them into “other/files”. The server now resolves `effectiveKindOf()` from extension + MIME (aligned with frontend `kindFromName`), used consistently by `/files`, `/storage/overview`, `/admin/stats`, and E62 auto-tags; on production, the previous “other, 203 items” resolves into code 64, archives 8, other 3, and images 130, and auto-tags now include Image/Code/Archive.
+- **Unified usage totals:** `/admin/stats.used` now uses the same `used()` as `/me.used` and `/storage/overview.used` (including versions, trash, and vault); the admin type breakdown uses effective types and adds a labeled “Versions/vault” residual row; `/storage/overview` adds `vaultBytes`, and the storage assistant shows vault usage; admin space/member rows separate active files and folders.
+- **Live share counts and demo-field removal:** “Shared” counts in the ledger, folder dossier, and star/tag/recent/trash views read a live `/shares` cache of active shares instead of the server-never-populated demo `shared` field. The admin “Shared with me” (always 0) becomes “Shared items” (unique shared items). The file share panel drops hardcoded demo collaborators “林清/周越” for a live scope note, and the search hint drops `owner:林清`.
+- **Compatibility fix:** Legacy `kind:'file'` items that the frontend recognizes as image/code were rejected with 409 on favorite/rename PATCH because `kind` was immutable; the server now accepts the effective kind and stores the normalized kind on update while still rejecting genuine type changes with 409.
+- **Self-tests and boundaries:** Added `tests/e101-real-data-audit.py` (seeded server + real UI, **3/3 groups**; CI runs static + API with `E101_API_ONLY=1`); same-round regressions passed E93 **7/7**, E62 **10/10**, E52 **9/9**, E61 **14/14**, E94 **8/8**, E95 **5/5**, E99 **48/48**, E100 **44/44**. Release package rebuilt and Release assets replaced; production account/public services reloaded and probed read-only. Production `data/` was not modified; no third-party audit was performed.
 
 ## E100 · Full audit hardening: public-mode frontend isolation fix, URL tokens disabled for writes, and quarantine write guards (2026-12-20)
 

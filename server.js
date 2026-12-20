@@ -1137,10 +1137,35 @@ const quotaFor = ownerId => {
   const q = Number(a && a.quotaBytes); return Math.floor(Number.isFinite(q) && q > 0 ? q : (member ? 2*1024**3 : QUOTA));
 };
 const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+/* 有效类型：旧上传/导入可能把非文件夹都记成 file；按扩展名与 MIME 统一还原，
+   让 /files、/storage/overview、/admin/stats 与自动标签使用同一口径（与前端 kindFromName 对齐）。 */
+function effectiveKindOf(it){
+  if (!it || it.kind === 'folder') return (it && it.kind) || 'file';
+  if (it.kind && it.kind !== 'file') return String(it.kind);
+  const n = String(it.name || '');
+  const e = n.includes('.') ? n.split('.').pop().toLowerCase() : '';
+  if (['png','jpg','jpeg','gif','webp','heic','svg'].includes(e)) return e === 'svg' ? 'code' : 'image';
+  if (['mp4','mov','mkv','avi','webm'].includes(e)) return 'video';
+  if (['mp3','m4a','wav','flac','aac','ogg'].includes(e)) return 'audio';
+  if (e === 'pdf') return 'pdf';
+  if (['doc','docx','rtf','md','txt'].includes(e)) return (e === 'md' || e === 'txt') ? 'code' : 'doc';
+  if (['xls','xlsx','csv','numbers'].includes(e)) return 'sheet';
+  if (['ppt','pptx','key'].includes(e)) return 'slide';
+  if (['zip','rar','7z','tar','gz'].includes(e)) return 'archive';
+  if (['fig','sketch','psd','ai','xd'].includes(e)) return 'fig';
+  const m = String(it.mime || '').toLowerCase();
+  if (m.startsWith('image/')) return 'image';
+  if (m.startsWith('video/')) return 'video';
+  if (m.startsWith('audio/')) return 'audio';
+  if (m === 'application/pdf') return 'pdf';
+  if (m.startsWith('text/')) return 'code';
+  return 'file';
+}
 /* 对外条目：剔除内部字段，按磁盘实时计算缩略图标志 */
 const itemEtag = it => `"${String(it.id)}-${String(it._rev || 0)}"`;
 const pub = it => {
   const r = { ...it };
+  r.kind = effectiveKindOf(it);
   r.revision = Number(it._rev || 0);
   r.etag = itemEtag(it);
   delete r._rev;
@@ -1803,18 +1828,7 @@ function davDeadPropsXml(it){
   }).join('');
 }
 function kindOf(name){
-  const e = String(name).split('.').pop().toLowerCase();
-  if (['pdf'].includes(e)) return 'pdf';
-  if (['doc', 'docx', 'rtf', 'md', 'txt'].includes(e)) return e === 'md' || e === 'txt' ? 'code' : 'doc';
-  if (['xls', 'xlsx', 'csv', 'numbers'].includes(e)) return 'sheet';
-  if (['ppt', 'pptx', 'key'].includes(e)) return 'slide';
-  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic', 'bmp', 'svg'].includes(e)) return 'image';
-  if (['mp4', 'mov', 'mkv', 'webm', 'avi'].includes(e)) return 'video';
-  if (['mp3', 'm4a', 'wav', 'flac', 'aac', 'ogg'].includes(e)) return 'audio';
-  if (['zip', 'rar', '7z', 'tar', 'gz'].includes(e)) return 'archive';
-  if (['fig', 'sketch', 'psd', 'ai', 'xd'].includes(e)) return 'fig';
-  if (['js', 'ts', 'jsx', 'tsx', 'css', 'html', 'json', 'xml', 'yml', 'yaml', 'py', 'go', 'rs', 'sh', 'sql', 'vue', 'php', 'rb', 'toml', 'ini', 'log', 'conf', 'c', 'cpp', 'java'].includes(e)) return 'code';
-  return 'file';
+  return effectiveKindOf({ name:String(name || ''), kind:'file' });
 }
 /* ── E78 应用专用密码 / API 令牌（只存哈希，支持作用域、过期与撤销） ── */
 const API_TOKEN_SCOPES = ['dav', 'read', 'write'];
@@ -2369,11 +2383,12 @@ function e62ManualTags(it){ const raw = Array.isArray(it && it.tags) ? it.tags :
 function e62TagColor(ownerId, name){ const scope = String(ownerId || 'admin'); const m = (db.tagMeta && db.tagMeta[scope]) || {}; if (m[name] && /^#[0-9a-f]{6}$/i.test(m[name])) return m[name]; let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return E62_TAG_COLORS[h % E62_TAG_COLORS.length]; }
 function e62AutoTags(it){
   if (!it || it.kind === 'folder') return [];
-  const key = String(it.id) + '|' + String(it.modified || '') + '|' + String(it.size || 0) + '|' + String(it.name || '') + '|' + (it.hasContent ? 1 : 0);
+  const autoKind = effectiveKindOf(it);
+  const key = String(it.id) + '|' + String(it.modified || '') + '|' + String(it.size || 0) + '|' + String(it.name || '') + '|' + autoKind + '|' + (it.hasContent ? 1 : 0);
   if (e62AutoCache.has(key)) return e62AutoCache.get(key);
   const out = [];
   const kindMap = { image:'图片', video:'视频', audio:'音频', pdf:'文档', doc:'文档', sheet:'表格', slide:'演示文稿', archive:'压缩包', code:'代码' };
-  if (kindMap[it.kind]) out.push(kindMap[it.kind]);
+  if (kindMap[autoKind]) out.push(kindMap[autoKind]);
   if (Number(it.size) >= 50 * 1024 * 1024) out.push('大文件');
   const mt = Date.parse(it.modified || it.created || '');
   if (Number.isFinite(mt) && Math.abs(Date.now() - mt) <= 7 * 86400000) out.push('近期');
@@ -5718,6 +5733,8 @@ async function handleRequest(req, res) {
           ...publicAccount(account),
           used:used(undefined,account.id),
           items:ownerItems(account.id).length,
+          files:ownerItems(account.id).filter(it => !it.trashed && it.kind !== 'folder').length,
+          folders:ownerItems(account.id).filter(it => !it.trashed && it.kind === 'folder').length,
           quotaBytes:quotaFor(account.id),
         })),
         roles:['admin','editor','viewer'],
@@ -5826,8 +5843,13 @@ async function handleRequest(req, res) {
     /* ── E24 账户空间容量总览：只给聚合数字，不暴露成员文件名或内容 ── */
     if (p[0] === 'admin' && p[1] === 'spaces' && req.method === 'GET'){
       if (req._principal.role !== 'admin') return send(res,403,{error:'administrator role required'});
-      const spaces = [{ id:'admin', username:ADMIN_USER, role:'admin', used:used(undefined,'admin'), quota:QUOTA, items:ownerItems('admin').length }];
-      for (const account of Object.values(db.users || {})) spaces.push({ id:account.id, username:account.username, role:account.role, enabled:account.enabled!==false, used:used(undefined,account.id), quota:quotaFor(account.id), items:ownerItems(account.id).length });
+      const spaceOf = (id, username, role, enabled) => {
+        const list = ownerItems(id);
+        return { id, username, role, enabled, used:used(undefined,id), quota:quotaFor(id), items:list.length,
+          files:list.filter(it => !it.trashed && it.kind !== 'folder').length, folders:list.filter(it => !it.trashed && it.kind === 'folder').length };
+      };
+      const spaces = [spaceOf('admin', ADMIN_USER, 'admin', true)];
+      for (const account of Object.values(db.users || {})) spaces.push(spaceOf(account.id, account.username, account.role, account.enabled !== false));
       return send(res,200,{spaces,totalUsed:spaces.reduce((n,x)=>n+x.used,0),totalQuota:spaces.reduce((n,x)=>n+x.quota,0)});
     }
 
@@ -5893,33 +5915,36 @@ async function handleRequest(req, res) {
     if (p[0] === 'admin' && p[1] === 'stats' && req.method === 'GET'){
       const all = ownerItems(ownerId);
       const byKind = {};
-      for (const it of all) byKind[it.kind] = (byKind[it.kind] || 0) + 1;
-      const kinds = Object.keys(byKind);
+      for (const it of all){ const k = effectiveKindOf(it); byKind[k] = (byKind[k] || 0) + 1; }
       const typeBytes = {};
-      let usedTotal = 0;
       for (const it of all){
-        usedTotal += (it.size || 0) + versionBytes(it);
-        if (it.kind !== 'folder') typeBytes[it.kind] = (typeBytes[it.kind] || 0) + (it.size || 0);
+        if (it.kind !== 'folder'){ const k = effectiveKindOf(it); typeBytes[k] = (typeBytes[k] || 0) + (Number(it.size) || 0); }
       }
       const recent = all
         .filter(it => !it.trashed)
         .sort((a, b) => (b.modified || '').localeCompare(a.modified || ''))
         .slice(0, 8)
-        .map(it => ({ id: it.id, name: it.name, kind: it.kind, size: it.size || 0, modified: it.modified, parent: it.parent }));
+        .map(it => ({ id: it.id, name: it.name, kind: effectiveKindOf(it), size: it.size || 0, modified: it.modified, parent: it.parent }));
       const topTypes = Object.entries(typeBytes)
         .map(([kind, bytes]) => ({ kind, bytes }))
         .sort((a, b) => b.bytes - a.bytes)
         .slice(0, 8);
       const liveShares = Object.values(db.shares).filter(s => String(s.ownerId || 'admin') === ownerId && shareValid(s)).length;
+      const sharedIds = new Set();
+      for (const s of Object.values(db.shares)){
+        if (String(s.ownerId || 'admin') !== ownerId || !shareValid(s) || !Array.isArray(s.ids)) continue;
+        for (const id of s.ids){ const it = db.items[id]; if (it && itemOwnedBy(it, ownerId) && !it.trashed) sharedIds.add(id); }
+      }
       return send(res, 200, {
         ok: true,
         items: all.length,
         folders: all.filter(it => it.kind === 'folder' && !it.trashed).length,
+        files: all.filter(it => it.kind !== 'folder' && !it.trashed).length,
         trashed: all.filter(it => it.trashed).length,
         starred: all.filter(it => it.star && !it.trashed).length,
-        shared: all.filter(it => it.shared?.includes('我') && !it.trashed).length,
+        shared: sharedIds.size,
         byKind, topTypes,
-        used: usedTotal, quota: quotaFor(ownerId),
+        used: used(undefined, ownerId), quota: quotaFor(ownerId),
         shares: liveShares,
         sessions: countActiveSessions(),
         users: Object.keys(db.users || {}).length + 1,
@@ -6181,13 +6206,14 @@ async function handleRequest(req, res) {
       const byMap = new Map();
       for (const it of active){
         if (it.kind === 'folder') continue;
-        const cur = byMap.get(it.kind) || { kind:it.kind, bytes:0, count:0 };
-        cur.bytes += Number(it.size || 0); cur.count++; byMap.set(it.kind, cur);
+        const k = effectiveKindOf(it);
+        const cur = byMap.get(k) || { kind:k, bytes:0, count:0 };
+        cur.bytes += Number(it.size || 0); cur.count++; byMap.set(k, cur);
       }
       const byKind = [...byMap.values()].sort((a, b) => b.bytes - a.bytes);
       const largest = active.filter(it => it.kind !== 'folder').sort((a, b) => (b.size || 0) - (a.size || 0)).slice(0, 8)
-        .map(it => ({ id:it.id, name:it.name, kind:it.kind, size:Number(it.size || 0), modified:it.modified || '', path:e62PathOf(it, ownerId) }));
-      const verTop = active.filter(it => versionBytes(it) > 0).map(it => ({ id:it.id, name:it.name, kind:it.kind, size:Number(it.size || 0), versionCount:it.versions.length, versionBytes:versionBytes(it), modified:it.modified || '' })).sort((a, b) => b.versionBytes - a.versionBytes).slice(0, 8);
+        .map(it => ({ id:it.id, name:it.name, kind:effectiveKindOf(it), size:Number(it.size || 0), modified:it.modified || '', path:e62PathOf(it, ownerId) }));
+      const verTop = active.filter(it => versionBytes(it) > 0).map(it => ({ id:it.id, name:it.name, kind:effectiveKindOf(it), size:Number(it.size || 0), versionCount:it.versions.length, versionBytes:versionBytes(it), modified:it.modified || '' })).sort((a, b) => b.versionBytes - a.versionBytes).slice(0, 8);
       const trashBytes = all.filter(it => it.trashed).reduce((n, it) => n + Number(it.size || 0) + versionBytes(it), 0);
       const totalVersionBytes = all.reduce((n, it) => n + versionBytes(it), 0);
       let dupGroups = [];
@@ -6195,7 +6221,7 @@ async function handleRequest(req, res) {
       return send(res, 200, {
         quota, used: usedBytes, free: Math.max(0, quota - usedBytes), percent: quota > 0 ? Math.min(100, Math.round(usedBytes / quota * 1000) / 10) : 0,
         items: all.length, files: active.filter(it => it.kind !== 'folder').length, folders: active.filter(it => it.kind === 'folder').length,
-        trashed: all.filter(it => it.trashed).length, trashBytes, versionBytes: totalVersionBytes, versionTop: verTop,
+        trashed: all.filter(it => it.trashed).length, trashBytes, versionBytes: totalVersionBytes, vaultBytes: vaultUsedBytes(ownerId), versionTop: verTop,
         byKind, largest, duplicates: dupGroups, duplicateGroups: dupGroups.length, duplicateWasted: dupGroups.reduce((n, g) => n + g.wasted, 0),
         policy: e62VersionPolicy(ownerId), versionMax: VERSION_MAX, scannedAt:new Date().toISOString(),
       });
@@ -7910,10 +7936,11 @@ async function handleRequest(req, res) {
         const parent = r.parent || 'root';
         if (!parentIsValid(parent, ownerId)) return send(res, 409, { error: 'parent folder not found' });
         if (typeof r.kind !== 'string' || !r.kind.trim()) return send(res, 400, { error: 'bad item kind' });
+        if (r.kind !== 'folder') r.kind = effectiveKindOf({ name:r.name, mime:r.mime, kind:r.kind });
         const rawExisting = db.items[r.id];
         if (rawExisting && !itemOwnedBy(rawExisting, ownerId)) return send(res, 404, { error:'not found' });
         const existing = rawExisting;
-        if (existing && existing.kind !== r.kind) return send(res, 409, { error: 'item kind is immutable; create a new item to change its type' });
+        if (existing && existing.kind !== r.kind && effectiveKindOf(existing) !== r.kind) return send(res, 409, { error: 'item kind is immutable; create a new item to change its type' });
         let size = Number(r.size || 0);
         if (!Number.isFinite(size) || size < 0) return send(res, 400, { error: 'bad file size' });
         if (r.kind === 'folder' && size !== 0) return send(res, 400, { error: 'folder size must be zero' });
@@ -8373,7 +8400,9 @@ async function handleRequest(req, res) {
         if (!rec) return send(res, 404, { error: 'not found' });
         const upd = JSON.parse(await body(req));
         if (!upd || typeof upd !== 'object' || Array.isArray(upd)) return send(res, 400, { error: 'bad update' });
-        if (upd.kind !== undefined && upd.kind !== rec.kind) return send(res, 409, { error: 'item kind is immutable' });
+        const recKind = effectiveKindOf(rec);
+        if (upd.kind !== undefined && upd.kind !== rec.kind && upd.kind !== recKind) return send(res, 409, { error: 'item kind is immutable' });
+        if (upd.kind !== undefined) upd.kind = recKind;
         if (upd.tags !== undefined){
           if (!Array.isArray(upd.tags) || upd.tags.length > 20) return send(res, 400, { error:'bad tags' });
           const clean = []; for (const t of upd.tags){ const n = e62NormTag(t); if (n && !clean.includes(n)) clean.push(n); }

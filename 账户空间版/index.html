@@ -2136,7 +2136,7 @@ button,[role="button"],.row,.tile{ touch-action:manipulation; }
 :root[data-theme="dark"]{ --ink-3:oklch(66% .016 258); }
 
 .search-pop::after{
-  content:"试试  type:图片 · tag:设计 · owner:林清 · size:>10mb · is:star";
+  content:"试试  type:图片 · tag:设计 · size:>10mb · is:star";
   display:block; margin-top:.25rem; padding:.5rem .5rem .375rem;
   border-top:1px solid var(--rule); font-size:var(--fs-xs); line-height:1.6; color:var(--ink-3);
 }
@@ -4156,7 +4156,6 @@ function renderSharePanel(){
   $('#drawerShare').hidden = true;
 
   const link = `https://yun.sh/s/${state.shareCode.toLowerCase()}-${first.id.replace(/\D/g, '') || '0'}`;
-  const people = items.flatMap(x => x.shared || []).concat(['林清','周越']);
 
   $('#drawerPanel').innerHTML = `
     <div class="panel-body">
@@ -4222,8 +4221,8 @@ function renderSharePanel(){
         </div>
       </div>
       <div class="field">
-        <span class="field-label">协作者</span>
-        <div class="faces">${facesHTML(people)}</div>
+        <span class="field-label">分享范围</span>
+        <p class="field-hint" id="e12ShareScopeNote">通过链接与提取码分享；访问、下载与投递次数以服务端实时统计为准。</p>
       </div>
     </div>
     <div class="panel-foot">
@@ -6705,14 +6704,14 @@ function e8Storage(){
   const hasMeUsed = me.used !== undefined && me.used !== null && Number.isFinite(Number(me.used));
   const used = Math.max(0, hasMeUsed ? Number(me.used) : localSum);
   const quota = Number(me.quota) > 0 ? Number(me.quota) : (Number(QUOTA) || 0);
-  const g = { video:0, image:0, doc:0, other:0 };
+  const g = { video:0, image:0, doc:0, code:0, archive:0, other:0 };
   live.forEach(x => {
-    const k = x.kind === 'folder' ? 'other' : (GROUP[x.kind] || 'other');
+    const k = x.kind === 'folder' ? 'other' : (x.kind === 'code' ? 'code' : x.kind === 'archive' ? 'archive' : (GROUP[x.kind] || 'other'));
     g[k] = (g[k] || 0) + (x.size || 0);
   });
-  const activeSum = g.video + g.image + g.doc + g.other;
+  const activeSum = Object.values(g).reduce((n, v) => n + v, 0);
   const extra = Math.max(0, used - activeSum);
-  const rows = [['视频', g.video, 'var(--indigo)'], ['图片', g.image, 'var(--pine)'], ['文档', g.doc, 'var(--gold)'], ['其他', g.other, 'var(--seal)']];
+  const rows = [['视频', g.video, 'var(--indigo)'], ['图片', g.image, 'var(--pine)'], ['文档', g.doc, 'var(--gold)'], ['代码', g.code, 'var(--seal)'], ['压缩包', g.archive, '#8f7a4a'], ['其他', g.other, 'var(--ink-3)']];
   /* 已用口径含历史版本、回收站与保险箱；与文件类型合计的差额单列，避免「分类加起来对不上已用」 */
   if (extra > 0) rows.push(['版本/回收站等', extra, 'var(--ink-3)']);
   const pctRaw = quota ? used / quota * 100 : 0;
@@ -6930,6 +6929,44 @@ const e10Content = id => E10.base + '/files/' + e10Enc(id) + '/content' + (E10.t
 const e10Clean = x => { const r = { ...x }; delete r.blobUrl; return r; };
 const e10Depth = id => { let d = 0, c = byId(id); while (c && c.parent && c.parent !== 'root' && d < 40){ d++; c = byId(c.parent); } return d; };
 
+/* ── E101：真实分享缓存（供卷首/卷宗/文件夹统计使用，不从旧演示 shared 字段推算） ── */
+window.YUNSHU_SHARES = Array.isArray(window.YUNSHU_SHARES) ? window.YUNSHU_SHARES : [];
+let ysSharesReq = null, ysSharesAt = 0;
+function ysShareActive(sh){
+  if (!sh) return false;
+  if (sh.paused) return false;
+  if (sh.valid === false) return false;
+  return !(sh.status && ['paused','expired','exhausted','revoked'].includes(String(sh.status)));
+}
+function ysSharedIdSet(list){
+  const ids = new Set();
+  (Array.isArray(list) ? list : []).forEach(sh => {
+    if (ysShareActive(sh) && Array.isArray(sh.ids)) sh.ids.forEach(id => ids.add(String(id)));
+  });
+  return ids;
+}
+function ysSharedCount(items){
+  const ids = ysSharedIdSet(window.YUNSHU_SHARES);
+  let n = 0;
+  (Array.isArray(items) ? items : []).forEach(x => { if (x && ids.has(String(x.id))) n++; });
+  return n;
+}
+function ysItemIsShared(id){ return ysSharedIdSet(window.YUNSHU_SHARES).has(String(id)); }
+async function ysRefreshShares(force){
+  if (document.documentElement.getAttribute('data-yunshu-public') === '1' || (window.YUNSHU_BOOT && window.YUNSHU_BOOT.publicMode)) return window.YUNSHU_SHARES;
+  if (typeof E10 === 'undefined' || !E10.base) return window.YUNSHU_SHARES;
+  if (!force && Date.now() - ysSharesAt < 1500) return window.YUNSHU_SHARES;
+  if (ysSharesReq) return ysSharesReq;
+  ysSharesAt = Date.now();
+  ysSharesReq = e10Fetch('/shares').then(r => {
+    const arr = Array.isArray(r) ? r : (Array.isArray(r && r.shares) ? r.shares : []);
+    window.YUNSHU_SHARES = arr;
+    try{ window.dispatchEvent(new CustomEvent('ys:shares')); }catch(_){}
+    return arr;
+  }).catch(() => window.YUNSHU_SHARES).finally(() => { ysSharesReq = null; });
+  return ysSharesReq;
+}
+
 /* 状态灯 */
 (function(){
   if (!E10.base) return;
@@ -6975,6 +7012,7 @@ async function e10Load(){
     render();
     if (typeof renderNav === 'function') renderNav();
     try{ if (typeof e11Me === 'function') e11Me(); }catch(_){}
+    try{ if (typeof ysRefreshShares === 'function') ysRefreshShares(true); }catch(_){}
     if (window.__ysSynced) toast('已重新同步 · ' + visibleItems().length + ' 项');
     window.__ysSynced = true;
   }catch(e){ state.loading = false; state.loadFailed = true; render(); e10Status('err', e); }
@@ -7052,6 +7090,7 @@ async function e10Sync(){
     if (needRender) render();
     e10Status('ok');
     try{ if (typeof e11Me === 'function') e11Me(); }catch(_){}
+    try{ if (typeof ysRefreshShares === 'function') ysRefreshShares(true); }catch(_){}
   }catch(e){ e10Status('err', e); }
   finally{
     e10Busy = false;
@@ -7333,6 +7372,7 @@ async function e12EnsureShare(){
     ...e79CollectPanelBody(),
   }});
   e12ShareSlugs[key] = sh.slug;
+  try{ if (typeof ysRefreshShares === 'function') ysRefreshShares(true); }catch(_){}
   return sh;
 }
 function e79CollectPanelBody(){
@@ -9727,13 +9767,18 @@ async function e17OpenAdmin(){
     cell('孤立目录', Number(spaceAudit.orphanParent) || 0),
     cell('哈希索引异常', (Number(spaceAudit.bareHash) || 0) + (Number(spaceAudit.invalidHash) || 0)),
   ].join('');
+  const typeSum = (st.topTypes || []).reduce((n, t) => n + (Number(t.bytes) || 0), 0);
+  const typeResidual = Math.max(0, (Number(st.used) || 0) - typeSum);
   const types = (st.topTypes || []).map(t => {
     const pct = st.used ? Math.round(t.bytes / st.used * 100) : 0;
     return `<div class="e17-trow">
       <span class="dot" style="background:${KINDC[t.kind] || 'var(--ink-3)'}"></span>
       <span class="nm">${esc(KIND_LABEL[t.kind] || t.kind)}</span>
       <span class="val">${fmtSize(t.bytes)}</span><span class="pct">${pct}%</span></div>`;
-  }).join('');
+  }).join('') + (typeResidual > 0 ? `<div class="e17-trow">
+      <span class="dot" style="background:var(--ink-3)"></span>
+      <span class="nm">版本/保险箱</span>
+      <span class="val">${fmtSize(typeResidual)}</span><span class="pct">${st.used ? Math.round(typeResidual / st.used * 100) : 0}%</span></div>` : '');
   const recent = (st.recent || []).map(it => `
     <button class="e17-rrow" data-e17reveal="${esc(it.id)}">
       ${icon(KIND_ICON[it.kind] || 'i-file')}
@@ -9745,8 +9790,9 @@ async function e17OpenAdmin(){
     const used = Number(space.used) || 0, quota = Number(space.quota) || 0;
     const pct = quota ? Math.min(100, Math.round(used / quota * 100)) : 0;
     const role = space.role === 'admin' ? '管理员' : space.role === 'editor' ? '编辑者' : '只读成员';
+    const spaceCount = space.files !== undefined ? `${Number(space.files) || 0} 个文件 · ${Number(space.folders) || 0} 个文件夹` : `${Number(space.items) || 0} 个条目`;
     return `<div class="e17-spacerow">
-      <div class="e17-space-id"><b>${esc(space.username || space.id)}</b><small>${role} · ${Number(space.items) || 0} 个文件</small></div>
+      <div class="e17-space-id"><b>${esc(space.username || space.id)}</b><small>${role} · ${spaceCount}</small></div>
       <div class="e17-space-meter"><div class="e17-user-space-head"><span>${fmtSize(used)}</span><small>/ ${fmtSize(quota)}</small><em>${pct}%</em></div><div class="e17-minimeter" role="img" aria-label="${esc(space.username || space.id)} 已用 ${pct}%"><i style="width:${pct}%"></i></div></div>
     </div>`;
   }).join('');
@@ -9782,7 +9828,7 @@ async function e17OpenAdmin(){
       </header>
       <section class="e17-cells">
         ${cell('条目', st.items)}${cell('文件夹', st.folders)}${cell('回收站', st.trashed)}
-        ${cell('收藏', st.starred)}${cell('分享给我', st.shared)}${cell('活跃分享', st.shares)}
+        ${cell('收藏', st.starred)}${cell('已分享项目', st.shared)}${cell('活跃分享', st.shares)}
       </section>
       <section class="e17-sec">
         <h2>当前账户用量</h2>
@@ -10028,7 +10074,7 @@ async function e17ManageUsers(){
     const used=Number(u.used)||0, quota=Number(u.quotaBytes)||0;
     const pct=quota?Math.min(100,Math.round(used/quota*100)):0;
     return `<div class="e17-userrow">
-      <div class="e17-user-main"><b>${esc(u.email||u.username)}</b><small>${u.email?'邮箱账户':'待绑定邮箱'} · ${roleText(u.role)} · ${u.enabled?'启用':'已停用'} · ${Number(u.items)||0} 个文件</small></div>
+      <div class="e17-user-main"><b>${esc(u.email||u.username)}</b><small>${u.email?'邮箱账户':'待绑定邮箱'} · ${roleText(u.role)} · ${u.enabled?'启用':'已停用'} · ${u.files !== undefined ? (Number(u.files)||0) + ' 个文件 · ' + (Number(u.folders)||0) + ' 个文件夹' : (Number(u.items)||0) + ' 个条目'}</small></div>
       <div class="e17-user-space"><div class="e17-user-space-head"><span>${fmtSize(used)}</span><small>/ ${fmtSize(quota)}</small></div><div class="e17-minimeter" role="img" aria-label="已用 ${pct}%"><i style="width:${pct}%"></i></div></div>
       <div class="e17-user-actions">${u.email?'':'<button class="mini-btn" data-user-email="'+esc(u.id)+'">绑定邮箱</button>'}<button class="mini-btn" data-user-quota="${esc(u.id)}">调整空间</button> <button class="mini-btn" data-user-role="${esc(u.id)}">切换角色</button> <button class="mini-btn" data-user-enabled="${esc(u.id)}">${u.enabled?'停用':'启用'}</button> <button class="mini-btn" data-user-password="${esc(u.id)}">重置密码</button> <button class="mini-btn danger" data-user-delete="${esc(u.id)}">删除</button></div>
     </div>`;
@@ -12089,7 +12135,7 @@ function paint(){
   brief.hidden = false;
 
   const folders = live.filter(x => x.kind === 'folder').length;
-  const shared = live.filter(x => x.shared && x.shared.includes('我')).length;
+  const shared = typeof ysSharedCount === 'function' ? ysSharedCount(live) : 0;
   const trash = DB.filter(x => x.trashed).length;
   const me = window.YUNSHU_ME || {};
   const used = Number(me.used) || live.reduce((s, x) => s + (Number(x.size) || 0), 0);
@@ -12215,8 +12261,7 @@ function paint(){
   const bytes = items.reduce((s, x) => s + (x.kind === 'folder' ? 0 : (Number(x.size) || 0)), 0);
   const today = items.filter(x => isToday(x.modified)).length;
   const subfolders = items.filter(x => x.kind === 'folder').length;
-  const shared = items.filter(x => Array.isArray(x.shared) && x.shared.includes('我')).length
-    + (folder && Array.isArray(folder.shared) && folder.shared.includes('我') ? 1 : 0);
+  const shared = typeof ysSharedCount === 'function' ? ysSharedCount(items) : 0;
   const last = items.slice().sort((a, b) => new Date(b.modified) - new Date(a.modified))[0];
 
   $id('fbCount').textContent = String(items.length);
@@ -12359,7 +12404,7 @@ function paint(){
   const last = items.slice().sort((a, b) => new Date(b.modified) - new Date(a.modified))[0];
   const today = items.filter(x => isToday(x.modified)).length;
   const folders = items.filter(x => x.kind === 'folder').length;
-  const shared = items.filter(x => Array.isArray(x.shared) && x.shared.includes('我')).length;
+  const shared = typeof ysSharedCount === 'function' ? ysSharedCount(items) : 0;
   const parents = new Set(items.map(x => x.parent)).size;
   const owners = new Set(items.map(x => x.owner).filter(p => p && p !== '我')).size;
   const counts = {};
@@ -16711,6 +16756,7 @@ body.ys-readonly #ctx [data-act="upload"],body.ys-readonly #ctx [data-act="paste
         e61Api('/shares/' + e61Enc(slug), { method:'DELETE' }).then(() => {
           toast('撤销了分享');
           E61_SHARE_CACHE.delete(id); loadShares(id, true);
+          try{ if (typeof ysRefreshShares === 'function') ysRefreshShares(true); }catch(_){}
         }).catch(err => toast('撤销失败：' + ((err && err.message) || err)));
       }
       return;
@@ -17365,7 +17411,7 @@ body.ys-readonly #ctx [data-act="upload"],body.ys-readonly #ctx [data-act="paste
         <div class="e62-ring" style="--p:${pct * 3.6}deg" role="img" aria-label="已用 ${pctLabel}"><div><b>${pctLabel}</b><span>已用</span></div></div>
         <div class="e62-st-quota"><h3>空间用量</h3>
           <p>已用 <b>${fmtSize(Number(d.used) || 0)}</b> / 共 ${fmtSize(Number(d.quota) || 0)} · 剩余 ${fmtSize(Number(d.free) || 0)}</p>
-          <p>${Number(d.files) || 0} 个文件 · ${Number(d.folders) || 0} 个文件夹 · 回收站 ${Number(d.trashed) || 0} 项</p>
+          <p>${Number(d.files) || 0} 个文件 · ${Number(d.folders) || 0} 个文件夹 · 回收站 ${Number(d.trashed) || 0} 项 · 保险箱占用 ${fmtSize(Number(d.vaultBytes) || 0)}</p>
         </div>
       </section>
       <div class="e62-st-cards">
@@ -24674,6 +24720,7 @@ function paintCommentsPane(){
   else list.innerHTML = cs.items.map(commentCardHTML).join('');
 }
 function paintHub(){
+  if (Array.isArray(hubState.shares)){ window.YUNSHU_SHARES = hubState.shares.slice(); try{ window.dispatchEvent(new CustomEvent('ys:shares')); }catch(_){} }
   if (!hubEl) return;
   hubState.open ? (hubEl.hidden = false) : (hubEl.hidden = true);
   const title = $('e80HubTitle'), sub = $('e80HubSub');
