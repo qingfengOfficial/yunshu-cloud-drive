@@ -16251,9 +16251,13 @@ body.ys-readonly #ctx [data-act="upload"],body.ys-readonly #ctx [data-act="paste
     const list = (ids || []).filter(id => byId(id));
     if (!list.length) return;
     if (E61_RO()){ toast('只读成员不能执行此操作'); return; }
+    const dest = target || 'root';
+    /* 同目录移动/剪切粘贴到当前目录是空操作：不弹批量浮层，也不触发全量重新同步 */
+    const movable = list.filter(id => byId(id).parent !== dest);
     state.selection.clear();
     closeDetail(false);
-    batchRun('move', list, { parent:target || 'root' });
+    if (!movable.length){ toast('已在目标文件夹中，无需移动'); return; }
+    batchRun('move', movable, { parent:dest });
   };
   deleteItems = function(ids){
     if (!E10.base) return _e61OrigDeleteItems(ids);
