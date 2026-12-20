@@ -1,8 +1,17 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E98 与 E99 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E100 维护）
 
-> 本文件合并 E20 至 E99 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E100 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E100 · 全面检查增强：公共投递版前端隔离修复、写操作禁用 URL 令牌与隔离文件写入保护（2026-12-20）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，不代表功能冻结；当前源码维护到 E100。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **公共投递版前端隔离修复：** `index.html` 六个账户模块内的 `pub()` 原先检测未暴露到全局的 `publicMode` 函数，导致公共投递版恒判为非公共模式，E81 审批中心、E82 回收站模块继续注入导航并请求 `/approvals`、`/trash`（服务端返回 404，E52 浏览器控制台报错）。现改为直接读取 `<html data-yunshu-public="1">` 与 `YUNSHU_BOOT.publicMode`，公共版不再注入审批/回收站导航、不请求账户接口；E52 公共版验收转绿（**9/9**，浏览器错误 0），并新增公共版导航/请求断言。
+- **写操作禁用 URL 查询串令牌：** 全局鉴权（`GET/HEAD/OPTIONS` 之外）与 WebDAV 鉴权（`GET/HEAD/OPTIONS/PROPFIND` 之外）不再接受 `?token=`，写操作必须通过 `Authorization: Bearer` 或 WebDAV `Basic` 请求头；`POST /import` 前端改为 `Authorization` 头。只读下载、缩略图、导出、ZIP 等 `?token=` 链接保持可用，降低令牌落入访问日志/Referer 后被用于写入的风险。
+- **隔离文件写入保护：** `quarantine` 文件除禁止读取外，现同时拒绝 `PUT /files/:id/content`、`POST /files/:id/uploads`、`PUT /uploads/:id/parts/:n`、`POST /uploads/check` 秒传覆盖、`POST /uploads/:id/complete`、WebDAV `PUT` 覆盖与 `COPY` 源/目标及 `MOVE` 覆盖目标，统一返回 `409 FILE_QUARANTINED`，避免隔离状态被无效写入或 dedup/WebDAV 覆盖消耗。
+- **自测与边界：** 新增 `tests/e100-security-check.py`（Python 标准库 + Node，**44/44**）覆盖查询串令牌读写边界、隔离文件全部写入入口、只读/读写 API 令牌作用域与 `/tokens` 管理拒绝、前端静态约束；在 E99 旧版 `server.js` 上基线为 26 通过/18 失败。CI 增加该脚本；同轮回归 E52 **9/9**、E99 **48/48**、E98 **46/46**、CI 冒烟 **14/14**、E81/E82/E95/E96 等通过；重建发布包并替换 Release 资产。未做第三方审计。
 
 ## E99 · 安全增强：TOTP 防重放、敏感操作密码限速与文件配额/隔离字段防篡改（2026-12-20）
 

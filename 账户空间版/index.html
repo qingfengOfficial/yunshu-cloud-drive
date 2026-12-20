@@ -8566,8 +8566,8 @@ handlePanel = function(act, el){
       if (!f) return;
       toast('正在导入，请勿关闭页面…', null, null, 15000);
       try{
-        const r = await fetch(E10.base + '/import' + (E10.token ? '?token=' + e10Enc(E10.token) : ''),
-          { method:'POST', body:f, headers:{ 'Content-Type':'application/zip' } });
+        const r = await fetch(E10.base + '/import',
+          { method:'POST', body:f, headers:{ 'Content-Type':'application/zip', ...(E10.token ? { Authorization:'Bearer ' + E10.token } : {}) } });
         const j = await r.json();
         if (!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
         toast('导入完成：' + j.imported + ' 个条目、' + j.blobs + ' 个文件');
@@ -23461,7 +23461,7 @@ window.__E78 = {
 (function(){
 'use strict';
 const base = (()=>{ try{ return (typeof E10 !== 'undefined' && E10 && E10.base) || ''; }catch(_){ return ''; } })();
-function pub(){ try{ return typeof publicMode === 'function' && publicMode(); }catch(_){ return false; } }
+function pub(){ try{ return document.documentElement.getAttribute('data-yunshu-public') === '1' || !!(window.YUNSHU_BOOT && window.YUNSHU_BOOT.publicMode); }catch(_){ return false; } }
 function lang(){ try{ return document.documentElement.getAttribute('data-ys-lang') === 'en' || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en'); }catch(_){ return false; } }
 function T(zh, en){ return lang() ? en : zh; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -23741,7 +23741,7 @@ window.__E79Collect = { version:'E79', open, close, refresh: () => load(false), 
 (function(){
 'use strict';
 const base = (()=>{ try{ return (typeof E10 !== 'undefined' && E10 && E10.base) || ''; }catch(_){ return ''; } })();
-function pub(){ try{ return typeof publicMode === 'function' && publicMode(); }catch(_){ return false; } }
+function pub(){ try{ return document.documentElement.getAttribute('data-yunshu-public') === '1' || !!(window.YUNSHU_BOOT && window.YUNSHU_BOOT.publicMode); }catch(_){ return false; } }
 function lang(){ try{ return document.documentElement.getAttribute('data-ys-lang') === 'en' || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en'); }catch(_){ return false; } }
 function T(zh, en){ return lang() ? en : zh; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -24482,7 +24482,7 @@ window.__E79Passkey = { version:'E79', refresh:loadPasskeys, supported, state:()
 (function(){
 'use strict';
 const base = (()=>{ try{ return (typeof E10 !== 'undefined' && E10 && E10.base) || ''; }catch(_){ return ''; } })();
-function pub(){ try{ return typeof publicMode === 'function' && publicMode(); }catch(_){ return false; } }
+function pub(){ try{ return document.documentElement.getAttribute('data-yunshu-public') === '1' || !!(window.YUNSHU_BOOT && window.YUNSHU_BOOT.publicMode); }catch(_){ return false; } }
 function lang(){ try{ return document.documentElement.getAttribute('data-ys-lang') === 'en' || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en'); }catch(_){ return false; } }
 function T(zh, en){ return lang() ? en : zh; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -25316,7 +25316,7 @@ window.__E80 = {
 'use strict';
 if (window.__E81) return;
 const base = (()=>{ try{ return (typeof E10 !== 'undefined' && E10 && E10.base) || ''; }catch(_){ return ''; } })();
-function pub(){ try{ return typeof publicMode === 'function' && publicMode(); }catch(_){ return false; } }
+function pub(){ try{ return document.documentElement.getAttribute('data-yunshu-public') === '1' || !!(window.YUNSHU_BOOT && window.YUNSHU_BOOT.publicMode); }catch(_){ return false; } }
 function lang(){ try{ return document.documentElement.getAttribute('data-ys-lang') === 'en' || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en'); }catch(_){ return false; } }
 function T(zh, en){ return lang() ? en : zh; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -25881,7 +25881,7 @@ window.__E81 = {
 'use strict';
 if (window.__E82) return;
 const base = (()=>{ try{ return (typeof E10 !== 'undefined' && E10 && E10.base) || ''; }catch(_){ return ''; } })();
-function pub(){ try{ return typeof publicMode === 'function' && publicMode(); }catch(_){ return false; } }
+function pub(){ try{ return document.documentElement.getAttribute('data-yunshu-public') === '1' || !!(window.YUNSHU_BOOT && window.YUNSHU_BOOT.publicMode); }catch(_){ return false; } }
 function lang(){ try{ return document.documentElement.getAttribute('data-ys-lang') === 'en' || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en'); }catch(_){ return false; } }
 function T(zh, en){ return lang() ? en : zh; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -27846,7 +27846,7 @@ window.__E86 = {
 'use strict';
 if (window.__E84) return;
 const base = (()=>{ try{ return (typeof E10 !== 'undefined' && E10 && E10.base) || ''; }catch(_){ return ''; } })();
-function pub(){ try{ return typeof publicMode === 'function' && publicMode(); }catch(_){ return false; } }
+function pub(){ try{ return document.documentElement.getAttribute('data-yunshu-public') === '1' || !!(window.YUNSHU_BOOT && window.YUNSHU_BOOT.publicMode); }catch(_){ return false; } }
 function lang(){ try{ return document.documentElement.getAttribute('data-ys-lang') === 'en' || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en'); }catch(_){ return false; } }
 function T(zh, en){ return lang() ? en : zh; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }

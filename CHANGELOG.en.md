@@ -1,8 +1,17 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E98 and E99 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E100 maintenance)
 
-> This file combines stage announcements from E20 through E99. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E100. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E100 · Full audit hardening: public-mode frontend isolation fix, URL tokens disabled for writes, and quarantine write guards (2026-12-20)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E100. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Public-mode frontend isolation fix:** `pub()` in six account modules of `index.html` tested a `publicMode` function that was not exposed globally, so the public drop edition was always treated as non-public; E81 Approvals and E82 Trash still injected navigation and requested `/approvals` and `/trash` (404 from the server, console errors in E52). `pub()` now reads `<html data-yunshu-public="1">` and `YUNSHU_BOOT.publicMode` directly; the public edition no longer injects approval/trash navigation or calls account endpoints. E52 public-mode browser checks now pass (**9/9**, zero browser errors) with added navigation/request assertions.
+- **URL query tokens disabled for writes:** Global auth (outside `GET/HEAD/OPTIONS`) and WebDAV auth (outside `GET/HEAD/OPTIONS/PROPFIND`) no longer accept `?token=`; writes require `Authorization: Bearer` or WebDAV `Basic` headers, and the frontend `POST /import` now sends the Authorization header. Read-only download, thumbnail, export, and ZIP `?token=` links remain supported, reducing the risk of tokens captured in access logs/Referer being used for writes.
+- **Quarantine write guards:** Quarantined files now reject `PUT /files/:id/content`, `POST /files/:id/uploads`, `PUT /uploads/:id/parts/:n`, `POST /uploads/check` dedup overwrite, `POST /uploads/:id/complete`, WebDAV `PUT` overwrite, `COPY` source/destination, and `MOVE` overwrite destination with `409 FILE_QUARANTINED`, in addition to read denial, preventing wasted writes or dedup/WebDAV overwrites of quarantined items.
+- **Self-tests and boundaries:** Added `tests/e100-security-check.py` (Python stdlib + Node, **44/44**) covering query-token read/write boundaries, all quarantine write paths, read-only/read-write API token scopes and `/tokens` management denial, and static frontend assertions; against the E99 `server.js` the baseline was 26 passed / 18 failed. Added to CI; same-round regressions passed E52 **9/9**, E99 **48/48**, E98 **46/46**, CI smoke **14/14**, E81/E82/E95/E96, etc.; release package rebuilt and Release assets replaced. No third-party audit was performed.
 
 ## E99 · Security hardening: TOTP replay protection, sensitive-action password rate limits, and file quota/quarantine metadata integrity (2026-12-20)
 

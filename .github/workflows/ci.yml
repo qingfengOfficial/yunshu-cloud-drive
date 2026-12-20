@@ -45,3 +45,6 @@ jobs:
 
       - name: E99 security self-tests (TOTP replay, password action limits, metadata integrity)
         run: python3 tests/e99-security-check.py
+
+      - name: E100 security self-tests (query token write block, quarantine write guard, token scopes)
+        run: python3 tests/e100-security-check.py

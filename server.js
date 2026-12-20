@@ -1964,7 +1964,8 @@ function davAuth(req, u){
       return false;
     }catch (e){ return false; }
   }
-  const bearer = h.replace(/^Bearer /i, '') || u.searchParams.get('token') || '';
+  const davReadOnly = ['GET','HEAD','OPTIONS','PROPFIND'].includes(String(req.method || 'GET').toUpperCase());
+  const bearer = h.replace(/^Bearer /i, '') || (davReadOnly ? (u.searchParams.get('token') || '') : '');
   if (bearer && same(bearer, TOKEN)) return { ownerId:'admin', role:'admin', username:ADMIN_USER, via:'token' };
   const appTok = apiTokenFindBySecret(bearer);
   if (appTok && appTok.rec.scopes.includes('dav')){
@@ -2139,6 +2140,7 @@ async function davHandle(req, res, u, rawSegs){
     if (isRoot) return send(res, 405, { error: 'cannot put root' });
     if (!validName(r.name)) return send(res, 400, { error: 'invalid file name' });
     if (r.item && r.item.kind === 'folder') return send(res, 405, { error: 'is a folder' });
+    if (r.item && r.item.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
     if (r.partial) return send(res, 409, { error: 'parent missing' });
     const parentRaw = db.items[r.parent]; const parent = r.parent === 'root' ? { id:'root' } : (itemOwnedBy(parentRaw, davOwnerId) ? parentRaw : null);
     if (!parent || (parent.id !== 'root' && parent.kind !== 'folder')) return send(res, 409, { error: 'parent missing' });
@@ -2217,6 +2219,8 @@ async function davHandle(req, res, u, rawSegs){
       return send(res, 409, { error: 'cannot move or copy a folder into itself or replace its ancestor' });
     }
     if (d.item && !overwrite) return send(res, 412, { error: 'exists' });
+    if (d.item && d.item.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
+    if (method === 'COPY' && r.item.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
     const sourceKey = '/' + segs.join('/');
     const destinationKey = '/' + dsegs.join('/');
     if (method === 'MOVE'){
@@ -4533,7 +4537,8 @@ async function handleRequest(req, res) {
     return res.end();
   }
   const p = u.pathname.split('/').filter(Boolean);
-  const auth = (req.headers.authorization || '').replace(/^Bearer /, '') || u.searchParams.get('token') || '';
+  const authReadOnly = ['GET','HEAD','OPTIONS'].includes(String(req.method || 'GET').toUpperCase());
+  const auth = (req.headers.authorization || '').replace(/^Bearer /, '') || (authReadOnly ? (u.searchParams.get('token') || '') : '');
 
   /* 公开端点：健康检查 / 分享 / 静态首页 */
   if (p[0] === 'health' && req.method === 'GET') return send(res, 200, {
@@ -8222,6 +8227,7 @@ async function handleRequest(req, res) {
       if (p[2] === 'content' && p.length === 3 && req.method === 'PUT'){
         if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
         if (rec.trashed) return send(res, 409, { error:'该项目在回收站中，先还原它', code:'IN_TRASH' });
+        if (rec.quarantine) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
         if (!e64TextName(rec.name) && !/^text\//i.test(String(rec.mime || ''))) return send(res, 415, { error:'该文件不是可在线编辑的文本格式' });
         const ifMatch = req.headers['if-match'];
         if (ifMatch && !ifMatchForItem(ifMatch, rec)) return send(res, 409, { error:'文件已在其他设备修改', code:'EDIT_CONFLICT', current:pub(rec), etag:itemEtag(rec) });
@@ -8321,6 +8327,7 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'uploads' && req.method === 'POST'){
         if (!rec || rec.kind === 'folder') return send(res, 404, { error: 'upload target not found' });
+        if (rec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const r = JSON.parse(await body(req)) || {};
         const size = Number(r.size), parts = Number(r.parts);
         const now = Date.now();
@@ -8448,6 +8455,7 @@ async function handleRequest(req, res) {
       const target = String(r.targetId || '');
       if (!/^[0-9a-f]{64}$/.test(sha) || !validId(target)) return send(res, 400, { error: 'bad request' });
       if (!itemOwnedBy(db.items[target], ownerId) || db.items[target].kind === 'folder') return send(res, 404, { error: 'target item not found' });
+      if (db.items[target].quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
       const src = hashLookup(ownerId, sha);
       const srcFile = src ? path.join(BLOBS, safe(src)) : null;
       if (!src || !fs.existsSync(srcFile)){
@@ -8487,6 +8495,8 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'parts' && req.method === 'PUT'){
         const n = Number(p[3]);
+        const targetRec = db.items[id];
+        if (targetRec && itemOwnedBy(targetRec, ownerId) && targetRec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const pre = getUploadMeta(id, ownerId);
         if (!pre) return send(res, 410, { error: 'upload session expired; restart upload' });
         if (!Number.isInteger(n) || n < 0 || n >= pre.parts) return send(res, 400, { error: 'part index out of range' });
@@ -8512,6 +8522,7 @@ async function handleRequest(req, res) {
         const rawTarget = db.items[id];
         const rec = itemOwnedBy(rawTarget, ownerId) ? rawTarget : null;
         if (!rec || rec.kind === 'folder') return send(res, 404, { error: 'upload target not found' });
+        if (rec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const meta = getUploadMeta(id, ownerId);
         if (meta && meta.baseRev !== undefined && Number(meta.baseRev) !== Number(rec._rev || 0)) return send(res,409,{error:'上传期间文件已被其他设备修改，请重新发起上传',code:'UPLOAD_CONFLICT',current:pub(rec)});
         if(!meta && rec.hasContent && fs.existsSync(path.join(BLOBS,id))){

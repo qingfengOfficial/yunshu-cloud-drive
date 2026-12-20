@@ -366,8 +366,12 @@ def main():
             pub.start()
             def t_public():
                 pctx = browser.new_context(viewport={'width': 1440, 'height': 900}); attach_errors(pctx, errors, 'public')
-                pp = pctx.new_page(); pp.goto(pub.base + '/', wait_until='domcontentloaded')
+                pp = pctx.new_page(); pub_reqs = []
+                pp.on('request', lambda r: pub_reqs.append(r.url))
+                pp.goto(pub.base + '/', wait_until='domcontentloaded')
                 pp.wait_for_selector('.e52-empty[data-e52-empty="first-public"]', timeout=12000); pp.wait_for_timeout(350)
+                ok(not any('/approvals' in u or '/trash' in u for u in pub_reqs), '公共版不应请求审批/回收站等账户接口')
+                ok(pp.locator('#e81ApprovalNav, #e82TrashNav, .e81-nav, .e82-nav').count() == 0, '公共版不应注入审批/回收站账户导航')
                 txt = pp.locator('.e52-empty').inner_text()
                 ok('公开投递' in txt and '投递箱还没有收到文件' in txt, f'公共版空态文案不对: {txt[:80]}')
                 ok(pp.locator('.e52-empty [data-e52-ledger]').count() == 0, '公共版空态不应出现流转账入口')
@@ -379,6 +383,7 @@ def main():
                 attach_errors(mctx, errors, 'public-mobile'); mp = mctx.new_page()
                 mp.goto(pub.base + '/', wait_until='domcontentloaded')
                 mp.wait_for_selector('.e52-empty[data-e52-empty="first-public"]', timeout=12000); mp.wait_for_timeout(350)
+                ok(mp.locator('#e81ApprovalNav, #e82TrashNav, .e81-nav, .e82-nav').count() == 0, '公共版手机不应注入审批/回收站账户导航')
                 ok(mp.locator('#e52Strip').count() == 0 or mp.locator('#e52Strip').is_hidden(), '公共版手机不应显示账户卷宗签条')
                 ov = no_overflow(mp); ok(ov['doc'] <= 1 and ov['body'] <= 1, f'公共版手机横向溢出 {ov}')
                 mp.screenshot(path=str(SHOTS / 'public-empty-mobile.png'))
