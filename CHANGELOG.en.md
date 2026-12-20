@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E88)
+# Yunshu Drive Release Announcements and Version History (E20–E95)
 
-> This file combines stage announcements from E20 through E88. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`.
+> This file combines stage announcements from E20 through E95. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E89–E95 · Maintenance updates after the E88 release (2026-12-20)
+
+> Version note: `v2.0.0 Final` / `E88` is the release-package name from 2026-12-19 and does **not** mean a feature freeze; the repository has continued maintenance through E95. Test counts below are author-run self-tests, not third-party reproduction, security audits, or load-test results.
+
+- **E95:** Fixed short-viewport context menus overflowing with no internal scroll, the English mobile topbar title being squeezed by the `ARCHIVE INDEX` pseudo-element, clipped quick-action labels in the narrow English drawer, leftover Chinese and right-edge clipping in the English dossier strip, and the English plural `Selected 1 items`. New E95 regression 5/5; E94 8/8, E92 4/4, E93 7/7, E60 10/10, E57 7/7, E62 10/10, and E88 4/4 also passed.
+- **E94:** Fixed the desktop/tablet topbar title collapsing to an ellipsis, selected-state stats crowding out the avatar, the storage-cleanup assistant clipped at the bottom, the transfer pill covering context menus/profile popover, the profile logout unreachable in landscape, broken mobile selection-bar layout, pre-login anonymous requests causing 401/429, and same-folder moves triggering a batch overlay; E94 regression 8/8.
+- **E92–E93:** Kept the browser's native long-press paste on the login page (no added paste button) and removed the global contextmenu interception on login inputs; sidebar/profile/storage-assistant statistics now use real `/me.used` backend data or placeholders instead of hardcoded numbers.
+- **E89–E91:** GitHub repository/Release sync, README/release copy and categorized search keywords, and redacted-config checks.
+- **Boundaries:** No `server.js` API contract or schema-version change in these maintenance updates; no third-party security audit or load test; search keywords are for discoverability only and do not claim competitor equivalence or production-grade reliability.
 
 ## E88 · v2.0.0 Final release: version metadata, Final landing page, release-notes PDF, and source package (2026-12-19)
 

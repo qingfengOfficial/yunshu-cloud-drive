@@ -12,7 +12,7 @@
 - **Run in one command**: `start-account.sh` / `start-public.sh` / `start-both.sh` for both editions, and `ensure-up.sh` to health-check and restore the local service.
 - **Official landing page**: publicly hosted single-file `landing.html` for both editions, with Chinese/English switching, desktop/mobile adaptation, paper-archive aesthetics, and zero external resources.
 
-Current version: **v2.0.0 Final**, source feature baseline **E88** (Apache-2.0 license; E86 is Transfer Center 3.0, E87 syncs documentation and the landing page, E88 is the Final release and package). See the [Yunshu Drive v2.0.0 Final release notes](docs/云枢网盘-v2.0.0-最终版发布说明.pdf) for the full release summary. The earlier GitHub Release package **v1.1.0** corresponds to the E57 baseline; features/validation below and in [`CHANGELOG.en.md`](CHANGELOG.en.md) are authoritative.
+Current version: **v2.0.0 Final** is the **E88 release-package name** from 2026-12-19 (feature baseline E88, Apache-2.0 license), **not a feature freeze**. The repository has continued maintenance fixes after E88; current source includes E92–E95 fixes (native long-press paste on login, real backend usage statistics, cross-device layout/overlay/pre-login rate-limit fixes, and mobile context-menu/English UI fixes). See [`CHANGELOG.en.md`](CHANGELOG.en.md) for the latest maintenance notes. The [Yunshu Drive v2.0.0 Final release notes](docs/云枢网盘-v2.0.0-最终版发布说明.pdf) document the E88 release; GitHub Release v2.0.0 provides the E88 source package and PDF; the earlier GitHub Release **v1.1.0** corresponds to the E57 baseline. Feature descriptions below cover the current source implementation; see "Self-tests and verification boundaries" for test scope and limitations.
 
 ## Features
 
@@ -99,8 +99,11 @@ The admin username is `admin`; the access token is generated on first start and 
 - **iPhone / iPad**: cannot run a Node server; works as a browser / PWA / WebDAV client.
 - **Mobile / tablet clients**: access via browser or add to the home screen; the account edition works with WebDAV clients.
 
-## Verified
+## Self-tests and verification boundaries
 
+> The figures below are author-run local automated checks (`tests/` scripts are reproducible). They are **not third-party reproduction, an independent security audit, production load testing, or a full real-device compatibility certification**; passing counts mean the scenarios covered by those scripts passed, not that every concurrency, failure, real email/Turnstile, or device scenario is verified.
+
+- E89–E91 documentation and GitHub release housekeeping; E92/E93 native long-press paste on login (no added paste button) and real backend usage data; E94 cross-device layout/overlay/pre-login rate-limit/same-folder move fixes (**8/8**); E95 mobile context menu, English topbar/drawer/dossier strip/plural unit fixes (**5/5**).
 - E86 Transfer Center 3.0: **4/4**; regressions E78 **13/13**, E79 Remote Downloads 2.0 **8/8**, E85 **3/3**, E83 **4/4**, E84 **4/4**, E55 **10/10 with no 429**.
 - E85 Review Desk 2.0: **3/3**; E84 Notification Center 2.0: **4/4**; E83 UI Motion 2.0: **4/4**; E82 Trash 2.0: **5/5**; E81 Approvals: **4/4**.
 - E80 Share Hub / comments / Audit Center: **4/4 + 3/3 + 4/4**; E79 Passkey / Remote Downloads 2.0 / Drop Collection 2.0 / Version Time Machine 2.0: **3/3 + 8/8 + 5/5 + 5/5**.
@@ -111,6 +114,8 @@ The admin username is `admin`; the access token is generated on first start and 
 
 ## Limitations
 
+- This project has not undergone a third-party security audit, penetration test, long-running stress test, or full real-device matrix validation; project self-tests in `tests/` are not a production security guarantee or SLA.
+- Many features do not equal commercial-product maturity: collaboration editing is lightweight online presence/update notification, not CRDT/OT conflict merging; Passkey / TOTP / Resend / Turnstile depend on deployment configuration (local tests use stubs / local origin servers). Validate in your own environment and back up before deployment.
 - Expose externally behind an HTTPS reverse proxy; do not expose plain HTTP ports directly.
 - The Public Delivery Edition is anonymous: anyone with the URL can upload, rename, and delete files in the public space, so do not store sensitive material there.
 - The public edition does not expose `/transfer/*`, remote downloads, the download queue, account modules, admin console, export, or WebDAV; its Transfer Center keeps policy locally and shows uploads only.
@@ -125,11 +130,13 @@ The admin username is `admin`; the access token is generated on first start and 
 - [Dual-Edition Notes](双版本说明.en.md)
 - [Final Release Notes (PDF)](docs/云枢网盘-v2.0.0-最终版发布说明.pdf)
 - [v2.0.0 Release Notes](docs/en/RELEASE_v2.0.0.md)
-- [Changelog (E20–E88)](CHANGELOG.en.md)
+- [Changelog (E20–E95)](CHANGELOG.en.md)
 - [Landing Page Source](landing.html)
 - [Validation Tests](tests/)
 
 ## Common searches and use cases
+
+> Note: the search scenarios and keywords below are only for discoverability and describing implemented scope; they are **not a claim of equivalence, compatibility, or performance comparison with any competitor**. "Alternative" means a lightweight self-hosted evaluation reference only; rely on the current source, `tests/`, and the limitations above.
 
 - **Self-hosted cloud drive / private cloud storage / open-source personal cloud**: Account Workspace + Public Delivery editions on a single Node.js ≥ 18 process—suitable for home NAS, homelab, and small-team file servers.
 - **Zero-dependency Node.js cloud drive / file server without a database**: no npm install, database, Redis, or frontend build; single-file `index.html` frontend and `server.js` backend.
