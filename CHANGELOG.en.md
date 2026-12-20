@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E101 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E102 maintenance)
 
-> This file combines stage announcements from E20 through E101. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E102. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E102 · Full-site audit hardening: real-data navigation/overlay checks, share-visitor 401 fix, access-code rate-limit fix, and browser CI regression (2026-12-21)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E102. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Share-visitor 401 fix:** E86's `publicMode86()` recognized the public drop edition but not the read-only `/?share=<slug>` visitor page; after `ys:auth`, the visitor page requested `GET /transfer/policy` without a session, producing a 401 and a browser console error. It now also recognizes the `share` parameter in `location.search`, so the visitor page makes no account API requests; E48 and E53 pass on regression.
+- **Share access-code rate-limit fix:** Opening a code-protected share first sends `GET /s/:slug` without `code` to show the code-entry gate; the old logic counted that normal preliminary request as a failed attempt toward the per-IP limit, so opening several protected shares could hit 429 for legitimate requests (affecting E54 `share2-small`). Only requests carrying a non-empty wrong `code` now count; missing `code` still returns 401 without incrementing the limiter.
+- **New E102 full-site check:** `tests/e102-all-panels-check.py` (**5/5 groups**) seeds real API data (files, folders, favorites, trash, three real share types, comments, drop submissions, approvals, teams/shared libraries, notifications, activity ledger, transfer events, remote download), then opens all 19 desktop navigation entries plus key topbar overlays, and all 19 navigation entries from the mobile drawer at 390×844. It asserts 0 console/page errors, 0 4xx/5xx, 0 unexpected write requests, no horizontal overflow, and panel content matching the real seeded data; it also verifies the share-visitor page makes no account API requests and shows real comments, while the public drop edition shows only “My Files” and makes no account API requests.
+- **CI browser regression:** `.github/workflows/ci.yml` adds a `browser-regression` job (Python 3.12 + Playwright 1.64.1 Chromium installed with `--with-deps`, linked to `/usr/local/bin/chromium`) that runs 10 real-browser suites serially: E48/E52/E53/E61/E62/E93/E94/E95/E101/E102. `ROOT` in `tests/e93-real-data-check.py` is now relative to `__file__` so it runs from a GitHub Actions checkout.
+- **Self-tests and boundaries:** E102 **5/5**; isolated reruns of E48, E53, E54, and E86 pass; results for the full serial 57-script regression are recorded in `.tasks/e102-check-gaps/`; release package rebuilt and Release assets replaced, production reloaded and probed read-only. Production `data/` was not modified; no third-party audit was performed.
 
 ## E101 · Real-data audit: unified effective types, storage/admin/vault accounting, and live share counts (2026-12-20)
 

@@ -4592,8 +4592,12 @@ async function handleRequest(req, res) {
     const s0 = (shareFails.get(shSlug) || []).filter(t => t0 - t < 600000);
     if (r0.length >= 8 || s0.length >= 20) return send(res, 429, { error: 'too many attempts' });
     if (!shareAuth(u, sh)){
-      r0.push(t0); fails.set(ip0, r0);
-      s0.push(t0); shareFails.set(shSlug, s0);
+      /* 未携带提取码只是打开分享页/触发输入码界面的正常前置请求，不计入暴力破解次数；
+         只有实际提交了错误提取码才计入，避免同一出口连续打开多个加密分享被误限流。 */
+      if (String(u.searchParams.get('code') || '') !== ''){
+        r0.push(t0); fails.set(ip0, r0);
+        s0.push(t0); shareFails.set(shSlug, s0);
+      }
       return send(res, 401, { error: 'code', message: '需要提取码' });
     }
     shareFails.delete(shSlug);

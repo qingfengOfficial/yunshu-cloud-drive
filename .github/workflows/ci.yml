@@ -53,3 +53,43 @@ jobs:
         env:
           E101_API_ONLY: '1'
         run: python3 tests/e101-real-data-audit.py
+
+  browser-regression:
+    name: Browser UI regression (Playwright Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Playwright
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.64.1
+          python3 -m playwright install --with-deps chromium
+
+      - name: Expose Chromium at /usr/local/bin/chromium
+        run: |
+          CHROME="$(python3 -c 'from playwright.sync_api import sync_playwright as s; p=s().start(); print(p.chromium.executable_path); p.stop()')"
+          echo "Playwright chromium: $CHROME"
+          sudo mkdir -p /usr/local/bin
+          sudo ln -sf "$CHROME" /usr/local/bin/chromium
+          ls -l /usr/local/bin/chromium
+
+      - name: Core browser regression (desktop + mobile + public share)
+        run: |
+          set -e
+          for t in e48-motion-check.py e52-dossier-check.py e53-visitor-check.py e61-upgrades-check.py e62-all-upgrades-check.py e93-real-data-check.py e94-cross-device-check.py e95-mobile-ui-fixes-check.py e101-real-data-audit.py e102-all-panels-check.py; do
+            echo "::group::$t"
+            python3 "tests/$t"
+            echo "::endgroup::"
+          done
