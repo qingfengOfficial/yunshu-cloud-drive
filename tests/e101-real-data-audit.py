@@ -3,7 +3,7 @@
 import importlib.util, json, os, re
 from pathlib import Path
 
-ROOT = Path('/home/user/yunshu')
+ROOT = Path(__file__).resolve().parent.parent
 SHOTS = ROOT / '.tasks' / 'e101-real-data-audit'
 CHROMIUM = '/usr/local/bin/chromium'
 MB = 1024 * 1024
