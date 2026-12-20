@@ -465,11 +465,16 @@ function totpAt(secret, counter){
   const code = ((h[off] & 0x7f) << 24 | h[off + 1] << 16 | h[off + 2] << 8 | h[off + 3]) % 1000000;
   return String(code).padStart(6, '0');
 }
-function verifyTotp(secret, code){
-  const c = String(code || '').replace(/\s/g, ''); if (!/^\d{6}$/.test(c) || !secret) return false;
+function verifyTotp(secret, code, afterStep = -1){
+  const c = String(code || '').replace(/\s/g, ''); if (!/^\d{6}$/.test(c) || !secret) return null;
   const step = Math.floor(Date.now() / 1000 / 30);
-  for (let d = -1; d <= 1; d++){ try{ if (same(totpAt(secret, step + d), c)) return true; }catch(_){} }
-  return false;
+  // E99：不再接受已使用过的时间步，防止同一 6 位验证码在有效窗口内被重放。
+  for (let d = -1; d <= 1; d++){
+    const usedStep = step + d;
+    if (usedStep <= afterStep) continue;
+    try{ if (same(totpAt(secret, usedStep), c)) return usedStep; }catch(_){}
+  }
+  return null;
 }
 function hashRecovery(code){ return crypto.createHash('sha256').update('ys-totp:' + String(code).toUpperCase().replace(/[^A-Z0-9]/g, '')).digest('hex'); }
 function consumeRecovery(rec, code){
@@ -745,6 +750,21 @@ function consumeDurableOtpPair(purposeA,emailA,codeA,purposeB,emailB,codeB){
 }
 function recordAuthLimit(scope,value,windowMs,max){
   return authStateTransaction(state=>{const key=authRateKey(scope,value);if(authRateExceeded(state,key,windowMs,max))return false;authRateAdd(state,key);return true;});
+}
+/* E99：敏感操作（改邮箱、禁用 TOTP）的密码复核失败限速，按操作域与账号/IP 持久化计数。 */
+const PASSWORD_ACTION_WINDOW = 5 * 60 * 1000, PASSWORD_ACTION_MAX = 8;
+function passwordActionKey(scope, value){ return authRateKey('password-action-fail:' + String(scope || ''), value); }
+function passwordActionBlocked(scope, value){
+  const key = passwordActionKey(scope, value);
+  return authStateTransaction(state=>authRateExceeded(state, key, PASSWORD_ACTION_WINDOW, PASSWORD_ACTION_MAX), { writeIf:()=>false });
+}
+function passwordActionFailed(scope, value){
+  const key = passwordActionKey(scope, value);
+  authStateTransaction(state=>{ authRateAdd(state, key); return true; });
+}
+function passwordActionClear(scope, value){
+  const key = passwordActionKey(scope, value);
+  authStateTransaction(state=>{ if (!state.limits[key]) return false; delete state.limits[key]; return true; }, { writeIf:Boolean });
 }
 async function verifyHuman(token, ip){
   if (!CFG.turnstileSiteKey || !CFG.turnstileSecretKey) return { ok:false, reason:'人机验证尚未配置' };
@@ -2029,7 +2049,7 @@ function deleteTree(id, seen = new Set(), ownerId=null){
 }
 function davDelTree(id){ deleteTree(id); }
 function davNewId(){
-  return 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  return 'w' + Date.now().toString(36) + crypto.randomBytes(5).toString('hex');
 }
 async function davHandle(req, res, u, rawSegs){
   let segs;
@@ -4495,6 +4515,8 @@ async function handleRequest(req, res) {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  // E99：API/认证响应默认禁止共享与浏览器缓存；静态页、下载、缩略图等路由在 writeHead 中显式覆盖。
+  res.setHeader('Cache-Control', 'no-store');
   const requestId = 'r' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex');
   res.setHeader('X-Request-Id', requestId);
   res.once('finish', () => {
@@ -4946,7 +4968,10 @@ async function handleRequest(req, res) {
       const me=currentMemberSession(req,u);if(!me)return send(res,401,{error:'请先登录成员账户'});
       if(!authCsrfAllowed(req))return send(res,403,{error:'CSRF: origin mismatch'});
       let r={};try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
-      if(!verifyPassword(String(r.currentPassword||''),me.account))return send(res,401,{error:'当前密码不正确'});
+      const pIp=req.socket.remoteAddress||'?', pKey=String(me.account.id||'')+'|'+pIp;
+      if(passwordActionBlocked('email-change',pKey))return send(res,429,{error:'密码尝试过于频繁，请 5 分钟后再试',code:'PASSWORD_ACTION_LIMITED'});
+      if(!verifyPassword(String(r.currentPassword||''),me.account)){passwordActionFailed('email-change',pKey);return send(res,401,{error:'当前密码不正确'});}
+      passwordActionClear('email-change',pKey);
       if(!me.account.email||!me.account.emailVerified)return send(res,409,{error:'当前账户没有已验证邮箱，暂不支持自助换绑'});
       const stage=String(r.stage||''),newEmail=normalizeEmail(r.newEmail||'');
       if(!['old','new'].includes(stage))return send(res,400,{error:'验证阶段无效'});
@@ -4968,7 +4993,10 @@ async function handleRequest(req, res) {
       if(!authCsrfAllowed(req))return send(res,403,{error:'CSRF: origin mismatch'});
       let r={};try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
       const oldEmail=normalizeEmail(me.account.email||''),newEmail=normalizeEmail(r.newEmail||''),oldCode=String(r.oldCode||'').trim(),newCode=String(r.newCode||'').trim();
-      if(!verifyPassword(String(r.currentPassword||''),me.account))return send(res,401,{error:'当前密码不正确'});
+      const pIp=req.socket.remoteAddress||'?', pKey=String(me.account.id||'')+'|'+pIp;
+      if(passwordActionBlocked('email-change',pKey))return send(res,429,{error:'密码尝试过于频繁，请 5 分钟后再试',code:'PASSWORD_ACTION_LIMITED'});
+      if(!verifyPassword(String(r.currentPassword||''),me.account)){passwordActionFailed('email-change',pKey);return send(res,401,{error:'当前密码不正确'});}
+      passwordActionClear('email-change',pKey);
       if(!me.account.emailVerified||!validEmail(newEmail)||newEmail===oldEmail)return send(res,400,{error:'邮箱信息无效或未完成当前邮箱验证'});
       if(!/^\d{6}$/.test(oldCode)||!/^\d{6}$/.test(newCode))return send(res,400,{error:'请输入两组 6 位验证码'});
       if(normalizeEmail(CFG.adminEmail)&&newEmail===normalizeEmail(CFG.adminEmail))return send(res,409,{error:'该邮箱为管理员保留邮箱'});
@@ -5097,9 +5125,18 @@ async function handleRequest(req, res) {
       if (totpRec && totpRec.enabled){
         const code = String(r.totp || '').trim();
         if (!code){ loginFailed(ip); return send(res, 401, { error:'需要输入双因素验证码', code:'TOTP_REQUIRED', totpRequired:true }); }
-        let passed = verifyTotp(totpRec.secret, code);
-        if (!passed && /^[A-Za-z0-9-]{8,16}$/.test(code)){ passed = consumeRecovery(totpRec, code); if (passed) save(); }
+        const prevStep = Number(totpRec.lastUsedStep) || 0;
+        const totpStep = verifyTotp(totpRec.secret, code, prevStep);
+        let passed = totpStep !== null;
+        let replay = false;
+        if (!passed && /^\d{6}$/.test(code)){
+          const anyStep = verifyTotp(totpRec.secret, code, -1);
+          replay = anyStep !== null && anyStep <= prevStep;
+        }
+        if (!passed && !replay && /^[A-Za-z0-9-]{8,16}$/.test(code)){ passed = consumeRecovery(totpRec, code); if (passed) save(); }
+        if (replay){ loginFailed(ip); auditRecord({ actor:principal.user, method:'LOGIN_TOTP', path:'/auth/login', status:401, ip, code:'TOTP_REPLAY' }); return send(res, 401, { error:'双因素验证码已使用，请等待下一个验证码', code:'TOTP_REPLAY', totpRequired:true }); }
         if (!passed){ loginFailed(ip); auditRecord({ actor:principal.user, method:'LOGIN_TOTP', path:'/auth/login', status:401, ip }); return send(res, 401, { error:'双因素验证码不正确', code:'TOTP_INVALID', totpRequired:true }); }
+        if (totpStep !== null){ totpRec.lastUsedStep = Math.max(prevStep, totpStep); save(); }
       }
       const createdSession = createAccountSession(req,principal,account,r.deviceId);
       if (account){ account.lastLogin = new Date().toISOString(); save(); }
@@ -6541,8 +6578,12 @@ async function handleRequest(req, res) {
         let r; try{ r = JSON.parse((await body(req, 16 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, e.code === 413 ? 413 : 400, { error:'请求格式无效' }); }
         const rec = vaultRec();
         if (!rec) return send(res, 404, { error:'尚未设置保险箱', code:'VAULT_NOT_SETUP' });
+        const nowMs = Date.now();
+        const hits = (vaultFails.get(ownerId) || []).filter(t => nowMs - t < 60000);
+        if (hits.length >= 6) return send(res, 429, { error:'尝试次数过多，请稍后再试', code:'VAULT_TOO_MANY_ATTEMPTS' });
         const master = vaultVerifyPassphrase(ownerId, r.oldPassphrase);
-        if (!master) return send(res, 401, { error:'原主密码错误', code:'VAULT_BAD_PASSPHRASE' });
+        if (!master){ hits.push(nowMs); vaultFails.set(ownerId, hits); return send(res, 401, { error:'原主密码错误', code:'VAULT_BAD_PASSPHRASE' }); }
+        vaultFails.delete(ownerId);
         const newPass = String(r.newPassphrase == null ? '' : r.newPassphrase);
         if (!vaultPassphraseOk(newPass)) return send(res, 400, { error:'新主密码至少需要 8 个字符', code:'VAULT_WEAK_PASSPHRASE' });
         const salt = crypto.randomBytes(16).toString('hex');
@@ -6871,7 +6912,7 @@ async function handleRequest(req, res) {
         if (rec && rec.enabled) return send(res, 409, { error:'双因素认证已启用', code:'TOTP_ALREADY_ENABLED' });
         const r2 = totpRecord(req._principal.id, true);
         const secret = b32Encode(crypto.randomBytes(20));
-        r2.pendingSecret = secret; r2.pendingAt = new Date().toISOString(); save();
+        r2.pendingSecret = secret; r2.pendingAt = new Date().toISOString(); r2.lastUsedStep = 0; save();
         const label = encodeURIComponent('Yunshu:' + req._principal.username);
         const uri = 'otpauth://totp/' + label + '?secret=' + secret + '&issuer=Yunshu&algorithm=SHA1&digits=6&period=30';
         return send(res, 200, { ok:true, secret, uri, digits:6, period:30 });
@@ -6881,9 +6922,9 @@ async function handleRequest(req, res) {
         const r2 = totpRecord(req._principal.id, true);
         if (r2.enabled) return send(res, 409, { error:'双因素认证已启用' });
         if (!r2.pendingSecret) return send(res, 400, { error:'请先生成密钥', code:'TOTP_NO_SETUP' });
-        if (!verifyTotp(r2.pendingSecret, r.code)) return send(res, 400, { error:'验证码不正确，请检查设备时间后重试', code:'TOTP_INVALID' });
+        if (verifyTotp(r2.pendingSecret, r.code) === null) return send(res, 400, { error:'验证码不正确，请检查设备时间后重试', code:'TOTP_INVALID' });
         const codes = Array.from({length:8}, () => crypto.randomBytes(4).toString('hex').toUpperCase().match(/.{1,4}/g).join('-'));
-        r2.secret = r2.pendingSecret; delete r2.pendingSecret; r2.enabled = true; r2.enabledAt = new Date().toISOString(); r2.recovery = codes.map(hashRecovery);
+        r2.secret = r2.pendingSecret; delete r2.pendingSecret; r2.enabled = true; r2.enabledAt = new Date().toISOString(); r2.lastUsedStep = 0; r2.recovery = codes.map(hashRecovery);
         save(); auditRecord({ actor:req._principal.username, method:'TOTP_ENABLE', path:'/security/totp/enable', status:200 });
         return send(res, 200, { ok:true, enabled:true, recoveryCodes:codes });
       }
@@ -6892,10 +6933,13 @@ async function handleRequest(req, res) {
         const r2 = totpRecord(req._principal.id, false);
         if (!r2 || !r2.enabled) return send(res, 200, { ok:true, enabled:false });
         const pass = String(r.password || '');
+        const pKey = String(req._principal.id || 'admin');
+        if (passwordActionBlocked('totp-disable', pKey)) return send(res, 429, { error:'密码尝试过于频繁，请 5 分钟后再试', code:'PASSWORD_ACTION_LIMITED' });
         const account = req._principal.id === 'admin' ? null : db.users[req._principal.id];
         const passOk = account ? verifyPassword(pass, account) : (!!TOKEN && same(pass, TOKEN));
-        if (!passOk) return send(res, 403, { error:'当前密码不正确', code:'BAD_PASSWORD' });
-        let codeOk = verifyTotp(r2.secret, r.code);
+        if (!passOk){ passwordActionFailed('totp-disable', pKey); return send(res, 403, { error:'当前密码不正确', code:'BAD_PASSWORD' }); }
+        passwordActionClear('totp-disable', pKey);
+        let codeOk = verifyTotp(r2.secret, r.code, Number(r2.lastUsedStep) || 0) !== null;
         if (!codeOk) codeOk = consumeRecovery(r2, r.code);
         if (!codeOk) return send(res, 400, { error:'双因素验证码不正确', code:'TOTP_INVALID' });
         db.totp[req._principal.id] = { enabled:false };
@@ -7860,17 +7904,20 @@ async function handleRequest(req, res) {
         if (!r || !validId(r.id) || !validName(r.name)) return send(res, 400, { error: 'bad id or name' });
         const parent = r.parent || 'root';
         if (!parentIsValid(parent, ownerId)) return send(res, 409, { error: 'parent folder not found' });
-        const size = Number(r.size || 0);
         if (typeof r.kind !== 'string' || !r.kind.trim()) return send(res, 400, { error: 'bad item kind' });
-        if (!Number.isFinite(size) || size < 0) return send(res, 400, { error: 'bad file size' });
-        if (r.kind === 'folder' && size !== 0) return send(res, 400, { error: 'folder size must be zero' });
-        if (r.kind !== 'folder' && (size > MAX_FILE || used(r.id, ownerId) + size > quotaFor(ownerId))) return send(res, 413, { error: 'quota exceeded' });
         const rawExisting = db.items[r.id];
         if (rawExisting && !itemOwnedBy(rawExisting, ownerId)) return send(res, 404, { error:'not found' });
         const existing = rawExisting;
         if (existing && existing.kind !== r.kind) return send(res, 409, { error: 'item kind is immutable; create a new item to change its type' });
+        let size = Number(r.size || 0);
+        if (!Number.isFinite(size) || size < 0) return send(res, 400, { error: 'bad file size' });
+        if (r.kind === 'folder' && size !== 0) return send(res, 400, { error: 'folder size must be zero' });
+        // E99：已有内容或被隔离的文件 size 由上传/编辑/恢复/诊断流程维护；忽略客户端传入的缩小或伪造值，防止绕过配额。
+        if (existing && r.kind !== 'folder' && (existing.hasContent || existing.quarantine)) size = Number(existing.size || 0);
+        if (r.kind !== 'folder' && (size > MAX_FILE || used(r.id, ownerId) + size > quotaFor(ownerId))) return send(res, 413, { error: 'quota exceeded' });
         if (existing && parent !== existing.parent && isWithin(parent, r.id)) return send(res, 409, { error: 'folder cycle' });
-        delete r.thumbData; delete r._rev;             // 旧客户端兼容：不再接受内嵌缩略图
+        // E99：剥离服务端只读字段；旧式 POST 同步不能清除隔离标记、注入版本或改写内容状态。
+        for (const key of ['thumbData','_rev','revision','etag','versions','davProps','owner','ownerId','hasContent','hasThumb','autoTags','quarantine']) delete r[key];
         db.items[r.id] = { ...existing, ...r, ownerId, parent, id:r.id, name:r.name, size, modified:r.modified||new Date().toISOString(), _rev: bumpRevision(ownerId) };
         const saved=db.items[r.id];
         recordActivity(ownerId, existing ? 'update' : (saved.kind === 'folder' ? 'folder_create' : 'file_create'), {
@@ -8334,13 +8381,16 @@ async function handleRequest(req, res) {
         }
         if (upd.size !== undefined){
           const size = Number(upd.size);
-          if (!Number.isFinite(size) || size < 0 || size > MAX_FILE || used(id, ownerId) + size > quotaFor(ownerId)) return send(res, 413, { error: 'quota exceeded' });
+          if (!Number.isFinite(size) || size < 0 || size > MAX_FILE) return send(res, 413, { error: 'quota exceeded' });
           if (rec.kind === 'folder' && size !== 0) return send(res, 400, { error: 'folder size must be zero' });
-          upd.size = size;
+          // E99：已有内容或被隔离的文件 size 由上传/编辑/恢复/诊断流程维护，不接受客户端元数据同步改写（含改为 0 绕过配额）。
+          const sizeFrozen = rec.kind !== 'folder' && (!!rec.hasContent || !!rec.quarantine);
+          if (!sizeFrozen && used(id, ownerId) + size > quotaFor(ownerId)) return send(res, 413, { error: 'quota exceeded' });
+          upd.size = sizeFrozen ? Number(rec.size || 0) : size;
         }
         // Internal/security fields and content ownership cannot be overwritten by metadata sync.
         const wasTrashed = !!rec.trashed;
-        for (const key of ['thumbData','_rev','id','revision','etag','versions','davProps','owner','ownerId','hasContent','mime','trashedAt']) delete upd[key];
+        for (const key of ['thumbData','_rev','id','revision','etag','versions','davProps','owner','ownerId','hasContent','mime','trashedAt','quarantine','hasThumb','autoTags']) delete upd[key];
         if (upd.trashed !== undefined && typeof upd.trashed !== 'boolean') return send(res, 400, { error:'trashed must be boolean' });
         if (upd.trashed === true && !wasTrashed) upd.trashedAt = new Date().toISOString();
         if (upd.trashed === false) upd.trashedAt = null;

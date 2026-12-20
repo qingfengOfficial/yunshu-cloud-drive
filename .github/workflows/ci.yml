@@ -42,3 +42,6 @@ jobs:
 
       - name: Security self-tests (WebDAV, share, Passkey, SSRF, upload paths)
         run: python3 tests/e98-security-check.py
+
+      - name: E99 security self-tests (TOTP replay, password action limits, metadata integrity)
+        run: python3 tests/e99-security-check.py

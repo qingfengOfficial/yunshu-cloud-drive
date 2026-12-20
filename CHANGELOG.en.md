@@ -1,8 +1,17 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E98 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E98 and E99 maintenance)
 
-> This file combines stage announcements from E20 through E98. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E99. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E99 · Security hardening: TOTP replay protection, sensitive-action password rate limits, and file quota/quarantine metadata integrity (2026-12-20)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E99. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **TOTP login replay protection:** `verifyTotp` now returns the matched time step, and enabled TOTP records persist `lastUsedStep`; after a successful login, replaying the same or an earlier step returns `401 TOTP_REPLAY`, while the next time step still logs in normally. Enabling TOTP does not consume a login step, so an immediate first login is not rejected. Disabling TOTP also rejects a code step already used for login.
+- **Password re-check rate limits for sensitive actions:** Failed current-password checks for email-change codes and TOTP disable are counted per account/IP in persistent auth state (after 8 failures, returns `429 PASSWORD_ACTION_LIMITED` for 5 minutes), limiting password brute force from a stolen session. Vault `POST /vault/passphrase` now shares the `/vault/unlock` `vaultFails` limiter (6 failures/minute, then `429 VAULT_TOO_MANY_ATTEMPTS`).
+- **File metadata tamper protection:** `PATCH /files/:id` and legacy `POST /files` updates strip server-managed fields (`quarantine`, `hasContent`, `hasThumb`, `autoTags`, `versions`, `davProps`, etc.), so clients cannot inject versions or clear a quarantine flag. For files with content or quarantined files, the server freezes `size` (client attempts to send 0 or forged values are ignored), preventing quota bypass by shrinking metadata and preventing size edits on quarantined items.
+- **Other hardening and self-tests:** API/auth responses default to `Cache-Control: no-store` (static pages, downloads, and thumbnails still override via their own `writeHead`); `davNewId` now uses `crypto.randomBytes(5)`. Added `tests/e99-security-check.py` (Python stdlib + Node, **48/48**) to public CI; against the E98 `server.js` it measured TOTP replay succeeding, unlimited sensitive password attempts, mutable `quarantine`/`size`, missing `no-store`, and predictable WebDAV IDs. Same-round regressions passed: E98 46/46, CI smoke 14/14, E73 10/10, E76 6/6, E78 13/13, E79 remote downloads 8/8, E95/E96, etc. Frontend single-file bundle and API contracts were unchanged; no third-party audit was performed.
 
 ## E96–E98 · Documentation corrections, repository naming, and governance/security hardening (2026-12-20)
 
