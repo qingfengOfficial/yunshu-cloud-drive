@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E98 maintenance)
 
-> This file combines stage announcements from E20 through E95. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E98. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E96–E98 · Documentation corrections, repository naming, and governance/security hardening (2026-12-20)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E98. E98 CI and security scripts are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **E98 governance package:** Added `.github/workflows/ci.yml` (Node 22: `node --check`, `node tools/editions.js --check`, `node tests/ci-smoke.js`, `python3 tests/e98-security-check.py`; the legacy `release-v1.yml` is untouched); added `SECURITY.md` (private vulnerability disclosure, scope, and boundaries), `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/bug_report.yml` / `feature_request.yml` / `config.yml`, and `.github/pull_request_template.md`; `tests/ci-smoke.js` uses only Node built-ins to start a temporary server and verify health, anonymous rejection, token login, file creation, chunk upload/complete, download verification, and deletion (**14/14**).
+- **E98 security self-tests and hardening:** Added `tests/e98-security-check.py` (Python stdlib + Node, **46/46**) covering WebDAV unauthenticated/encoded path traversal/cross-site and out-of-scope Destination/normal read-write-move, Passkey spoofed `X-Forwarded-Host` and allowlisted origin, remote-download private/metadata/`file://`/DNS-rebinding/redirect blocking plus allowed-host download, upload id and filename path traversal, and share access-code rejection with rate-limit-before-code-check. Fixed two measured issues: (1) remote downloads pin the validated DNS result to the actual connection `lookup` (`remoteGuardedLookup`), closing the validate-then-reresolve DNS-rebinding window (a preloaded DNS stub reached the local sensitive origin before the fix and hit it 0 times after); (2) when `webauthnOrigins` is configured, Passkey relies only on that allowlist instead of merging origins derived from Host / `X-Forwarded-Host` (spoofed-header bypass before; `PASSKEY_BAD_ORIGIN` after); added optional config defaults `webauthnRpId` / `webauthnOrigins`.
+- **E98 structure governance:** Added `tools/editions.js --check/--sync`: canonical root `server.js/index.html/landing.html/sw.js` must be byte-identical to the copies under `账户空间版/` and `公共投递版/`, enforced in CI; added [`docs/REFACTOR_ASSESSMENT.md`](docs/REFACTOR_ASSESSMENT.md) recommending against a one-shot split of `server.js`/`index.html` and defining triggers for incremental extraction and a later frontend build step. The release package now includes `SECURITY.md`, `CONTRIBUTING.md`, `tools/editions.js`, and the assessment doc, rebuilt with per-file hash verification.
+- **E97:** Renamed the GitHub repository from `qingfengOfficial/yunshu-drive` to `qingfengOfficial/yunshu-cloud-drive`, with 301 redirects from the old URLs and synchronized remotes, release/verification scripts, and index docs.
+- **E96:** Corrected README/CHANGELOG version narrative and credibility: kept `v2.0.0 Final` as the E88 package name and stated it is not a feature freeze, replaced "Verified" with "Self-tests and verification boundaries", added non-third-party-reproduction / independent-audit / load-test disclaimers; new E96 regression **5/5**.
 
 ## E89–E95 · Maintenance updates after the E88 release (2026-12-20)
 

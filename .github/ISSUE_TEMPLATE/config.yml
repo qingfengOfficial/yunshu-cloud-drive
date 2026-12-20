@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞（请走私密 Advisory）/ Security vulnerability
+    url: https://github.com/qingfengOfficial/yunshu-cloud-drive/security/advisories/new
+    about: 请不要在公开 Issue 中披露可直接利用的漏洞细节、令牌或用户数据。/ Do not disclose exploitable details, tokens, or user data in public issues.
+  - name: 使用与部署文档 / Docs
+    url: https://github.com/qingfengOfficial/yunshu-cloud-drive#readme
+    about: 先查看 README、SECURITY.md 与 CONTRIBUTING.md。/ Read README, SECURITY.md and CONTRIBUTING.md first.

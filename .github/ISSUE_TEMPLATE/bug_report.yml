@@ -1,0 +1,79 @@
+name: Bug 报告 / Bug report
+description: 报告可复现的功能、界面或兼容性问题（安全漏洞请走私密 Advisory）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先搜索是否已有相同 Issue，并**删除日志/截图中的真实令牌、Cookie、邮箱、IP 与文件名**。
+        安全漏洞请勿在此公开，改走仓库 Security → Report a vulnerability（见 SECURITY.md）。
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / 提交
+      description: Release 标签、main 的 commit SHA 或页面底部显示的版本
+      placeholder: "例如 v2.0.0 / commit abc1234 / E98 main"
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 版本形态
+      options:
+        - 账户空间版（账户模式）
+        - 公共投递版（public 模式）
+        - 两者都有
+        - 不确定
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: 设备 / 浏览器
+      options:
+        - 桌面浏览器（Chrome / Edge / Firefox / Safari）
+        - 手机浏览器（Android / iOS）
+        - 平板浏览器
+        - WebDAV 客户端
+        - 其他 / 不确定
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 按顺序写清每一步；如能稳定复现请注明频率
+      placeholder: |
+        1. 打开 ...
+        2. 点击 ...
+        3. 看到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果与证据
+      description: 页面表现、API 状态码/返回（脱敏）、控制台报错等
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 部署环境（可选）
+      description: Node 版本、是否 HTTPS 反向代理、是否开启 injectToken、是否启用 Passkey/TOTP/远程下载等
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索过现有 Issue，且内容中不含真实令牌、Cookie、密码或他人数据
+          required: true
+        - label: 这不是安全漏洞（安全漏洞会通过 SECURITY.md 的私密渠道报告）
+          required: true

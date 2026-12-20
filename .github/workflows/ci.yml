@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke-and-security:
+    name: Syntax, editions, smoke & security self-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check server syntax
+        run: |
+          node --check server.js
+          for d in 账户空间版 公共投递版; do
+            if [ -f "$d/server.js" ]; then node --check "$d/server.js"; fi
+          done
+
+      - name: Check edition copies are byte-identical
+        run: node tools/editions.js --check
+
+      - name: Startup / login / file API smoke
+        run: node tests/ci-smoke.js
+
+      - name: Security self-tests (WebDAV, share, Passkey, SSRF, upload paths)
+        run: python3 tests/e98-security-check.py

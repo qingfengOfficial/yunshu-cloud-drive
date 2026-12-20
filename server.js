@@ -76,6 +76,8 @@ const DEFAULTS = {
   turnstileSecretKey: '',     // Cloudflare Turnstile Secret Key
   turnstileVerifyUrl: 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
   remoteFetchAllowedHosts: [], // E75 测试/内网场景可显式允许的主机名（默认阻止私网与环回地址）
+  webauthnRpId: '',            // E98：可选的固定 WebAuthn RP ID（配置后不再隐含信任请求头推导值）
+  webauthnOrigins: [],         // E98：可选的 Passkey 来源白名单（配置后只接受列表内来源）
 };
 function loadConfig(){
   let c = {}, fromFile = false;
@@ -3548,10 +3550,12 @@ function e79PkRely(req){
   let hostname = host;
   if (hostname.startsWith('[')) hostname = hostname.replace(/^\[|\](:\d+)?$/g, '');
   else hostname = hostname.replace(/:\d+$/, '');
-  const rpId = String(CFG.webauthnRpId || hostname || 'localhost').trim().toLowerCase();
-  const defOrigin = (proto || 'http') + '://' + (host || rpId);
+  const configuredRp = String(CFG.webauthnRpId || '').trim().toLowerCase();
+  const rpId = configuredRp || String(hostname || 'localhost').trim().toLowerCase();
   const allowed = Array.isArray(CFG.webauthnOrigins) ? CFG.webauthnOrigins.map(x => String(x || '').trim().replace(/\/+$/, '').toLowerCase()).filter(Boolean) : [];
-  return { rpId, origins: Array.from(new Set([defOrigin, ...allowed])) };
+  // E98：配置了来源白名单时只信任白名单，不再并入 Host / X-Forwarded-Host 推导的来源，避免伪造请求头绕过。
+  const defOrigin = (proto || 'http') + '://' + (host || rpId);
+  return { rpId, origins: allowed.length ? Array.from(new Set(allowed)) : [defOrigin] };
 }
 function e79PkCheckOrigin(origin, rely){
   const o = String(origin || '').trim().replace(/\/+$/, '').toLowerCase();
@@ -3866,6 +3870,22 @@ async function remoteValidateUrl(raw){
   if (!addrs.length || addrs.some(remoteIpPrivate)) throw remoteErr('该链接指向受限网络地址，已拒绝', 'REMOTE_HOST_BLOCKED', 400);
   return url;
 }
+/* E98：把校验过的 DNS 结果固定到实际连接使用的 lookup，关闭“校验后重新解析”的 DNS 重绑定窗口。 */
+function remoteGuardedLookup(hostname, allowPrivate){
+  return (host, options, cb) => {
+    if (typeof options === 'function'){ cb = options; options = {}; }
+    if (allowPrivate) return dns.lookup(hostname, options, cb);
+    dns.lookup(hostname, { all:true, verbatim:true }, (err, addrs) => {
+      if (err) return cb(err);
+      if (!addrs.length || addrs.some(a => remoteIpPrivate(a.address))){
+        return cb(remoteErr('该链接指向受限网络地址，已拒绝', 'REMOTE_HOST_BLOCKED', 400));
+      }
+      if (options && options.all) return cb(null, addrs);
+      const pick = addrs[0];
+      cb(null, pick.address, pick.family);
+    });
+  };
+}
 function remoteCleanName(raw){
   let s = String(raw == null ? '' : raw).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim();
   s = s.replace(/^\.+$/, '').replace(/^\.+/, '');
@@ -3973,7 +3993,9 @@ function remoteOpen(startUrl, headers, ctl){
         if (ctl.aborted) throw remoteErr('已取消', 'REMOTE_CANCELED', 499);
         if (ctl.paused) throw remoteErr('已暂停', 'REMOTE_PAUSED', 499);
         const mod = u.protocol === 'https:' ? https : http;
-        const req = mod.request(u, { method:'GET', headers:Object.assign({ 'User-Agent':'Yunshu-Remote/2.0', 'Accept':'*/*' }, headers || {}), timeout:30000 }, res => {
+        const lookupHost = String(u.hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
+        const allowPrivate = remoteAllowedHost(lookupHost);
+        const req = mod.request(u, { method:'GET', lookup:remoteGuardedLookup(lookupHost, allowPrivate), headers:Object.assign({ 'User-Agent':'Yunshu-Remote/2.0', 'Accept':'*/*' }, headers || {}), timeout:30000 }, res => {
           ctl.reqSet.delete(req);
           if (ctl.req === req) ctl.req = null;
           const code = Number(res.statusCode || 0);

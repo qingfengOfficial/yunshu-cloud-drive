@@ -1,8 +1,18 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E98 维护）
 
-> 本文件合并 E20 至 E95 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E98 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E96–E98 · 文档纠偏、仓库命名与治理/安全加固（2026-12-20）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，不代表功能冻结；当前源码维护到 E98。E98 的 CI 与安全脚本均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **E98 治理包：** 新增 `.github/workflows/ci.yml`（Node 22：`node --check`、`node tools/editions.js --check`、`node tests/ci-smoke.js`、`python3 tests/e98-security-check.py`；不改旧 `release-v1.yml`）；新增 `SECURITY.md`（私密漏洞披露、范围与边界）、`CONTRIBUTING.md`、`.github/ISSUE_TEMPLATE/bug_report.yml` / `feature_request.yml` / `config.yml` 与 `.github/pull_request_template.md`；`tests/ci-smoke.js` 仅用 Node 内置模块启动临时服务，验证健康检查、未登录拦截、令牌登录、文件创建、分片上传/合并、下载校验与删除（**14/14**）。
+- **E98 安全专项自测与加固：** 新增 `tests/e98-security-check.py`（Python 标准库 + Node，**46/46**），覆盖 WebDAV 未认证/编码路径穿越/跨站与越界 Destination/正常读写移动、Passkey 伪造 `X-Forwarded-Host` 与白名单来源、远程下载私网/云元数据/`file://`/DNS 重绑定/重定向拦截与白名单正常下载、上传 id 与文件名路径穿越、分享提取码错误拒绝与先限速后验码。修复两处实测问题：① 远程下载将校验通过的 DNS 结果固定到实际连接 `lookup`（`remoteGuardedLookup`），关闭“校验后重新解析”的 DNS 重绑定窗口（修复前用预加载 DNS stub 可实测命中本地敏感源站，修复后 0 命中）；② Passkey 配置 `webauthnOrigins` 白名单后只接受白名单来源，不再并入 Host / `X-Forwarded-Host` 推导来源（修复前伪造头可绕过，修复后返回 `PASSKEY_BAD_ORIGIN`）；新增可选配置默认项 `webauthnRpId` / `webauthnOrigins`。
+- **E98 结构治理：** 新增 `tools/editions.js --check/--sync`，以根目录 `server.js/index.html/landing.html/sw.js` 为唯一规范源，校验/同步 `账户空间版/`、`公共投递版/` 同名副本逐字节一致，并纳入 CI；新增 [`docs/REFACTOR_ASSESSMENT.md`](docs/REFACTOR_ASSESSMENT.md) 评估不对 `server.js`/`index.html` 做一次性大拆分，给出按需渐进抽取与后续前端构建化触发条件。发布包纳入 `SECURITY.md`、`CONTRIBUTING.md`、`tools/editions.js` 与评估文档并重建、逐文件哈希对版。
+- **E97：** GitHub 仓库改名 `qingfengOfficial/yunshu-drive` → `qingfengOfficial/yunshu-cloud-drive`，旧地址 301 重定向，同步 remote、发布/校验脚本与入口文档。
+- **E96：** README/CHANGELOG 版本叙事与可信度纠偏：保留 `v2.0.0 最终版` 作为 E88 打包名并明确非功能冻结，将「已验证」改为「项目自测与验证边界」，补充非第三方复现/独立安全审计/生产压测声明；新增 E96 回归 **5/5**。
 
 ## E89–E95 · E88 发布后的维护更新（2026-12-20）
 

@@ -1,0 +1,41 @@
+# 安全策略 / Security Policy
+
+## 支持范围 / Supported versions
+
+- **当前主线：** GitHub `main` 分支（当前含 E98 治理与安全加固），是唯一接受安全修复的源码版本。
+- **发布包：** GitHub Release `v2.0.0` 对应 E88 打包基线；后续修复（含 E92–E98）只在 `main` 与后续发布包中提供。旧版本请先升级到最新 `main` 再复测问题。
+- **部署形态：** 单机自托管（Node.js ≥ 18、JSON/磁盘数据目录）；不包含集群/多租户高可用方案。
+
+## 报告漏洞 / Reporting a vulnerability
+
+请**不要**在公开 Issue 中披露可直接利用的漏洞细节、真实令牌、Cookie、用户文件或服务器数据。
+
+- 首选：GitHub 仓库 **Security → Report a vulnerability**（私密 Security Advisory）：
+  <https://github.com/qingfengOfficial/yunshu-cloud-drive/security/advisories/new>
+- 报告建议包含：
+  1. 受影响版本/提交（`git rev-parse HEAD` 或 Release 标签）与部署方式（是否经反向代理、是否开启 HTTPS、关键配置字段，注意脱敏）；
+  2. 复现步骤或最小 PoC（不要使用他人数据，不要做破坏性/持久化测试）；
+  3. 影响判断（读/写/越权/SSRF/拒绝服务等）与可能的修复方向；
+  4. 是否已公开或计划公开。
+
+维护者为个人开发者，会尽量查看并确认有效报告，但**不提供商业 SLA、漏洞赏金或保密承诺之外的补偿**。修复与披露节奏由维护者与报告者协商；在修复发布前请避免公开细节。
+
+## 安全模型与已知边界
+
+- 认证：管理员访问令牌、账户密码（scrypt 哈希）、会话语 Cookie、API/WebDAV 应用专用密码（只存哈希、可限作用域/过期/撤销）、Passkey（WebAuthn）、TOTP。
+- 防护：同源 CSRF 校验、登录/分享/WebDAV 失败限流、上传路径净化、WebDAV Destination 同源与 `/dav` 作用域限制、远程下载私网/环回/元数据地址拦截与重定向逐跳校验、请求阶段固定 DNS 解析结果（E98，关闭重绑定窗口）、配置 WebAuthn 来源白名单时只信白名单（E98）。
+- **不是安全保证：** 仓库内 `tests/` 与 GitHub Actions 只是项目自测（含 `tests/e98-security-check.py`），**不是第三方审计、渗透测试报告或生产级安全认证**。
+- 部署方责任：公网部署必须置于 HTTPS 反向代理之后；关闭 `injectToken`（公开部署）；妥善保护 `config.json` 与 `data/`；为账号启用强密码/2FA/Passkey；按需设置 `origin`、`webauthnRpId`、`webauthnOrigins`；定期备份并做恢复演练。
+- 不在范围内（仅举例）：反向代理/操作系统/Node.js 本身的漏洞、管理员将明文端口直接暴露公网、`injectToken: true` 导致令牌下发到页面的风险、第三方邮件/人机校验服务（Resend/Turnstile）的漏洞、社会工程、物理访问、未授权压力测试/拒绝服务、以及已明确标注为轻量/stub 实现的协同编辑（非 CRDT/OT）或未配置的第三方集成。
+- 善意测试请只针对**你自己部署的实例**，避免读取/修改/删除他人数据，避免持久化后门或大规模扫描；测试结束后清理测试数据。
+
+## 自动化检查
+
+公开仓库的 `.github/workflows/ci.yml` 会运行：
+
+- `node --check server.js`（及两个版本目录的同名核心文件语法检查）；
+- `node tools/editions.js --check`（根目录与 `账户空间版/`、`公共投递版/` 核心副本逐字节一致）；
+- `node tests/ci-smoke.js`（启动、登录、上传/下载/删除冒烟）；
+- `python3 tests/e98-security-check.py`（WebDAV、分享提取码、Passkey、远程下载 SSRF/重绑定/重定向、上传路径穿越专项自测）。
+
+这些结果只说明对应自动化场景通过，不代表所有部署、并发或恶意场景都已覆盖。
