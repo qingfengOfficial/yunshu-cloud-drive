@@ -1685,7 +1685,7 @@ h1, h2, h3, .empty h2, .dropzone h3{ text-wrap:balance; }
 @media (max-width:640px){
   #selectionBar .acts{
     overflow-x:auto; scrollbar-width:none;
-    margin-left:auto; max-width:calc(100vw - 6.5rem);
+    margin-left:0; max-width:100%; width:100%; flex:0 0 100%;
   }
   #selectionBar .acts::-webkit-scrollbar{ display:none; }
   #selectionBar .mini-btn{ flex:none; }
@@ -2372,8 +2372,8 @@ button,a,input,select,textarea{ touch-action:manipulation; }
   .topbar{
     position:relative;
     align-items:center;
-    gap:clamp(.6rem, .9vw, 1rem);
-    padding:1.62rem var(--sp-6) 1.02rem;
+    gap:.5rem;
+    padding:1.62rem 18px 1.02rem;
     background:
       radial-gradient(70% 160% at 8% -70%, color-mix(in oklch, var(--gold) 10%, transparent), transparent 68%),
       linear-gradient(180deg, color-mix(in oklch, var(--paper) 92%, var(--paper-2)), var(--paper));
@@ -2384,6 +2384,8 @@ button,a,input,select,textarea{ touch-action:manipulation; }
     position:relative;
     align-items:baseline; min-width:0; flex:0 1 auto;
   }
+  .crumbs:not(.is-nested){ flex:0 0 auto; }
+  .crumbs:not(.is-nested) .current{ overflow:visible; text-overflow:clip; }
   .crumbs::before{
     content:"档案索引 · ARCHIVE INDEX";
     position:absolute; left:.9rem; top:-1.02rem;
@@ -2415,6 +2417,10 @@ button,a,input,select,textarea{ touch-action:manipulation; }
   .crumb-stat::before{
     content:""; width:4px; height:4px; border-radius:50%;
     background:var(--pine); box-shadow:0 0 0 2px color-mix(in oklch, var(--pine) 16%, transparent);
+  }
+  /* 选中态/统计胶囊出现时，1440/1536 等常见桌面宽度空间不足，优先保住标题和右侧按钮 */
+  @media (max-width:1560px){
+    .topbar .crumb-stat{ display:none; }
   }
   .topbar .search{ flex-basis:clamp(188px, 17vw, 292px); margin-left:auto; }
   .topbar .search input{
@@ -7146,7 +7152,7 @@ document.addEventListener('keydown', e => {
 /* ── 2. 配额由后端下发（GET /me → {quota, used}） ─────────── */
 let e11MeSeq = 0;
 async function e11Me(){
-  if (!E10.base) return;
+  if (!E10.base || document.getElementById('e17Gate')) return;
   const seq = ++e11MeSeq;
   try{
     const me = await e10Fetch('/me');
@@ -7159,6 +7165,7 @@ async function e11Me(){
 window.__e11Me = e11Me;
 /* 自动连接发生在更晚的增强层里，这里排几次重试，确保 2TB 配额能落到侧栏 */
 e11Me(); [1200, 4000, 9000].forEach(t => setTimeout(e11Me, t));
+window.addEventListener('ys:auth', e => { if (e && e.detail && e.detail.authenticated) e11Me(); });
 
 /* ── 3. 多端拉取：另一台设备的改动会在 30 秒内（或切回标签页时）出现 ── */
 const e11Canon = x => JSON.stringify(Object.fromEntries(Object.entries(e10Clean(x)).sort(([a], [b]) => a < b ? -1 : 1)));
@@ -7211,6 +7218,18 @@ async function e12AutoConnect(){
     return;
   }
   if (E10.base) return;
+  if (boot.accountMode) return;   /* 账户版由 E17 用 /auth/session 决定是否登录，登录页不匿名探测 /me */
+  /* 等待 E17 完成会话判定；未登录时不匿名请求 /me，避免 401 计入接口限流 */
+  if (window.YUNSHU_AUTHED !== true){
+    await new Promise(resolve => {
+      if (window.YUNSHU_AUTHED !== undefined) return resolve();
+      let done = false;
+      const h = () => { if (done) return; done = true; resolve(); };
+      window.addEventListener('ys:auth', h, { once:true });
+      setTimeout(() => { if (done) return; done = true; window.removeEventListener('ys:auth', h); resolve(); }, 2000);
+    });
+    if (window.YUNSHU_AUTHED !== true || E10.base) return;
+  }
   try{
     const r = await fetch('/me', { headers: boot.token ? { Authorization:'Bearer ' + boot.token } : {} });
     if (!r.ok) throw 0;
@@ -9627,25 +9646,31 @@ function e17ShowGate(info){
   setTimeout(() => { const p = $g('#e17Email'); if (p) p.focus(); syncTabThumb(); }, 60);
 }
 
+function e17SetAuthed(v){
+  window.YUNSHU_AUTHED = !!v;
+  try{ window.dispatchEvent(new CustomEvent('ys:auth', { detail:{ authenticated: !!v } })); }catch(_){}
+}
 async function e17Boot(){
-  if (location.protocol === 'file:') return;
-  if (new URLSearchParams(location.search).get('share')) return;
+  if (location.protocol === 'file:'){ e17SetAuthed(true); return; }
+  if (new URLSearchParams(location.search).get('share')){ e17SetAuthed(true); return; }
   const boot = window.YUNSHU_BOOT || {};
   if (boot.publicMode){
     if (!E10.base) E10.base = location.origin;
     E10.token = '';
+    e17SetAuthed(true);
     if (!window.__ysSynced) { try{ await e10Load(); }catch(e){} }
     return;
   }
-  if (E10.token || boot.token) return;  // 令牌在手（含注入令牌），无需登录
+  if (E10.token || boot.token){ e17SetAuthed(true); return; }  // 令牌在手（含注入令牌），无需登录
   let s;
   try{
     const r = await fetch(e17Base() + '/auth/session');
-    if (!r.ok) return;
+    if (!r.ok){ e17SetAuthed(false); return; }
     s = await r.json();
-  }catch(e){ return; }                               // 无后端 → 本机模式
-  if (!s || typeof s.authenticated !== 'boolean') return;
+  }catch(e){ e17SetAuthed(false); return; }          // 无后端 → 本机模式
+  if (!s || typeof s.authenticated !== 'boolean'){ e17SetAuthed(false); return; }
   if (s.authenticated){
+    let needLoad = false;
     if (!E10.base && e17SameOrigin()){
       E10.base = location.origin;
       try{ localStorage.setItem('yunshu.api', JSON.stringify({ base: E10.base, token: '' })); }catch(e){}
@@ -9655,11 +9680,14 @@ async function e17Boot(){
         const av = $('.topbar .avatar');
         if (av) av.insertAdjacentElement('beforebegin', dot);
       }
-      await e10Load();
+      needLoad = true;
     }
+    e17SetAuthed(true);
+    if (needLoad) await e10Load();
     return;
   }
-  if (!e17SameOrigin()) return;                      // 跨域会话不可用，保持本机模式
+  if (!e17SameOrigin()){ e17SetAuthed(false); return; }  // 跨域会话不可用，保持本机模式
+  e17SetAuthed(false);
   e17ShowGate(s);
 }
 
@@ -11063,7 +11091,7 @@ if (state.query) renderList(); else e45Update();
 
 
 <style>
-#e30DownloadToggle{position:fixed;right:24px;bottom:22px;z-index:1200;display:inline-flex;align-items:center;gap:9px;padding:11px 15px;border:1px solid var(--rule-2);border-radius:999px;background:var(--paper);color:var(--ink);box-shadow:var(--shadow-lg);font:600 13px var(--font-ui);cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+#e30DownloadToggle{position:fixed;right:24px;bottom:22px;z-index:80;display:inline-flex;align-items:center;gap:9px;padding:11px 15px;border:1px solid var(--rule-2);border-radius:999px;background:var(--paper);color:var(--ink);box-shadow:var(--shadow-lg);font:600 13px var(--font-ui);cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
 #e30DownloadToggle:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
 #e30DownloadToggle svg{width:17px;height:17px}
 #e30DownloadCount{min-width:19px;height:19px;border-radius:99px;background:var(--seal);color:var(--btn-fg);font-size:11px;display:grid;place-items:center;padding:0 5px}
@@ -11674,14 +11702,22 @@ function prefersReduced(){
   }catch(_){ return false; }
 }
 function placePop(){
-  if (!pop || !isOpen || innerWidth <= 640) return;
+  if (!pop) return;
+  if (!isOpen || innerWidth <= 640){
+    pop.style.top = ''; pop.style.right = ''; pop.style.left = ''; pop.style.bottom = ''; pop.style.maxHeight = '';
+    return;
+  }
   const av = document.querySelector('.topbar .avatar');
   if (!av) return;
   const r = av.getBoundingClientRect();
-  pop.style.top = Math.round(r.bottom + 10) + 'px';
+  let top = Math.round(r.bottom + 10);
+  let avail = innerHeight - top - 12;
+  if (avail < 180){ top = 12; avail = innerHeight - 24; }
+  pop.style.top = Math.max(12, top) + 'px';
   pop.style.right = Math.max(12, Math.round(innerWidth - r.right)) + 'px';
   pop.style.left = 'auto';
   pop.style.bottom = 'auto';
+  pop.style.maxHeight = Math.max(120, avail) + 'px';
 }
 function setExpanded(open){
   const av = document.querySelector('.topbar .avatar');
@@ -16769,7 +16805,7 @@ body.ys-readonly #ctx [data-act="upload"],body.ys-readonly #ctx [data-act="paste
 .e62-storage-scrim{position:fixed;inset:0;z-index:1450;background:var(--scrim);display:flex;justify-content:flex-end;backdrop-filter:blur(2px)}
 .e62-storage-scrim[hidden]{display:none!important}
 .e62-storage-panel{width:min(640px,100%);height:100%;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border-left:1px solid var(--rule-2);box-shadow:var(--shadow-lg)}
-.e62-st-body{padding:1rem 1.1rem 1.5rem;overflow:auto;display:flex;flex-direction:column;gap:1rem;min-height:100%;box-sizing:border-box}
+.e62-st-body{padding:1rem 1.1rem 1.5rem;overflow:auto;display:flex;flex-direction:column;gap:1rem;flex:1 1 auto;min-height:0;box-sizing:border-box}
 .e62-st-hero{display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap;padding:1rem;border:1px solid var(--rule);border-radius:12px;background:var(--paper-2)}
 .e62-ring{--p:0deg;width:112px;height:112px;border-radius:50%;flex:none;background:conic-gradient(var(--seal) var(--p),var(--paper-4) 0);display:grid;place-items:center;position:relative}
 .e62-ring::after{content:"";position:absolute;inset:10px;border-radius:50%;background:var(--paper)}
@@ -19385,8 +19421,9 @@ async function flushQueue(){
   }
 }
 async function refreshNotifications(silent){
-  /* 仅在网盘主界面轮询；公开分享页（?share=）与公共投递版不请求 /notifications，避免匿名 401 */
+  /* 仅在网盘主界面轮询；公开分享页、公共投递版与未登录门禁不请求 /notifications，避免匿名 401/429 */
   if (/[?&]share(?:=|&|$)/.test(location.search) || document.documentElement.dataset.yunshuPublic === '1'){ if (bell) bell.hidden = true; return null; }
+  if (document.getElementById('e17Gate') || window.YUNSHU_AUTHED !== true){ if (bell) bell.hidden = true; return null; }
   try{
     await flushQueue();
     const j = await api('/notifications?limit=30');
@@ -19499,6 +19536,7 @@ window.addEventListener('ys:langchange', () => {
   }
   renderNotif();
 });
+window.addEventListener('ys:auth', e => { if (e && e.detail && e.detail.authenticated) refreshNotifications(true); });
 window.addEventListener('online', () => { flushQueue().then(() => refreshNotifications(true)); });
 window.addEventListener('focus', () => { if (!document.hidden) refreshNotifications(true); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshNotifications(true); });
@@ -27587,10 +27625,15 @@ function hookGlobalEvents86(){
 
 loadLocal86();
 hookGlobalEvents86();
+function bootPolicy86(){
+  if (publicMode86()){ S.stats = localStats86(7); return; }
+  if (window.YUNSHU_AUTHED !== true) return;
+  loadPolicy86().catch(() => {});
+}
+window.addEventListener('ys:auth', e => { if (e && e.detail && e.detail.authenticated) bootPolicy86(); });
 setTimeout(() => {
   injectEntry86(); attachQueueObserver86();
-  if (!publicMode86()) loadPolicy86().catch(() => {});
-  else { S.stats = localStats86(7); }
+  bootPolicy86();
 }, 0);
 
 window.__E86 = {
