@@ -1032,6 +1032,11 @@ body.marquee-on{ user-select:none; cursor:crosshair; }
 /* ── 右键菜单 ───────────────────────────────── */
 .ctx{
   position:fixed; z-index:90; min-width:198px;
+  max-height:calc(100vh - 16px);
+  max-height:calc(100dvh - 16px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
   background:var(--paper); border:1px solid var(--rule-2);
   border-radius:11px; padding:.375rem;
   box-shadow:var(--shadow-lg);
@@ -3090,7 +3095,7 @@ button,a,input,select,textarea{ touch-action:manipulation; }
       </div>
 
       <div class="selection-bar" id="selectionBar" hidden>
-        <div class="lead" aria-live="polite">已选 <b id="selCount">0</b> 项</div>
+        <div class="lead" aria-live="polite">已选 <b id="selCount">0</b> <span id="selUnit" data-ys-no-i18n>项</span></div>
         <div class="acts">
           <button class="mini-btn" data-act="download"><svg viewBox="0 0 24 24"><use href="#i-download"/></svg>下载</button>
           <button class="mini-btn" data-act="share"><svg viewBox="0 0 24 24"><use href="#i-share"/></svg>分享</button>
@@ -3825,6 +3830,8 @@ function renderSelection(){
   $('#normalTools').style.display = n ? 'none' : 'contents';
   $('#selectionBar').hidden = !n;
   $('#selCount').textContent = n;
+  const selUnit = document.getElementById('selUnit');
+  if (selUnit) selUnit.textContent = (document.documentElement.getAttribute('data-ys-lang') === 'en' || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en')) ? (n === 1 ? 'item' : 'items') : '项';
   const items = visibleItems();
   const picked = items.filter(x => state.selection.has(x.id)).length;
   const all = items.length > 0 && picked === items.length;
@@ -3834,6 +3841,11 @@ function renderSelection(){
   $('#selAll').setAttribute('aria-checked', mixed ? 'mixed' : String(all));
   $('#selAll').setAttribute('aria-label', all ? '取消全选当前列表' : '全选当前列表');
 }
+
+window.addEventListener('ys:langchange', () => {
+  const n = state.selection.size, u = document.getElementById('selUnit');
+  if (u) u.textContent = (window.YunshuI18n && window.YunshuI18n.lang === 'en') ? (n === 1 ? 'item' : 'items') : '项';
+});
 
 /* ── 详情 / 分享 / 移动 面板 ───────────────── */
 function renderDrawer(){
@@ -4879,9 +4891,9 @@ function showAreaCtx(x, y){
   ctx.style.animation = 'none';
   void ctx.offsetWidth;
   ctx.style.animation = '';
-  const r = ctx.getBoundingClientRect();
-  ctx.style.left = Math.min(x, innerWidth - r.width - 12) + 'px';
-  ctx.style.top  = Math.min(y, innerHeight - r.height - 12) + 'px';
+  const cw = ctx.offsetWidth, ch = ctx.offsetHeight;
+  ctx.style.left = Math.max(8, Math.min(x, innerWidth - cw - 8)) + 'px';
+  ctx.style.top  = Math.max(8, Math.min(y, innerHeight - ch - 8)) + 'px';
   ctxIndex = 0;
   ctxHighlight();
 }
@@ -4929,9 +4941,9 @@ function showCtx(x, y, id){
   void ctx.offsetWidth;
   ctx.style.animation = '';
 
-  const r = ctx.getBoundingClientRect();
-  ctx.style.left = Math.min(x, innerWidth - r.width - 12) + 'px';
-  ctx.style.top  = Math.min(y, innerHeight - r.height - 12) + 'px';
+  const cw = ctx.offsetWidth, ch = ctx.offsetHeight;
+  ctx.style.left = Math.max(8, Math.min(x, innerWidth - cw - 8)) + 'px';
+  ctx.style.top  = Math.max(8, Math.min(y, innerHeight - ch - 8)) + 'px';
   ctxIndex = 0;
   ctxHighlight();
 }
@@ -13748,6 +13760,8 @@ html[data-yunshu-public="1"] .e52-strip{ display:none !important; }
   }
   .e52-strip-act:hover{ background:var(--seal-wash); }
   .e52-strip-act:active{ transform:scale(.96); }
+  html[data-ys-lang="en"] .e52-strip:not([hidden]){ flex-wrap:wrap; row-gap:.2rem; overflow:visible; }
+  html[data-ys-lang="en"] .e52-strip-note{ flex:1 1 100%; white-space:normal; line-height:1.25; }
 }
 @media (max-width:350px){
   .e52-strip-note{ display:none; }
@@ -14049,6 +14063,9 @@ function copyStripBars(src, box, mode){
   });
 }
 const VIEW_KICK = { recent:'最近', star:'收藏', share:'共享', trash:'回收站', tag:'标签' };
+const VIEW_KICK_EN = { recent:'Recent', star:'Starred', share:'Shared', trash:'Trash', tag:'Tags' };
+const isEnStrip = () => { try{ return document.documentElement.getAttribute('data-ys-lang') === 'en' || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en'); }catch(_){ return false; } };
+const stripL = (zh, en) => isEnStrip() ? en : zh;
 let stripFrame = 0;
 function syncStrip(){
   stripFrame = 0;
@@ -14061,23 +14078,28 @@ function syncStrip(){
   const ledgerEl = document.getElementById('ledgerBrief');
   const folderEl = document.getElementById('folderBrief');
   const viewEl = document.getElementById('viewBrief');
+  const en = isEnStrip();
   let kind = '', k = '', mainHTML = '', mainPlain = '', note = '', barsSrc = null, barsMode = 'types';
   if (ledgerEl && !ledgerEl.hidden && textOf('lbCount')){
-    kind = 'ledger'; k = '全库'; barsSrc = document.getElementById('lbBars'); barsMode = 'week';
-    const count = textOf('lbCount'), used = textOf('lbUsed').replace(/\s*已用$/, '');
-    mainHTML = `<b>${h(count)}</b> 件在册 · ${h(used)}`; mainPlain = `${count} 件在册 · ${used}`;
+    kind = 'ledger'; k = stripL('全库', 'All libraries'); barsSrc = document.getElementById('lbBars'); barsMode = 'week';
+    const count = textOf('lbCount');
+    const used = textOf('lbUsed').replace(/\s*(?:已用|used)$/i, '');
+    mainHTML = en ? `<b>${h(count)}</b> registered items · ${h(used)}` : `<b>${h(count)}</b> 件在册 · ${h(used)}`;
+    mainPlain = en ? `${count} registered items · ${used}` : `${count} 件在册 · ${used}`;
     const week = textOf('lbWeek');
-    if (week) note = `近7日 ${week} 件`;
+    if (week) note = en ? `Last 7 days · ${week} items` : `近7日 ${week} 件`;
   }else if (folderEl && !folderEl.hidden && textOf('fbCount')){
-    kind = 'folder'; k = '卷内'; barsSrc = document.getElementById('fbBar'); barsMode = 'types';
-    const count = textOf('fbCount'), size = textOf('fbSize').replace(/\s*已占$/, '');
-    mainHTML = `<b>${h(count)}</b> 件 · ${h(size)}`; mainPlain = `${count} 件 · ${size}`;
+    kind = 'folder'; k = stripL('卷内', 'Folder'); barsSrc = document.getElementById('fbBar'); barsMode = 'types';
+    const count = textOf('fbCount'), size = textOf('fbSize').replace(/\s*(?:已占|used)$/i, '');
+    mainHTML = en ? `<b>${h(count)}</b> items · ${h(size)}` : `<b>${h(count)}</b> 件 · ${h(size)}`;
+    mainPlain = en ? `${count} items · ${size}` : `${count} 件 · ${size}`;
     const today = textOf('fbToday');
-    if (today) note = `今日改动 ${today}`;
+    if (today) note = en ? `Today's changes ${today}` : `今日改动 ${today}`;
   }else if (viewEl && !viewEl.hidden && textOf('vbCount')){
-    kind = 'view'; k = VIEW_KICK[state.view] || '视图'; barsSrc = document.getElementById('vbBar'); barsMode = 'types';
-    const count = textOf('vbCount'), size = textOf('vbSize').replace(/\s*已占$/, '');
-    mainHTML = `<b>${h(count)}</b> 件 · ${h(size)}`; mainPlain = `${count} 件 · ${size}`;
+    kind = 'view'; k = en ? (VIEW_KICK_EN[state.view] || 'View') : (VIEW_KICK[state.view] || '视图'); barsSrc = document.getElementById('vbBar'); barsMode = 'types';
+    const count = textOf('vbCount'), size = textOf('vbSize').replace(/\s*(?:已占|used)$/i, '');
+    mainHTML = en ? `<b>${h(count)}</b> items · ${h(size)}` : `<b>${h(count)}</b> 件 · ${h(size)}`;
+    mainPlain = en ? `${count} items · ${size}` : `${count} 件 · ${size}`;
     const f1 = textOf('vbF1Label'), f1v = textOf('vbF1');
     if (f1 && f1v) note = `${f1} ${f1v}`;
   }
@@ -14093,7 +14115,9 @@ function syncStrip(){
   if (noteEl){ noteEl.textContent = note; noteEl.hidden = !note; }
   if (actEl) actEl.hidden = !(kind === 'ledger' && window.E49Activity);
   copyStripBars(barsSrc, document.getElementById('e52Bars'), barsMode);
-  strip.setAttribute('aria-label', '当前卷宗摘要：' + [k, mainPlain, note].filter(Boolean).join('，'));
+  strip.setAttribute('aria-label', en
+    ? 'Current archive summary: ' + [k, mainPlain, note].filter(Boolean).join(', ')
+    : '当前卷宗摘要：' + [k, mainPlain, note].filter(Boolean).join('，'));
 }
 function scheduleStrip(){
   if (stripFrame) return;
@@ -15364,6 +15388,13 @@ html.e56-theme-vt::view-transition-new(root){ animation:e56ThemeReveal .44s var(
 
 /* ==== E60 英文伪元素与语言按钮 ==== */
 html[data-ys-lang="en"] .crumbs::before{ content:"ARCHIVE INDEX"; }
+@media (max-width:760px){
+  html[data-ys-lang="en"] .crumbs::before{ content:none; }
+}
+@media (max-width:400px){
+  html[data-ys-lang="en"] .qa{ flex-wrap:wrap; row-gap:.375rem; }
+  html[data-ys-lang="en"] .qa button{ flex:1 1 calc(33.333% - .3rem); }
+}
 html[data-ys-lang="en"] .toolbar::before{ content:"FILTER"; }
 html[data-ys-lang="en"] .row[data-swipe="del"]::after{ content:"Delete"; }
 html[data-ys-lang="en"] .row[data-swipe="star"]::after{ content:"Favorite"; }
