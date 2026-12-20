@@ -75,8 +75,6 @@ def main():
     srv.start()
     expected_used = 115 * MB
     try:
-        from playwright.sync_api import sync_playwright
-
         def t_api_consistency():
             st, me = api(srv, 'GET', '/me'); eq(st, 200, '/me 200'); eq(me['used'], expected_used, '/me.used = 活跃25+版本40+回收站30+保险箱20 = 115 MB')
             st, ov = api(srv, 'GET', '/storage/overview'); eq(st, 200, '/storage/overview 200')
@@ -119,6 +117,7 @@ def main():
         if os.environ.get('E101_API_ONLY') == '1':
             print('  · E101_API_ONLY=1：跳过浏览器界面检查（CI 仅跑静态与 API 部分）')
         else:
+            from playwright.sync_api import sync_playwright
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=CHROMIUM, headless=True, args=['--no-sandbox'])
                 ctx = browser.new_context(viewport={'width': 1440, 'height': 900})
