@@ -174,10 +174,11 @@ def main():
             # 非法日期
             for bad in ('from=bad-date', 'to=2026-99-99', 'from=2026-01-03&to=2026-01-01'):
                 st, je, _ = qapi(bad); eq(st, 400, f'invalid date {bad}: {st} {je}')
-            # 分页
-            T = j['total']; seen = 0; off = 0; prev_ids = None
+            # 分页：查询审计本身是 GET，会被记入审计日志；固定过滤 method=PATCH（j4 已校验 ≥60 条），避免翻页期间新 GET 记录导致页码漂移。
+            page_base = 'status=success&method=PATCH'
+            T = j4['total']; ok(T >= 60, f'stable pagination total {T}'); seen = 0; off = 0; prev_ids = None
             while True:
-                st, pg, _ = qapi(f'limit=3&offset={off}'); eq(st, 200, f'page {off}')
+                st, pg, _ = qapi(f'{page_base}&limit=3&offset={off}'); eq(st, 200, f'page {off}')
                 eq(pg['total'], T, 'same total each page'); eq(pg['offset'], off, 'offset echo'); eq(pg['limit'], 3, 'limit echo')
                 seen += len(pg['entries'])
                 ids = [e.get('requestId') or (str(e.get('at')) + '|' + str(e.get('path'))) for e in pg['entries']]
@@ -188,7 +189,7 @@ def main():
                 ok(off < 2000, 'pagination bounded')
             eq(seen, T, f'walked all pages {seen} == {T}')
             st, p2, _ = qapi('limit=500&offset=-5'); eq(st, 200, 'clamp query'); eq(p2['limit'], 200, 'limit clamped 200'); eq(p2['offset'], 0, 'offset clamped 0')
-            st, last, _ = qapi(f'limit=2&offset={max(0, T-2)}'); eq(len(last['entries']), min(2, T), 'tail page len'); ok(last['hasMore'] is False, 'tail hasMore false')
+            st, last, _ = qapi(f'{page_base}&limit=2&offset={max(0, T-2)}'); eq(len(last['entries']), min(2, T), 'tail page len'); ok(last['hasMore'] is False, 'tail hasMore false')
             # 旧接口兼容 + 未知子路由
             st, legacy, h = japi(srv, 'GET', '/admin/audit?limit=3', cookie=admin); eq(st, 200, 'legacy audit'); eq(legacy.get('limit'), 3, 'legacy limit echo'); ok(len(legacy.get('entries', [])) <= 3 and len(legacy.get('entries', [])) > 0, 'legacy entries'); ok('methods' not in legacy, 'legacy shape kept')
             st, nf, _ = japi(srv, 'GET', '/admin/audit/unknown', cookie=admin); eq(st, 404, 'unknown audit subpath 404')
