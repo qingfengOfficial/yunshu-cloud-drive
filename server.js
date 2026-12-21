@@ -7812,6 +7812,22 @@ async function handleRequest(req, res) {
           if (!referencedVault.has(vid)){ cleanup(); return send(res, 400, { error:'备份包含未引用的保险箱密文：' + vid }); }
         }
       }
+      /* E105：在移动暂存文件前按哈希索引校验内容 SHA-256，拒绝同大小篡改或伪造索引的备份。 */
+      const backupHashIndexRaw = parsed && parsed.hashIndex && typeof parsed.hashIndex === 'object' && !Array.isArray(parsed.hashIndex) ? parsed.hashIndex : {};
+      for (const [rawHash, id] of Object.entries(backupHashIndexRaw)){
+        const rec = newItems[id]; if (!rec || rec.kind === 'folder' || !rec.hasContent || !validId(id)) continue;
+        const match = /^([A-Za-z0-9_-]+):([a-f0-9]{64})$/i.exec(rawHash);
+        const sha = match ? match[2] : (/^([a-f0-9]{64})$/i.test(rawHash) ? rawHash : null);
+        if (!sha) continue;
+        const owner = String(rec.ownerId || 'admin');
+        if (match && match[1] !== owner) continue;
+        const blob = staged.get(id);
+        if (!blob){ cleanup(); return send(res, 400, { error:'备份哈希索引缺少文件内容：' + id }); }
+        let actual = '';
+        try{ actual = hashFileSync(blob.path); }
+        catch(e){ cleanup(); return send(res, 400, { error:'备份文件内容无法校验：' + id }); }
+        if (actual.toLowerCase() !== sha.toLowerCase()){ cleanup(); return send(res, 400, { error:'备份文件内容与哈希索引不一致：' + id }); }
+      }
       let blobCount = 0;
       const stagedBlobDir = path.join(TMP, 'import-blobs-' + Date.now());
       const backupBlobDir = path.join(TMP, 'previous-blobs-' + Date.now());

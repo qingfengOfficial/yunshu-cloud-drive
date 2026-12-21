@@ -1,8 +1,17 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E104 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E105 maintenance)
 
-> This file combines stage announcements from E20 through E104. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E105. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E105 · Whole-database import hash integrity checks: reject same-size tampering/forged-index backups and verify cross-space dedup isolation (2026-12-21)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E105. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Import SHA-256 verification:** before moving staged files into place, `POST /import` walks backup `hashIndex` entries that point to valid files (only entries whose namespace prefix matches the file's space), computes the staged blob's SHA-256 with `hashFileSync()`, and returns 400 "备份文件内容与哈希索引不一致/无法校验" plus staging cleanup when the hash mismatches or cannot be read; existing target data stays intact. Before this fix import only checked sizes and quotas, so same-size content tampering or a forged `hashIndex` was silently accepted and later instant uploads could reuse wrong content.
+- **New E105 self-test:** `tests/e105-import-integrity-check.py` (**4/4 groups**) uploads a real file, waits for the server hash index, downloads a zip via `GET /export`, and rebuilds variants: flip the first blob byte keeping size, forge `hashIndex` to another content hash, and forge another member space's prefix. Asserts the first two return 400 while the target sentinel file/items/hash index stay unchanged; a valid backup imports 200 with identical content, preserved `hashIndex`, and a same-content `/uploads/check` instant-upload hit; the forged cross-space prefix is discarded and the admin file is not deduped inside the member space.
+- **CI:** the new script is the 60th under `tests/` and joins the 4-shard `full-regression` matrix automatically.
+- **Self-tests and boundaries:** E105 **4/4**, E104 **3/3**, and E103 **4/4** passed; the release package was rebuilt and Release assets replaced, main pushed, production reloaded, and read-only probes passed. Legacy backups without `hashIndex` entries or files not yet indexed only get existing size/structure checks; historical version content has no stored hash and is out of scope here; tests ran in isolated single-node environments.
 
 ## E104 · Admin import safety confirmation and post-restore behavior regression: whole-database replacement confirm, English copy fix, and end-to-end token/DAV/TOTP/permission checks (2026-12-21)
 
