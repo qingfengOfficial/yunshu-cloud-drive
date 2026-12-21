@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E106 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E107 maintenance)
 
-> This file combines stage announcements from E20 through E106. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E107. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E107 · Member session revocation after whole-database import: old sessions cannot keep old roles or reach orphaned spaces (2026-12-21)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E107. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Session invalidation:** after a successful whole-database replacement, `POST /import` calls the new `revokeNonAdminSessions()` to revoke all non-admin member sessions in `auth-state.json` (the current admin session is kept), and the response now includes `revokedSessions`. Previously import only cleared in-memory vault unlocks, so old member cookies kept the `record.role` snapshot written at login and deleted members still passed session lookup.
+- **Orphan session cleanup:** `sessionOf()` now deletes and rejects sessions where `userId` is not `admin` and `db.users[userId]` is missing or `enabled === false`, as a second line of defense after account deletion/disable.
+- **New E107 self-test:** `tests/e107-import-session-revoke-check.py` (**4/4 groups**) on isolated temporary servers verifies: importing replaces an old member account and its old session returns 401 while a restored member logs in with the backup password and `revokedSessions=1`; the admin session can still list files and export; restoring the same userId from editor to viewer (legacy backup variant without manifest) invalidates the old session, and logging in again gives viewer role with writes returning 403; removed-account old credentials and wrong passwords return 401, and the old session cannot export.
+- **CI:** the new script is the 62nd under `tests/` and joins the 4-shard `full-regression` matrix automatically.
+- **Self-tests and boundaries:** E107 **4/4**, E106 **4/4**, E105 **4/4**, E104 **3/3**, and E103 **4/4** passed; the release package was rebuilt and Release assets replaced, main pushed, production reloaded, and read-only probes passed. Import still does not change the admin token/password in the config file; members must log in again with credentials from the restored backup.
 
 ## E106 · Backup checksum manifest and version content verification: export records SHA-256/size per archive file, import verifies the manifest, legacy backups stay compatible (2026-12-21)
 

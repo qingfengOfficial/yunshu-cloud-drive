@@ -622,6 +622,10 @@ function sessionOf(req, u){
     const changed=now-Number(record.seen||record.created)>=60000;
     if(changed)record.seen=now;
     const account=record.userId&&record.userId!=='admin'?db.users[record.userId]:null;
+    if(record.userId&&record.userId!=='admin'&&(!account||account.enabled===false)){
+      delete state.sessions[sidKey];
+      return {session:null,changed:true};
+    }
     const displayUser=record.userId==='admin'?(normalizeEmail(CFG.adminEmail)||ADMIN_USER):(account?(account.email||account.username):'');
     return {session:{...record,user:displayUser,sid,sidKey},changed};
   },{writeIf:r=>!!(r&&r.changed)});
@@ -693,6 +697,15 @@ const AUTH_SECRET = authStateTransaction(st=>st.secret);
 function sessionStateKey(sid){ return crypto.createHmac('sha256',AUTH_SECRET).update('session\n'+String(sid)).digest('hex'); }
 function revokeSessionByKey(sidKey){ return authStateTransaction(state=>{const existed=!!state.sessions[sidKey];delete state.sessions[sidKey];return existed;},{writeIf:Boolean}); }
 function revokeSession(sid){ return revokeSessionByKey(sessionStateKey(sid)); }
+function revokeNonAdminSessions(){
+  return authStateTransaction(state=>{
+    let count=0;
+    for(const [key,record] of Object.entries(state.sessions)){
+      if(record && record.userId && record.userId!=='admin'){ delete state.sessions[key]; count++; }
+    }
+    return count;
+  },{writeIf:Boolean});
+}
 function revokeAccountSessions(userId,exceptSidKey=null){
   return authStateTransaction(state=>{let count=0;for(const [key,record] of Object.entries(state.sessions)){if(record.userId===userId&&key!==exceptSidKey){delete state.sessions[key];count++;}}return count;},{writeIf:n=>n>0});
 }
@@ -7986,9 +7999,12 @@ async function handleRequest(req, res) {
       try{ fs.rmSync(backupVersionsDir, { recursive: true, force: true }); }catch(e){}
       try{ fs.rmSync(backupVaultDir, { recursive: true, force: true }); }catch(e){}
       try{ fs.rmSync(stagedVaultDir, { recursive: true, force: true }); }catch(e){}
+      // E107：整库替换账户/密码/角色后撤销全部非管理员成员会话，避免旧会话沿用旧角色或孤儿空间；保留当前管理员会话。
+      let revokedSessions = 0;
+      try{ revokedSessions = revokeNonAdminSessions(); }catch(e){}
       for (const it of Object.values(db.items)) if (it.kind !== 'folder' && it.hasContent) setImmediate(() => indexHash(it.id));
       cleanup();
-      return send(res, 200, { ok: true, imported: Object.keys(db.items).length, blobs: blobCount });
+      return send(res, 200, { ok: true, imported: Object.keys(db.items).length, blobs: blobCount, revokedSessions });
     }
 
     /* ── E64 新建在线文本文档 ───────────────────────── */
