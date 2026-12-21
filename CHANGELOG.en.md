@@ -1,8 +1,19 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E108 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E109 maintenance)
 
-> This file combines stage announcements from E20 through E108. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E109. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E109 · CSRF trusted origins for reverse proxies: add trustedOrigins and fix 403 on cookie writes after Host rewriting (2026-12-21)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E109. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Problem:** a reverse proxy rewrites the request `Host` to an internal address while the browser `Origin`/`Referer` remain the public domain (for example `https://*.app.workbuddy.host`); the original CSRF check compared only `Origin.host === Host`, so cookie-session writes returned 403 `{"error":"CSRF: origin mismatch"}`.
+- **Fix:** new `CFG.trustedOrigins` (default `[]`) and `YUNSHU_TRUSTED_ORIGINS` env (comma-separated); `csrfTrustedHosts()` merges the request Host with trusted origin hosts (full URL or bare hostname, http/https only), and `csrfSourceState()` is shared by `authCsrfAllowed()` and the cookie-write middleware. The distinct `origin mismatch` / `missing same-origin context` errors are preserved, and arbitrary `X-Forwarded-Host` is not trusted.
+- **Deployment:** in a reverse-proxy deployment add `"trustedOrigins": ["https://your-public-domain"]` to `config.json` and restart; same-origin/token/WebDAV checks are otherwise unchanged.
+- **New E109 self-test:** `tests/e109-csrf-trusted-origins-check.py` (**4/4 groups**) verifies 403 without config, POST/PATCH success with public Origin after config, malicious Origin / `Origin:null` + cross-site still 403, no-source + same-origin compatibility, and Referer-only, multiple origins, bare hostname and env config.
+- **CI:** the new script is the 64th under `tests/` and joins the 4-shard `full-regression` matrix automatically.
+- **Self-tests and boundaries:** E109 **4/4**, E108 **4/4**, E107 **4/4**, E106 **4/4**, and E105 **4/4** passed; the release package was rebuilt and Release assets replaced, main pushed, production reloaded, and read-only probes passed. Trusted origins must be configured explicitly rather than inferred from request headers, otherwise direct deployments could be bypassed.
 
 ## E108 · Runtime task and cache cleanup after whole-database import: old download snapshots/zips/resumable uploads no longer survive a restore (2026-12-21)
 

@@ -78,6 +78,7 @@ const DEFAULTS = {
   remoteFetchAllowedHosts: [], // E75 测试/内网场景可显式允许的主机名（默认阻止私网与环回地址）
   webauthnRpId: '',            // E98：可选的固定 WebAuthn RP ID（配置后不再隐含信任请求头推导值）
   webauthnOrigins: [],         // E98：可选的 Passkey 来源白名单（配置后只接受列表内来源）
+  trustedOrigins: [],          // E109：反向代理部署时的外部可信来源（Origin/Referer 主机白名单），如 ["https://drive.example.com"]
 };
 function loadConfig(){
   let c = {}, fromFile = false;
@@ -111,6 +112,7 @@ function loadConfig(){
   if (process.env.YUNSHU_INDEX_FILE) cfg.indexFile = String(process.env.YUNSHU_INDEX_FILE);
   if (process.env.YUNSHU_SEARCH_INDEX_MAX_BYTES) cfg.searchIndexMaxBytes = +process.env.YUNSHU_SEARCH_INDEX_MAX_BYTES;
   if (process.env.YUNSHU_ACTIVITY_MAX_ENTRIES) cfg.activityMaxEntries = +process.env.YUNSHU_ACTIVITY_MAX_ENTRIES;
+  if (process.env.YUNSHU_TRUSTED_ORIGINS) cfg.trustedOrigins = String(process.env.YUNSHU_TRUSTED_ORIGINS).split(',').map(x => x.trim()).filter(Boolean);
   return cfg;
 }
 const CFG = loadConfig();
@@ -889,15 +891,36 @@ function createAccountSession(req,principal,account,requestedDeviceId,options={}
   }
   return {sid,sessionId,deviceId,label,newDevice};
 }
-function authCsrfAllowed(req){
+function csrfTrustedHosts(req){
+  const hosts = new Set();
+  const host = String(req.headers.host || '').trim().toLowerCase();
+  if (host) hosts.add(host);
+  const list = Array.isArray(CFG.trustedOrigins) ? CFG.trustedOrigins : [];
+  for (const raw of list){
+    let v = String(raw || '').trim();
+    if (!v) continue;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) v = 'https://' + v;
+    try{
+      const u = new URL(v);
+      if ((u.protocol === 'http:' || u.protocol === 'https:') && u.host) hosts.add(u.host.toLowerCase());
+    }catch(e){}
+  }
+  return hosts;
+}
+function csrfSourceState(req){
   const host=String(req.headers.host||'').toLowerCase();
   const origin=String(req.headers.origin||'');
   const referer=String(req.headers.referer||'');
+  let sourceHost='';
   try{
-    if(origin&&origin!=='null')return new URL(origin).host.toLowerCase()===host;
-    if(referer)return new URL(referer).host.toLowerCase()===host;
-  }catch(e){return false;}
-  return String(req.headers['sec-fetch-site']||'').toLowerCase()==='same-origin';
+    if(origin&&origin!=='null') sourceHost=new URL(origin).host.toLowerCase();
+    else if(referer) sourceHost=new URL(referer).host.toLowerCase();
+  }catch(e){return 'mismatch';}
+  if(sourceHost) return csrfTrustedHosts(req).has(sourceHost) ? 'ok' : 'mismatch';
+  return String(req.headers['sec-fetch-site']||'').toLowerCase()==='same-origin' ? 'ok' : 'missing';
+}
+function authCsrfAllowed(req){
+  return csrfSourceState(req) === 'ok';
 }
 function currentMemberSession(req,u){
   const s=sessionOf(req,u);
@@ -5483,18 +5506,10 @@ async function handleRequest(req, res) {
   if (['POST','PUT','PATCH','DELETE','MKCOL','MOVE','COPY','PROPPATCH','LOCK','UNLOCK'].includes(req.method) && !(p[0] === 'uploads' && p[2] === 'parts')){
     res.once('finish',()=>auditRecord({ actor:useAppToken ? ('token:' + appToken.rec.name) : (sess ? sess.user : 'token'), method:req.method, path:u.pathname, status:res.statusCode, ip:(req.socket && req.socket.remoteAddress) || '?' }));
   }
-  /* 仅会话 Cookie 认证的写操作：校验 Origin，防 CSRF */
+  /* 仅会话 Cookie 认证的写操作：校验 Origin/Referer，防 CSRF；E109 支持显式 trustedOrigins 适配改写 Host 的反向代理 */
   if (!tokenOk && effSess && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)){
-    const origin = String(req.headers.origin || '');
-    const referer = String(req.headers.referer || '');
-    const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
-    let sourceHost = '';
-    try{ sourceHost = origin && origin !== 'null' ? new URL(origin).host : (referer ? new URL(referer).host : ''); }catch (e){}
-    if (sourceHost){
-      if (sourceHost !== String(req.headers.host || '')) return send(res, 403, { error: 'CSRF: origin mismatch' });
-    }else if (fetchSite !== 'same-origin'){
-      return send(res, 403, { error: 'CSRF: missing same-origin context' });
-    }
+    const csrf = csrfSourceState(req);
+    if (csrf !== 'ok') return send(res, 403, { error: csrf === 'missing' ? 'CSRF: missing same-origin context' : 'CSRF: origin mismatch' });
   }
   /* JSON 体端点只接受 application/json（挡住表单 CSRF 与误用） */
   const wantsJson = ((req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') && p[0] === 'transfer') || ((req.method === 'POST' || req.method === 'PATCH') &&

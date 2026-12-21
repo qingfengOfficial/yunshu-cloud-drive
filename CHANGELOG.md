@@ -1,8 +1,19 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E108 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E109 维护）
 
-> 本文件合并 E20 至 E108 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E109 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E109 · 反向代理可信来源 CSRF 适配：新增 trustedOrigins，修复改写 Host 后 Cookie 写请求 403（2026-12-21）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E109。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **问题：** 反向代理把公网请求的 `Host` 改写成内部地址，但浏览器 `Origin`/`Referer` 仍为公网域名（例如 `https://*.app.workbuddy.host`），原 CSRF 校验只比较 `Origin.host === Host`，导致 Cookie 会话写请求返回 403 `{"error":"CSRF: origin mismatch"}`。
+- **修复：** 新增 `CFG.trustedOrigins`（默认 `[]`）与 `YUNSHU_TRUSTED_ORIGINS` 环境变量（逗号分隔）；`csrfTrustedHosts()` 合并请求 Host 与可信来源主机（支持完整 URL 或裸主机名，仅接受 http/https），`csrfSourceState()` 统一判定 Origin/Referer 与 Host/可信来源，`authCsrfAllowed()` 和 Cookie 写中间件共用。仍保留 `origin mismatch` / `missing same-origin context` 错误区分，不信任任意 `X-Forwarded-Host`。
+- **部署方式：** 在反向代理部署的 `config.json` 增加 `"trustedOrigins": ["https://你的公网域名"]` 后重启；其他同源/令牌/WebDAV 校验不变。
+- **新增 E109 自测：** `tests/e109-csrf-trusted-origins-check.py`（**4/4 组**）验证未配置时 403、配置后公网 Origin 的 POST/PATCH 写成功、恶意 Origin/`Origin:null`+跨站仍 403、无来源+same-origin 兼容、仅 Referer、多来源、裸主机名与 env 配置生效。
+- **CI：** 新脚本成为 `tests/` 第 64 个脚本，自动进入 4 分片 `full-regression` 矩阵。
+- **自测与边界：** E109 **4/4**、E108 **4/4**、E107 **4/4**、E106 **4/4**、E105 **4/4** 等通过；重建发布包并替换 Release 资产、推送 main、生产重载后只读探针通过。可信来源必须显式配置，不能靠请求头自动推导，否则直连部署可被绕过。
 
 ## E108 · 整库导入后清理运行时任务与缓存：旧下载快照/打包/断点上传不再跨恢复残留（2026-12-21）
 
