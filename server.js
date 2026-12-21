@@ -697,6 +697,53 @@ const AUTH_SECRET = authStateTransaction(st=>st.secret);
 function sessionStateKey(sid){ return crypto.createHmac('sha256',AUTH_SECRET).update('session\n'+String(sid)).digest('hex'); }
 function revokeSessionByKey(sidKey){ return authStateTransaction(state=>{const existed=!!state.sessions[sidKey];delete state.sessions[sidKey];return existed;},{writeIf:Boolean}); }
 function revokeSession(sid){ return revokeSessionByKey(sessionStateKey(sid)); }
+function cleanupImportRuntimeState(){
+  const cleared = { uploads:0, downloadJobs:0, zipJobs:0, davLocks:0, remoteJobs:0 };
+  // 断点上传：删除 TMP 中的 manifest 与对应分片，旧上传不能跨整库导入继续。
+  try{
+    const names = fs.existsSync(TMP) ? fs.readdirSync(TMP) : [];
+    const uploadIds = new Set();
+    for (const n of names){
+      if (n.endsWith('.upload.json')){
+        uploadIds.add(n.slice(0, -'.upload.json'.length));
+        try{ fs.unlinkSync(path.join(TMP, n)); cleared.uploads++; }catch(e){}
+      }
+    }
+    for (const n of names){
+      const m = /^(.+)\.part\.\d+$/.exec(n);
+      if (m && uploadIds.has(m[1])){ try{ fs.unlinkSync(path.join(TMP, n)); }catch(e){} }
+    }
+  }catch(e){}
+  uploads.clear();
+  // 下载队列：标记取消阻止异步准备重新落盘，销毁活动响应，删除快照与持久化清单。
+  cleared.downloadJobs = downloadJobs.size;
+  for (const job of downloadJobs.values()){ try{ job.status = 'cancelled'; job.updated = Date.now(); }catch(e){} }
+  for (const set of activeDownloadResponses.values()) for (const r of set){ try{ r.destroy(); }catch(e){} }
+  activeDownloadResponses.clear(); activeDownloadPreparations.clear();
+  for (const id of [...downloadJobs.keys()]){
+    try{ fs.unlinkSync(downloadPayloadPath(id)); }catch(e){}
+    try{ fs.unlinkSync(downloadPayloadPath(id) + '.tmp'); }catch(e){}
+  }
+  downloadJobs.clear();
+  try{ fs.rmSync(DOWNLOAD_JOBS_FILE, { force:true }); }catch(e){}
+  // 打包任务
+  cleared.zipJobs = zipJobs.size;
+  zipJobs.clear();
+  try{ fs.rmSync(ZIP_JOBS_FILE, { force:true }); }catch(e){}
+  // WebDAV 锁与远端下载运行标记
+  cleared.davLocks = davLocks.size;
+  davLocks.clear();
+  try{ persistDavLocks(); }catch(e){}
+  for (const ctl of remoteAborts.values()){
+    try{
+      ctl.aborted = true; ctl.paused = false;
+      for (const rq of ctl.reqSet) { try{ rq.destroy(); }catch(e){} }
+      cleared.remoteJobs++;
+    }catch(e){}
+  }
+  e62DupCache = null;
+  return cleared;
+}
 function revokeNonAdminSessions(){
   return authStateTransaction(state=>{
     let count=0;
@@ -7999,12 +8046,15 @@ async function handleRequest(req, res) {
       try{ fs.rmSync(backupVersionsDir, { recursive: true, force: true }); }catch(e){}
       try{ fs.rmSync(backupVaultDir, { recursive: true, force: true }); }catch(e){}
       try{ fs.rmSync(stagedVaultDir, { recursive: true, force: true }); }catch(e){}
+      // E108：整库替换后清理旧下载快照/打包任务/断点上传/DAV 锁/远端运行标记，避免恢复后仍可访问旧数据或残留旧任务。
+      let clearedRuntime = { uploads:0, downloadJobs:0, zipJobs:0, davLocks:0, remoteJobs:0 };
+      try{ clearedRuntime = cleanupImportRuntimeState(); }catch(e){}
       // E107：整库替换账户/密码/角色后撤销全部非管理员成员会话，避免旧会话沿用旧角色或孤儿空间；保留当前管理员会话。
       let revokedSessions = 0;
       try{ revokedSessions = revokeNonAdminSessions(); }catch(e){}
       for (const it of Object.values(db.items)) if (it.kind !== 'folder' && it.hasContent) setImmediate(() => indexHash(it.id));
       cleanup();
-      return send(res, 200, { ok: true, imported: Object.keys(db.items).length, blobs: blobCount, revokedSessions });
+      return send(res, 200, { ok: true, imported: Object.keys(db.items).length, blobs: blobCount, revokedSessions, clearedRuntime });
     }
 
     /* ── E64 新建在线文本文档 ───────────────────────── */

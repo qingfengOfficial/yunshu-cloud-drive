@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E107 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E108 maintenance)
 
-> This file combines stage announcements from E20 through E107. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E108. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E108 · Runtime task and cache cleanup after whole-database import: old download snapshots/zips/resumable uploads no longer survive a restore (2026-12-21)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E108. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Runtime cleanup:** after a successful `POST /import`, the new `cleanupImportRuntimeState()` deletes every `*.upload.json` and matching `*.part.*` under TMP and clears `uploads`; marks old download jobs cancelled, destroys active download responses, deletes `tmp/download-*.payload` and `download-jobs.json`, and clears `downloadJobs`; clears `zipJobs` and `zip-jobs.json`; clears and persists `davLocks`; marks running remote-download controllers aborted and destroys their requests; clears `e62DupCache`. The response adds a `clearedRuntime` count.
+- **Bug fixed:** previously whole-database import only replaced db/blobs/versions/vault and cleared the in-memory vault; old download snapshots could still be read with the original job id, and old zip jobs, resumable-upload temp files and locks survived across the restore.
+- **New E108 self-test:** `tests/e108-import-runtime-state-check.py` (**4/4 groups**) on isolated temporary servers verifies: create a ready download snapshot before import and read old content, then after import the old download job returns 404 with payload and `download-jobs.json` deleted; old upload manifest/parts are deleted and old complete returns 404; old zip job returns 404 with `zip-jobs.json` deleted; after import only the restored file is listed, no upload temp files remain, and a new download of the restored file returns the correct bytes.
+- **CI:** the new script is the 63rd under `tests/` and joins the 4-shard `full-regression` matrix automatically.
+- **Self-tests and boundaries:** E108 **4/4**, E107 **4/4**, E106 **4/4**, E105 **4/4**, E104 **3/3**, and E103 **4/4** passed; the release package was rebuilt and Release assets replaced, main pushed, production reloaded, and read-only probes passed. In-flight network transfers are aborted and must be restarted; post-import member session revocation still follows E107.
 
 ## E107 · Member session revocation after whole-database import: old sessions cannot keep old roles or reach orphaned spaces (2026-12-21)
 
