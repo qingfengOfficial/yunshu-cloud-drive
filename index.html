@@ -8534,6 +8534,30 @@ const _renderList16 = renderList;
 renderList = function(){ DB.forEach(e16Bind); _renderList16(); setTimeout(e16Pump, 350); };
 
 /* ── 5. 增量拉取（替代全量对比） ───────────────────── */
+/* E112：拉取合并时，本地仍持有待重试/暂停上传的 Blob（blob:）或运行时上传控制态时，
+   不能把 DB 项直接替换成服务端对象，否则会丢失本地 blobUrl/_e16Ctl/_uploadId，导致重试上传旧内容或卡住。 */
+function e14KeepLocalPending(old){
+  if (!old) return false;
+  const localBlob = typeof old.blobUrl === 'string' && old.blobUrl.startsWith('blob:');
+  const ctl = old._e16Ctl;
+  const active = !!(ctl && !ctl.cancelled && !ctl.done);
+  return localBlob || active || !!old._e43Restored;
+}
+function e14MergePulled(incoming, prevMap){
+  const old = (prevMap && prevMap.get(incoming.id)) || byId(incoming.id);
+  if (old && e14KeepLocalPending(old)){
+    const keepBlob = old.blobUrl;
+    Object.assign(old, incoming);
+    if (keepBlob !== undefined) old.blobUrl = keepBlob; else delete old.blobUrl;
+    if (incoming.hasThumb) thumbCache.set(incoming.id, e14Thumb(incoming.id));
+    e14Bind(old);
+    return old;
+  }
+  if (incoming.kind !== 'folder' && incoming.hasContent) incoming.blobUrl = e10Content(incoming.id);
+  if (incoming.hasThumb) thumbCache.set(incoming.id, e14Thumb(incoming.id));
+  e14Bind(incoming);
+  return incoming;
+}
 e10Pull = async function(){
   if (!E10.base || e10Busy || document.hidden) return;
   const ae = document.activeElement;
@@ -8548,21 +8572,20 @@ e10Pull = async function(){
     if (!list.length && !gone.length && !(r && r.reset === true)) return;
     if (r && r.reset === true){
       // A compacted tombstone cursor requires authoritative replacement, not a merge.
+      // E112：权威替换时仍保留本地待传上传的同一对象、blobUrl 与运行时控制态。
+      const prev = new Map(DB.map(x => [x.id, x]));
       const keep = new Set(list.map(x => x.id));
       DB.length = 0;
       for (const key of [...thumbCache.keys()]) if (!keep.has(key)) thumbCache.delete(key);
       list.forEach(x => {
-        if (x.kind !== 'folder' && x.hasContent) x.blobUrl = e10Content(x.id);
-        if (x.hasThumb) thumbCache.set(x.id, e14Thumb(x.id));
-        e14Bind(x); DB.push(x);
+        const rec = e14MergePulled(x, prev);
+        DB.push(rec);
       });
     }else{
       list.forEach(x => {
-        if (x.kind !== 'folder' && x.hasContent) x.blobUrl = e10Content(x.id);
-        if (x.hasThumb) thumbCache.set(x.id, e14Thumb(x.id));
-        e14Bind(x);
-        const i = DB.findIndex(y => y.id === x.id);
-        if (i >= 0) DB[i] = x; else DB.push(x);
+        const rec = e14MergePulled(x, null);
+        const i = DB.findIndex(y => y.id === rec.id);
+        if (i >= 0) DB[i] = rec; else DB.push(rec);
       });
       gone.forEach(id => {
         const i = DB.findIndex(y => y.id === id);
@@ -9521,6 +9544,8 @@ e10Upload = async function(x){
     }
     e16Set(conflict ? 'online' : (e16Retryable(e) ? 'offline' : 'degraded'), e);
     throw e;
+  }finally{
+    ctl.done = true;
   }
 };
 
