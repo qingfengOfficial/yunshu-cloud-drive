@@ -58,52 +58,58 @@ def main():
             for kw in ['云枢网盘', 'v2.0.0 最终版发布说明', 'E88', '传输中心 3.0', '市场对标', '夸克网盘', '阿里云盘', 'Nextcloud', 'Cloudreve', '验证、交付与升级', '公开资料与引用链接', '边界与已知限制']:
                 ok(kw in txt, 'PDF 缺少: ' + kw)
             ok('http' not in land, 'landing 不应出现 http')
-            # 外部 SHA256SUMS + zip
-            rel = ROOT / 'docs' / 'releases'
-            sums = list(rel.glob('yunshu-drive-v2.0.0-final-*.zip.sha256'))
-            ok(len(sums) == 1, f'源码包 sha256 文件数量: {len(sums)}')
-            zips = list(rel.glob('yunshu-drive-v2.0.0-final-*.zip'))
-            ok(len(zips) == 1, f'源码包数量: {len(zips)}')
-            zp = zips[0]; ok(sums[0].stem == zp.name, 'sha256 文件名与 zip 不一致')
-            recorded = sums[0].read_text().strip().split()[0]
-            eq(recorded, sha(zp.read_bytes()), '外层 SHA256SUMS 与源码包哈希不一致')
-            ok(zp.stat().st_size > 200000 and zp.stat().st_size < 25 * 1024 * 1024, '源码包体积异常')
-            with zipfile.ZipFile(zp) as z:
-                names = set(z.namelist())
-                for req in ['server.js', 'index.html', 'landing.html', 'sw.js', 'README.md', 'README.en.md', 'CHANGELOG.md', 'CHANGELOG.en.md', 'LICENSE', 'NOTICE', 'RELEASE_NOTES.md', 'manifest.json', 'SHA256SUMS.txt', 'config.example.account.json', 'config.example.public.json', 'tools/e42-data-guard.js', 'tests/e88-final-release-check.py', 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf', 'docs/assets/showcase-transfer.png', 'start-account.sh', 'start-public.sh', 'start-both.sh', 'ensure-up.sh']:
-                    ok(req in names, '源码包缺少: ' + req)
-                for bad in ['config.json', 'config.account.json', 'config.public.json', 'data/', 'data-public/', 'logs/', 'e42-backups/', 'deploy/', '.tasks/', '__pycache__', '.tmp', 'docs/releases/']:
-                    bad_hits = [n for n in names if n == bad or n.startswith(bad)]
-                    ok(not bad_hits, f'源码包含不应打包内容 {bad}: {bad_hits[:3]}')
-                # 包内配置样例不含敏感值
-                for cf in ['config.example.account.json', 'config.example.public.json']:
-                    c = json.loads(z.read(cf))
-                    for k in ['token', 'emailApiKey', 'turnstileSecretKey', 'adminEmail', 'turnstileSiteKey']:
-                        ok(not c.get(k), f'{cf} 敏感字段 {k} 未清空')
-                manifest = json.loads(z.read('manifest.json'))
-                eq(manifest['version'], '2.0.0', 'manifest version'); eq(manifest['baseline'], 'E88', 'manifest baseline')
-                eq(manifest['edition'], 'Final', 'manifest edition')
-                ok('yunshu-drive-v2.0.0-final' in manifest['package'], 'manifest package')
-                notes = z.read('RELEASE_NOTES.md').decode('utf-8')
-                for kw in ['v2.0.0 最终版', 'E88', '传输中心 3.0', '边界']:
-                    ok(kw in notes, '包内 RELEASE_NOTES 缺少: ' + kw)
-                # 逐文件哈希对版：包内 SHA256SUMS 每一项 == zip 条目 == 工作副本
-                inner = {}
-                for line in z.read('SHA256SUMS.txt').decode('utf-8').splitlines():
-                    if not line.strip(): continue
-                    h, name = line.split(None, 1); inner[name.strip()] = h
-                ok(len(inner) >= 50, f'包内 SHA256SUMS 条目过少: {len(inner)}')
-                generated = {'RELEASE_NOTES.md', 'manifest.json', 'config.example.account.json', 'config.example.public.json'}
-                for name, h in inner.items():
-                    ok(name in names, 'SHA256SUMS 条目不在 zip: ' + name)
-                    eq(sha(z.read(name)), h, 'zip 内文件与 SHA256SUMS 不符: ' + name)
-                    if name not in generated:
-                        rootp = ROOT / name
-                        ok(rootp.exists(), '工作副本缺少包内文件: ' + name)
-                        eq(sha(rootp.read_bytes()), h, '工作副本与源码包不一致（包旧于源码）: ' + name)
-                # 源码核心文件必须一致
-                for core in ['server.js', 'index.html', 'landing.html', 'sw.js']:
-                    ok(core in inner, '核心文件未列入 SHA256SUMS: ' + core)
+            sums = list((ROOT / 'docs' / 'releases').glob('yunshu-drive-v2.0.0-final-*.zip.sha256'))
+            zips = list((ROOT / 'docs' / 'releases').glob('yunshu-drive-v2.0.0-final-*.zip'))
+            # 仓库检出（如 CI）不含发布 zip/sha 资产，此时跳过外部源码包核对；本地有包时仍逐文件哈希对版。
+            if sums or zips:
+                # 外部 SHA256SUMS + zip
+                rel = ROOT / 'docs' / 'releases'
+                sums = list(rel.glob('yunshu-drive-v2.0.0-final-*.zip.sha256'))
+                ok(len(sums) == 1, f'源码包 sha256 文件数量: {len(sums)}')
+                zips = list(rel.glob('yunshu-drive-v2.0.0-final-*.zip'))
+                ok(len(zips) == 1, f'源码包数量: {len(zips)}')
+                zp = zips[0]; ok(sums[0].stem == zp.name, 'sha256 文件名与 zip 不一致')
+                recorded = sums[0].read_text().strip().split()[0]
+                eq(recorded, sha(zp.read_bytes()), '外层 SHA256SUMS 与源码包哈希不一致')
+                ok(zp.stat().st_size > 200000 and zp.stat().st_size < 25 * 1024 * 1024, '源码包体积异常')
+                with zipfile.ZipFile(zp) as z:
+                    names = set(z.namelist())
+                    for req in ['server.js', 'index.html', 'landing.html', 'sw.js', 'README.md', 'README.en.md', 'CHANGELOG.md', 'CHANGELOG.en.md', 'LICENSE', 'NOTICE', 'RELEASE_NOTES.md', 'manifest.json', 'SHA256SUMS.txt', 'config.example.account.json', 'config.example.public.json', 'tools/e42-data-guard.js', 'tests/e88-final-release-check.py', 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf', 'docs/assets/showcase-transfer.png', 'start-account.sh', 'start-public.sh', 'start-both.sh', 'ensure-up.sh']:
+                        ok(req in names, '源码包缺少: ' + req)
+                    for bad in ['config.json', 'config.account.json', 'config.public.json', 'data/', 'data-public/', 'logs/', 'e42-backups/', 'deploy/', '.tasks/', '__pycache__', '.tmp', 'docs/releases/']:
+                        bad_hits = [n for n in names if n == bad or n.startswith(bad)]
+                        ok(not bad_hits, f'源码包含不应打包内容 {bad}: {bad_hits[:3]}')
+                    # 包内配置样例不含敏感值
+                    for cf in ['config.example.account.json', 'config.example.public.json']:
+                        c = json.loads(z.read(cf))
+                        for k in ['token', 'emailApiKey', 'turnstileSecretKey', 'adminEmail', 'turnstileSiteKey']:
+                            ok(not c.get(k), f'{cf} 敏感字段 {k} 未清空')
+                    manifest = json.loads(z.read('manifest.json'))
+                    eq(manifest['version'], '2.0.0', 'manifest version'); eq(manifest['baseline'], 'E88', 'manifest baseline')
+                    eq(manifest['edition'], 'Final', 'manifest edition')
+                    ok('yunshu-drive-v2.0.0-final' in manifest['package'], 'manifest package')
+                    notes = z.read('RELEASE_NOTES.md').decode('utf-8')
+                    for kw in ['v2.0.0 最终版', 'E88', '传输中心 3.0', '边界']:
+                        ok(kw in notes, '包内 RELEASE_NOTES 缺少: ' + kw)
+                    # 逐文件哈希对版：包内 SHA256SUMS 每一项 == zip 条目 == 工作副本
+                    inner = {}
+                    for line in z.read('SHA256SUMS.txt').decode('utf-8').splitlines():
+                        if not line.strip(): continue
+                        h, name = line.split(None, 1); inner[name.strip()] = h
+                    ok(len(inner) >= 50, f'包内 SHA256SUMS 条目过少: {len(inner)}')
+                    generated = {'RELEASE_NOTES.md', 'manifest.json', 'config.example.account.json', 'config.example.public.json'}
+                    for name, h in inner.items():
+                        ok(name in names, 'SHA256SUMS 条目不在 zip: ' + name)
+                        eq(sha(z.read(name)), h, 'zip 内文件与 SHA256SUMS 不符: ' + name)
+                        if name not in generated:
+                            rootp = ROOT / name
+                            ok(rootp.exists(), '工作副本缺少包内文件: ' + name)
+                            eq(sha(rootp.read_bytes()), h, '工作副本与源码包不一致（包旧于源码）: ' + name)
+                    # 源码核心文件必须一致
+                    for core in ['server.js', 'index.html', 'landing.html', 'sw.js']:
+                        ok(core in inner, '核心文件未列入 SHA256SUMS: ' + core)
+            else:
+                print('  · 未发现 docs/releases 源码包，跳过外部包哈希对版（CI checkout 模式）')
         test('E88-A 最终版静态：release 元数据、官网最终版标识、README/CHANGELOG、PDF 与源码包逐文件哈希对版 + 敏感/生产文件排除', t_static)
 
         def t_health():
