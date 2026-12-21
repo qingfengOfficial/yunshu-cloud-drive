@@ -6926,7 +6926,13 @@ async function e10Fetch(path, opt = {}){
 }
 const e10Enc = encodeURIComponent;
 const e10Content = id => E10.base + '/files/' + e10Enc(id) + '/content' + (E10.token ? '?token=' + e10Enc(E10.token) : '');
-const e10Clean = x => { const r = { ...x }; delete r.blobUrl; return r; };
+/* E111：同步载荷/快照必须剔除本地运行时字段（blobUrl、_e16Ctl、_uploadId 等），
+   否则上传/暂停/重试过程中字段变化会被误判为元数据修改并触发并发 PATCH。 */
+const e10Clean = x => {
+  const r = {};
+  for (const k of Object.keys(x || {})) if (k !== 'blobUrl' && !k.startsWith('_')) r[k] = x[k];
+  return r;
+};
 const e10Depth = id => { let d = 0, c = byId(id); while (c && c.parent && c.parent !== 'root' && d < 40){ d++; c = byId(c.parent); } return d; };
 
 /* ── E101：真实分享缓存（供卷首/卷宗/文件夹统计使用，不从旧演示 shared 字段推算） ── */
@@ -8459,8 +8465,12 @@ e10Fetch = async function(path, opt = {}){
   const rv = r.headers && r.headers.get && r.headers.get('X-Yunshu-Rev');
   if (rv && /^\d+$/.test(rv)) e14Rev = +rv;      // 与响应体同快照，可安全作游标
   if (!r.ok){
+    let payload = null;
+    try{ payload = await r.clone().json(); }catch(err){}
     const e = new Error('HTTP ' + r.status);
     e.e10Status = r.status;
+    e.status = r.status;
+    e.data = payload;
     e.e10Net = r.status === 408 || r.status === 429 || r.status >= 500;
     throw e;
   }
@@ -9107,6 +9117,11 @@ window.addEventListener('offline', () => { if (E10.base) e16Set('offline'); });
 
 /* ── 3. 全部同步操作改走 e16Fetch（保持幂等语义） ───── */
 const _e10Sync16 = e10Sync;
+function e16ApplySaved(x, saved){
+  if (!x || !saved || typeof saved !== 'object') return;
+  if (saved.etag) x.etag = saved.etag;
+  if (saved.revision !== undefined) x.revision = saved.revision;
+}
 e10Sync = async function(){
   if (!E10.base) return;
   if (e10Busy){ e10Dirty = true; return; }
@@ -9123,24 +9138,49 @@ e10Sync = async function(){
       const x = byId(id);
       try{
         if (op === 'add' && x){
-          await e16Fetch('/files', { method:'POST', json:e10Clean(x) });
+          const saved = await e16Fetch('/files', { method:'POST', json:e10Clean(x) });
+          e16ApplySaved(x, saved);
           if (x.blobUrl && x.kind !== 'folder') await e10Upload(x);
-        }else if (op === 'upd' && x) await e16Fetch('/files/' + e10Enc(id), { method:'PATCH', json:e10Clean(x) });
-        else if (op === 'del') await e16Fetch('/files/' + e10Enc(id), { method:'DELETE' });
-        if (op === 'del') e10Snap.delete(id); else if (x) e10Snap.set(id, cur.get(id));
+        }else if (op === 'upd' && x){
+          const saved = await e16Fetch('/files/' + e10Enc(id), {
+            method:'PATCH', json:e10Clean(x), headers:x.etag ? { 'If-Match':x.etag } : {},
+          });
+          e16ApplySaved(x, saved);
+        }else if (op === 'del') await e16Fetch('/files/' + e10Enc(id), { method:'DELETE' });
+        if (op === 'del') e10Snap.delete(id);
+        else if (x) e10Snap.set(id, JSON.stringify(e10Clean(x)));
       }catch(err){
         const status = err && err.e10Status;
+        if (status === 409 && err.data && err.data.code === 'SYNC_CONFLICT' && x){
+          const current = err.data.current, conflict = err.data.conflictCopy;
+          if (current){
+            Object.assign(x, current);
+            if (current.hasContent) x.blobUrl = e10Content(id); else delete x.blobUrl;
+          }
+          if (conflict && !byId(conflict.id)){
+            if (conflict.hasContent) conflict.blobUrl = e10Content(conflict.id);
+            DB.push(conflict);
+            e10Snap.set(conflict.id, JSON.stringify(e10Clean(conflict)));
+          }
+          e10Snap.set(id, JSON.stringify(e10Clean(x)));
+          needRender = true;
+          toast('检测到多设备同时修改，已保留「' + ((conflict && conflict.name) || '冲突副本') + '」，请核对后整理');
+          continue;
+        }
         if (status === 413 && x){
-          DB.splice(DB.indexOf(x), 1); e10Snap.delete(id); needRender = true;
+          const idx = DB.indexOf(x); if (idx >= 0) DB.splice(idx, 1);
+          e10Snap.delete(id); needRender = true;
           toast('空间不足或文件过大，已取消：' + x.name);
           continue;
         }
         if (status === 404 && op === 'upd' && x){
-          await e16Fetch('/files', { method:'POST', json:e10Clean(x) });
-          e10Snap.set(id, cur.get(id)); continue;
+          const saved = await e16Fetch('/files', { method:'POST', json:e10Clean(x) });
+          e16ApplySaved(x, saved);
+          e10Snap.set(id, JSON.stringify(e10Clean(x))); continue;
         }
         if (status >= 400 && status < 500 && status !== 401 && status !== 429){
-          e10Snap.set(id, cur.get(id)); continue;    // 其它 4xx：跳过，避免死循环
+          if (byId(id)) e10Snap.set(id, cur.get(id)); else e10Snap.delete(id);
+          continue;                                  // 其它 4xx：跳过，避免死循环
         }
         throw err;                                   // 网络/5xx：向上，触发自动重连后的补推
       }
@@ -9364,8 +9404,13 @@ e10Upload = async function(x){
     const sha = await e16Sha256(blob);
     if (sha){
       try{
-        const hit = await e16Fetch('/uploads/check', { method:'POST', json:{ sha256: sha, size: blob.size, targetId: x.id } });
+        const hit = await e16Fetch('/uploads/check', { method:'POST',
+          headers:x.etag ? { 'If-Match':x.etag } : {},
+          json:{ sha256: sha, size: blob.size, targetId: x.id } });
         if (hit && hit.deduped){
+          e16ApplySaved(x, hit);
+          x.hasContent = true; x.size = blob.size; x.modified = new Date().toISOString();
+          if (e10Snap.has(x.id)) e10Snap.set(x.id, JSON.stringify(e10Clean(x)));
           setPct(100, '已同步（秒传）');
           if (el){ el.classList.add('done'); el.dataset.e13sync = 'done'; }
           const d = $('#syncDot');
@@ -9373,14 +9418,20 @@ e10Upload = async function(x){
           e16Set('online');
           return;
         }
-      }catch(e){ /* 探测失败：降级为正常上传 */ }
+      }catch(e){
+        // 409 冲突/回收站/隔离、413 配额与 401 鉴权必须显式处理，不能降级成普通上传掩盖冲突。
+        if (e && (e.e10Status === 409 || e.e10Status === 413 || e.e10Status === 401)) throw e;
+        /* 其它探测失败：降级为正常上传 */
+      }
     }
 
     /* 分片上传（可续传）：512KB 一片，慢速隧道下每片几秒完成，进度与速率都来自真实回执 */
     await gate();
     const CH = 512 * 1024, n = Math.max(1, Math.ceil(blob.size / CH));
     const fingerprint = sha || [blob.size, blob.type || x.mime || '', x.name || '', x.modified || ''].join(':');
-    const up = await e16Fetch('/files/' + e10Enc(x.id) + '/uploads', { method:'POST', json:{ size: blob.size, parts: n, partSize: CH, mime: x.mime || blob.type, fingerprint } });
+    const up = await e16Fetch('/files/' + e10Enc(x.id) + '/uploads', { method:'POST',
+      headers:x.etag ? { 'If-Match':x.etag } : {},
+      json:{ size: blob.size, parts: n, partSize: CH, mime: x.mime || blob.type, fingerprint } });
     const uploadId = up.uploadId;
     x._uploadId = uploadId;
     let done = 0, runBytes = 0;
@@ -9433,7 +9484,10 @@ e10Upload = async function(x){
     const lanes = Math.min(Math.max(1, Math.min(6, lanesCfg)), Math.max(1, order.length));
     await Promise.all(Array.from({ length: lanes }, worker));
     await gate();
-    await e16Fetch('/uploads/' + e10Enc(uploadId) + '/complete', { method:'POST', json:{} });
+    const comp = await e16Fetch('/uploads/' + e10Enc(uploadId) + '/complete', { method:'POST', json:{} });
+    e16ApplySaved(x, comp);
+    x.hasContent = true; x.size = blob.size; x.modified = new Date().toISOString();
+    if (e10Snap.has(x.id)) e10Snap.set(x.id, JSON.stringify(e10Clean(x)));
     for (let i = 0; i < n; i++) delete e16Parts[e16PartKey(uploadId, i)];
     e16PartsSave(e16Parts);
     x._uploadId = null;
@@ -9444,10 +9498,20 @@ e10Upload = async function(x){
     e16Set('online');
   }catch(e){
     if (ctl.cancelled || (e && e.e16Cancelled)) return;
-    if (lab) lab.textContent = e16Retryable(e) ? '已暂停，可重试续传' : '同步失败';
+    const conflict = !!(e && e.e10Status === 409 && e.data && e.data.code === 'UPLOAD_CONFLICT');
+    if (lab) lab.textContent = conflict ? '云端已更新，请重试' : (e16Retryable(e) ? '已暂停，可重试续传' : '同步失败');
     if (el) el.dataset.e13sync = 'failed';
-    // 新建文件上传失败时不要留下一个打不开的空占位；已有文件重传失败则保留原内容。
-    if (!x.hasContent){
+    if (conflict && e.data.current){
+      Object.assign(x, e.data.current);
+      x.etag = e.data.current.etag || x.etag;
+      if (e.data.current.revision !== undefined) x.revision = e.data.current.revision;
+      if (e10Snap.has(x.id)) e10Snap.set(x.id, JSON.stringify(e10Clean(x)));
+      render();
+      toast('云端文件已被其他设备修改，已刷新版本信息，请确认后重试');
+    }
+    // 新建文件上传失败时不要留下一个打不开的空占位；已有文件重传失败、409 冲突/回收站则保留。
+    const keepServer = e && e.e10Status === 409;
+    if (!x.hasContent && !keepServer){
       try{
         const idx = DB.indexOf(x);
         if (idx >= 0) DB.splice(idx, 1);
@@ -9455,7 +9519,7 @@ e10Upload = async function(x){
         await e16Fetch('/files/' + e10Enc(x.id), { method:'DELETE' }).catch(() => {});
       }catch(e2){}
     }
-    e16Set(e16Retryable(e) ? 'offline' : 'degraded', e);
+    e16Set(conflict ? 'online' : (e16Retryable(e) ? 'offline' : 'degraded'), e);
     throw e;
   }
 };

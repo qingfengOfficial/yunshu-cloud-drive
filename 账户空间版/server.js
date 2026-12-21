@@ -8701,6 +8701,8 @@ async function handleRequest(req, res) {
       if (!itemOwnedBy(db.items[target], ownerId) || db.items[target].kind === 'folder') return send(res, 404, { error: 'target item not found' });
       if (db.items[target].trashed) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
       if (db.items[target].quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
+      const expectedTag = String(req.headers['if-match'] || '').trim();
+      if (expectedTag && !ifMatchForItem(expectedTag, db.items[target])) return send(res, 409, { error: '秒传前文件已被其他设备修改', code: 'UPLOAD_CONFLICT', current: pub(db.items[target]) });
       const src = hashLookup(ownerId, sha);
       const srcFile = src ? path.join(BLOBS, safe(src)) : null;
       if (!src || !fs.existsSync(srcFile)){
@@ -8725,7 +8727,8 @@ async function handleRequest(req, res) {
       db.items[target]._rev = bumpRevision(ownerId);
       db.hashIndex[hashKey(ownerId, sha)] = target; // 哈希命中仅限当前个人空间
       save();
-      return send(res, 200, { deduped: true, from: src, size: st.size });
+      res.setHeader('ETag', itemEtag(db.items[target]));
+      return send(res, 200, { deduped: true, from: src, size: st.size, revision: db.items[target]._rev, etag: itemEtag(db.items[target]) });
     }
     if (p[0] === 'uploads' && p[1]){
       if (!validId(p[1])) return send(res, 400, { error: 'bad upload id' });
