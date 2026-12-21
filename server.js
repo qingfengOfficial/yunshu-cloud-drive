@@ -799,7 +799,7 @@ function authDeviceLabel(ua){
   return platform+' · '+browser;
 }
 function createAccountSession(req,principal,account,requestedDeviceId,options={}){
-  const sid=newSid(), now=Date.now(), ip=req.socket.remoteAddress||'?', ua=String(req.headers['user-agent']||'').slice(0,240);
+  const sid=newSid(), now=Date.now(), ip=(req.socket && req.socket.remoteAddress) || '?', ua=String(req.headers['user-agent']||'').slice(0,240);
   const supplied=String(requestedDeviceId||'').trim();
   const deviceId=/^[a-zA-Z0-9_-]{16,100}$/.test(supplied)?supplied:crypto.randomBytes(18).toString('base64url');
   const fingerprint=crypto.createHmac('sha256',AUTH_SECRET).update(deviceId+'\n'+ua).digest('hex');
@@ -2071,7 +2071,7 @@ async function davHandle(req, res, u, rawSegs){
   try{ segs = rawSegs.map(s => decodeURIComponent(s)); } // 严格解码一次；拒绝畸形百分号编码
   catch(e){ return send(res, 400, { error:'invalid DAV path encoding' }); }
   if (segs.some(x => !validName(x))) return send(res, 400, { error: 'invalid DAV path' });
-  const t0 = Date.now(), ip0 = req.socket.remoteAddress || '?';
+  const t0 = Date.now(), ip0 = (req.socket && req.socket.remoteAddress) || '?';
   const recent = (fails.get(ip0) || []).filter(t => t0 - t < 60000);
   if (recent.length >= 8) return send(res, 429, { error: 'too many attempts' });
   const davPrincipal = davAuth(req, u);
@@ -4587,7 +4587,7 @@ async function handleRequest(req, res) {
     }
     /* 提取码暴力破解防护：先限速后验码（限流期间正确码也拦）
        per-IP 8 次/分 + per-slug 20 次/10 分 */
-    const ip0 = req.socket.remoteAddress || '?', t0 = Date.now();
+    const ip0 = (req.socket && req.socket.remoteAddress) || '?', t0 = Date.now();
     const r0 = (fails.get(ip0) || []).filter(t => t0 - t < 60000);
     const s0 = (shareFails.get(shSlug) || []).filter(t => t0 - t < 600000);
     if (r0.length >= 8 || s0.length >= 20) return send(res, 429, { error: 'too many attempts' });
@@ -4655,7 +4655,7 @@ async function handleRequest(req, res) {
       if (sh.perm === 'drop') return send(res, 403, { error:'该分享不支持留言', code:'comments-disabled' });
       if (sh.allowComments === false) return send(res, 403, { error:'分享者已关闭留言', code:'comments-disabled' });
       if (!/application\/json/i.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error:'expecting application/json' });
-      const ipc = req.socket.remoteAddress || '?', nowc = Date.now();
+      const ipc = (req.socket && req.socket.remoteAddress) || '?', nowc = Date.now();
       const hits = (shareCommentHits.get(ipc) || []).filter(t => nowc - t < 60000);
       if (hits.length >= 30) return send(res, 429, { error:'留言过于频繁，请稍后再试' });
       shareCommentHits.set(ipc, [...hits, nowc]);
@@ -4970,19 +4970,19 @@ async function handleRequest(req, res) {
       }
       if(p.length===3&&p[2]==='revoke-others'&&req.method==='POST'){
         const count=revokeAccountSessions(me.account.id,me.session.sidKey);
-        auditRecord({actor:me.account.email,method:'SESSIONS_REVOKE_OTHERS',path:'/auth/devices/revoke-others',status:200,ip:req.socket.remoteAddress||'?',count});
+        auditRecord({actor:me.account.email,method:'SESSIONS_REVOKE_OTHERS',path:'/auth/devices/revoke-others',status:200,ip:(req.socket && req.socket.remoteAddress) || '?',count});
         return send(res,200,{ok:true,revoked:count});
       }
       if(p.length===3&&p[2]==='revoke-all'&&req.method==='POST'){
         const count=revokeAccountSessions(me.account.id);
-        clearSessionCookie(res);auditRecord({actor:me.account.email,method:'SESSIONS_REVOKE_ALL',path:'/auth/devices/revoke-all',status:200,ip:req.socket.remoteAddress||'?',count});
+        clearSessionCookie(res);auditRecord({actor:me.account.email,method:'SESSIONS_REVOKE_ALL',path:'/auth/devices/revoke-all',status:200,ip:(req.socket && req.socket.remoteAddress) || '?',count});
         return send(res,200,{ok:true,revoked:count});
       }
       if(p.length===3&&req.method==='DELETE'){
         const revoked=findAndRevokeAccountSession(me.account.id,p[2]);
         if(!revoked.removed)return send(res,404,{error:'设备会话不存在或已失效'});
         if(revoked.sidKey===me.session.sidKey)clearSessionCookie(res);
-        auditRecord({actor:me.account.email,method:'SESSION_REVOKE',path:'/auth/devices/'+p[2],status:204,ip:req.socket.remoteAddress||'?',current:revoked.sidKey===me.session.sidKey});
+        auditRecord({actor:me.account.email,method:'SESSION_REVOKE',path:'/auth/devices/'+p[2],status:204,ip:(req.socket && req.socket.remoteAddress) || '?',current:revoked.sidKey===me.session.sidKey});
         return send(res,204);
       }
       return send(res,405,{error:'method not allowed'});
@@ -4992,7 +4992,7 @@ async function handleRequest(req, res) {
       const me=currentMemberSession(req,u);if(!me)return send(res,401,{error:'请先登录成员账户'});
       if(!authCsrfAllowed(req))return send(res,403,{error:'CSRF: origin mismatch'});
       let r={};try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
-      const pIp=req.socket.remoteAddress||'?', pKey=String(me.account.id||'')+'|'+pIp;
+      const pIp=(req.socket && req.socket.remoteAddress) || '?', pKey=String(me.account.id||'')+'|'+pIp;
       if(passwordActionBlocked('email-change',pKey))return send(res,429,{error:'密码尝试过于频繁，请 5 分钟后再试',code:'PASSWORD_ACTION_LIMITED'});
       if(!verifyPassword(String(r.currentPassword||''),me.account)){passwordActionFailed('email-change',pKey);return send(res,401,{error:'当前密码不正确'});}
       passwordActionClear('email-change',pKey);
@@ -5007,9 +5007,9 @@ async function handleRequest(req, res) {
         target=newEmail;purpose='email_change_new';
       }
       if(!CFG.emailApiKey||!CFG.emailFrom)return send(res,503,{error:'邮件服务尚未配置'});
-      try{await issueAuthFlowCode(purpose,target,req.socket.remoteAddress||'?');}
+      try{await issueAuthFlowCode(purpose,target,(req.socket && req.socket.remoteAddress) || '?');}
       catch(e){return send(res,e.status||502,{error:e.status?e.message:'验证码邮件发送失败，请稍后重试'});}
-      auditRecord({actor:me.account.email,method:stage==='old'?'EMAIL_CHANGE_OLD_CODE':'EMAIL_CHANGE_NEW_CODE',path:'/auth/email/change/send-code',status:200,ip:req.socket.remoteAddress||'?'});
+      auditRecord({actor:me.account.email,method:stage==='old'?'EMAIL_CHANGE_OLD_CODE':'EMAIL_CHANGE_NEW_CODE',path:'/auth/email/change/send-code',status:200,ip:(req.socket && req.socket.remoteAddress) || '?'});
       return send(res,200,{ok:true,expiresIn:600,resendAfter:60,message:'验证码已发送，请检查邮箱'});
     }
     if(p[1]==='email'&&p[2]==='change'&&p.length===3&&req.method==='POST'){
@@ -5017,7 +5017,7 @@ async function handleRequest(req, res) {
       if(!authCsrfAllowed(req))return send(res,403,{error:'CSRF: origin mismatch'});
       let r={};try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
       const oldEmail=normalizeEmail(me.account.email||''),newEmail=normalizeEmail(r.newEmail||''),oldCode=String(r.oldCode||'').trim(),newCode=String(r.newCode||'').trim();
-      const pIp=req.socket.remoteAddress||'?', pKey=String(me.account.id||'')+'|'+pIp;
+      const pIp=(req.socket && req.socket.remoteAddress) || '?', pKey=String(me.account.id||'')+'|'+pIp;
       if(passwordActionBlocked('email-change',pKey))return send(res,429,{error:'密码尝试过于频繁，请 5 分钟后再试',code:'PASSWORD_ACTION_LIMITED'});
       if(!verifyPassword(String(r.currentPassword||''),me.account)){passwordActionFailed('email-change',pKey);return send(res,401,{error:'当前密码不正确'});}
       passwordActionClear('email-change',pKey);
@@ -5030,8 +5030,8 @@ async function handleRequest(req, res) {
       me.account.email=newEmail;me.account.username=newEmail;me.account.emailVerified=true;me.account.emailVerifiedAt=new Date().toISOString();me.account.emailChangedAt=new Date().toISOString();
       const revoked=revokeAccountSessions(me.account.id);
       save();clearSessionCookie(res);
-      auditRecord({actor:newEmail,method:'EMAIL_CHANGE',path:'/auth/email/change',status:200,previousEmail:oldEmail,ip:req.socket.remoteAddress||'?',revokedSessions:revoked});
-      const note=`你的云枢网盘账户邮箱已更换。\n时间：${new Date().toISOString()}\n原邮箱：${oldEmail}\n新邮箱：${newEmail}\n来源 IP：${req.socket.remoteAddress||'?'}\n\n如果不是本人操作，请尽快联系管理员。`;
+      auditRecord({actor:newEmail,method:'EMAIL_CHANGE',path:'/auth/email/change',status:200,previousEmail:oldEmail,ip:(req.socket && req.socket.remoteAddress) || '?',revokedSessions:revoked});
+      const note=`你的云枢网盘账户邮箱已更换。\n时间：${new Date().toISOString()}\n原邮箱：${oldEmail}\n新邮箱：${newEmail}\n来源 IP：${(req.socket && req.socket.remoteAddress) || '?'}\n\n如果不是本人操作，请尽快联系管理员。`;
       sendSecurityNotice(oldEmail,'云枢网盘：账户邮箱已变更',note).catch(e=>auditRecord({actor:newEmail,method:'SECURITY_NOTICE_FAILED',path:'/auth/notice',status:502,reason:String(e.message||e).slice(0,160)}));
       sendSecurityNotice(newEmail,'云枢网盘：新邮箱绑定成功',note).catch(e=>auditRecord({actor:newEmail,method:'SECURITY_NOTICE_FAILED',path:'/auth/notice',status:502,reason:String(e.message||e).slice(0,160)}));
       return send(res,200,{ok:true,email:newEmail,revokedSessions:revoked,message:'邮箱已更换，所有设备已退出，请使用新邮箱重新登录'});
@@ -5039,7 +5039,7 @@ async function handleRequest(req, res) {
     /* E31：公开邮箱注册配置与验证码流程 */
     if (p[1] === 'config' && req.method === 'GET') { const c=emailConfigPublic(); return send(res,200,{registrationEnabled:c.registrationReady,emailConfigured:c.emailConfigured,captchaConfigured:c.captchaConfigured,otpLoginEnabled:c.otpLoginEnabled,siteKey:c.turnstileSiteKey}); }
     if (p[1] === 'register' && p[2] === 'send-code' && req.method === 'POST'){
-      const ip=req.socket.remoteAddress||'?'; let r={}; try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
+      const ip=(req.socket && req.socket.remoteAddress) || '?'; let r={}; try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
       const email=normalizeEmail(r.email);
       if(!CFG.registrationEnabled)return send(res,403,{error:'当前暂未开放自助注册'});
       if(!validEmail(email))return send(res,400,{error:'请输入有效邮箱地址'});
@@ -5053,7 +5053,7 @@ async function handleRequest(req, res) {
       auditRecord({actor:'unknown',method:'REGISTER_CODE_SEND',path:'/auth/register/send-code',status:200,ip}); return send(res,200,{ok:true,expiresIn:600,resendAfter:60});
     }
     if (p[1] === 'register' && !p[2] && req.method === 'POST'){
-      const ip=req.socket.remoteAddress||'?'; let r={}; try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
+      const ip=(req.socket && req.socket.remoteAddress) || '?'; let r={}; try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
       const email=normalizeEmail(r.email), password=String(r.password||''), code=String(r.code||'').trim();
       if(!CFG.registrationEnabled)return send(res,403,{error:'当前暂未开放自助注册'});
       if(!validEmail(email))return send(res,400,{error:'请输入有效邮箱地址'});
@@ -5074,7 +5074,7 @@ async function handleRequest(req, res) {
     }
     /* E32/E40：已验证邮箱的一次性登录与密码重置。邮件服务是硬前提；Turnstile 配置后强制校验，未配置则依赖邮箱/IP 双限流。 */
     if ((p[1] === 'login' && p[2] === 'send-code' || p[1] === 'password' && p[2] === 'reset' && p[3] === 'send-code') && req.method === 'POST'){
-      const purpose=p[1]==='login'?'login':'reset', ip=req.socket.remoteAddress||'?'; let r={};
+      const purpose=p[1]==='login'?'login':'reset', ip=(req.socket && req.socket.remoteAddress) || '?'; let r={};
       try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
       const email=normalizeEmail(r.email);
       if(!validEmail(email))return send(res,400,{error:'请输入有效邮箱地址'});
@@ -5094,7 +5094,7 @@ async function handleRequest(req, res) {
       return send(res,200,{ok:true,message:'如果该邮箱已验证且账户可用，验证码邮件将很快送达',expiresIn:600,resendAfter:60});
     }
     if (p[1] === 'login' && p[2] === 'code' && req.method === 'POST'){
-      const ip=req.socket.remoteAddress||'?';if(loginBlocked(ip))return send(res,429,{error:'尝试过于频繁，请 5 分钟后再试'});
+      const ip=(req.socket && req.socket.remoteAddress) || '?';if(loginBlocked(ip))return send(res,429,{error:'尝试过于频繁，请 5 分钟后再试'});
       let r={};try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
       const email=normalizeEmail(r.email),code=String(r.code||'').trim();if(!validEmail(email)||!/^\d{6}$/.test(code))return send(res,400,{error:'邮箱或验证码格式无效'});
       const err=consumeAuthFlowCode('login',email,code);if(err){loginFailed(ip);return send(res,401,{error:err});}
@@ -5117,13 +5117,13 @@ async function handleRequest(req, res) {
       const account=accountByEmail(email);if(!account||account.enabled===false||!account.emailVerified)return send(res,400,{error:'账户不可用，请联系管理员'});
       const salt=crypto.randomBytes(16).toString('hex');account.salt=salt;account.passwordHash=passwordDigest(password,salt);account.passwordChangedAt=new Date().toISOString();save();
       revokeAccountSessions(account.id); revokeApiTokensForOwner(account.id); save();
-      auditRecord({actor:email,method:'PASSWORD_RESET',path:'/auth/password/reset',status:200,ip:req.socket.remoteAddress||'?',role:account.role});
-      sendSecurityNotice(email,'云枢网盘：账户密码已重置',`你的云枢网盘账户密码已重置。\n时间：${new Date().toISOString()}\n来源 IP：${req.socket.remoteAddress||'?'}\n\n如果不是本人操作，请立即联系管理员。`).catch(e=>auditRecord({actor:email,method:'SECURITY_NOTICE_FAILED',path:'/auth/notice',status:502,reason:String(e.message||e).slice(0,160)}));
+      auditRecord({actor:email,method:'PASSWORD_RESET',path:'/auth/password/reset',status:200,ip:(req.socket && req.socket.remoteAddress) || '?',role:account.role});
+      sendSecurityNotice(email,'云枢网盘：账户密码已重置',`你的云枢网盘账户密码已重置。\n时间：${new Date().toISOString()}\n来源 IP：${(req.socket && req.socket.remoteAddress) || '?'}\n\n如果不是本人操作，请立即联系管理员。`).catch(e=>auditRecord({actor:email,method:'SECURITY_NOTICE_FAILED',path:'/auth/notice',status:502,reason:String(e.message||e).slice(0,160)}));
       return send(res,200,{ok:true,message:'密码已重置，请使用新密码登录'});
     }
     /* 登录：邮箱 + 密码；旧账号在绑定邮箱前暂保留用户名迁移入口 */
     if (p[1] === 'login' && req.method === 'POST'){
-      const ip = req.socket.remoteAddress || '?';
+      const ip = (req.socket && req.socket.remoteAddress) || '?';
       if (loginBlocked(ip)){ auditRecord({ actor:'unknown', method:'LOGIN', path:'/auth/login', status:429, ip }); return send(res, 429, { error: '尝试过于频繁，请 5 分钟后再试' }); }
       let r = {};
       try{ r = JSON.parse(await body(req, 4096)) || {}; }catch (e) { return send(res, 400, { error: 'bad request' }); }
@@ -5171,7 +5171,7 @@ async function handleRequest(req, res) {
     }
 /* E79-A：通行密钥 Passkey（WebAuthn）无密码登录与账户安全中心管理 */
     if ((p[1] === 'passkey' || p[1] === 'passkeys') && !PUBLIC_MODE){
-      const pkIp = req.socket.remoteAddress || '?';
+      const pkIp = (req.socket && req.socket.remoteAddress) || '?';
       const rely = e79PkRely(req);
       if (p[1] === 'passkey' && p[2] === 'login' && p[3] === 'options' && p.length === 4 && req.method === 'POST'){
         let r = {};
@@ -5329,7 +5329,7 @@ async function handleRequest(req, res) {
     }
     if (p[1] === 'logout' && req.method === 'POST'){
       const s = sessionOf(req, u);
-      if (s){ revokeSessionByKey(s.sidKey); auditRecord({ actor:s.user, method:'LOGOUT', path:'/auth/logout', status:200, ip:req.socket.remoteAddress || '?' }); }
+      if (s){ revokeSessionByKey(s.sidKey); auditRecord({ actor:s.user, method:'LOGOUT', path:'/auth/logout', status:200, ip:(req.socket && req.socket.remoteAddress) || '?' }); }
       clearSessionCookie(res);
       return send(res, 200, { ok: true });
     }
@@ -5373,12 +5373,12 @@ async function handleRequest(req, res) {
   /* ── WebDAV（自带 Basic/令牌/会话认证，挂载网盘用） ── */
   if (p[0] === 'dav'){
     if (PUBLIC_MODE) return send(res, 404, { error:'public mode does not expose WebDAV' });
-    if (['PUT','DELETE','MKCOL','MOVE','COPY','PROPPATCH','LOCK','UNLOCK'].includes(req.method)) res.once('finish',()=>auditRecord({ actor:'webdav', method:req.method, path:u.pathname, status:res.statusCode, ip:req.socket.remoteAddress || '?' }));
+    if (['PUT','DELETE','MKCOL','MOVE','COPY','PROPPATCH','LOCK','UNLOCK'].includes(req.method)) res.once('finish',()=>auditRecord({ actor:'webdav', method:req.method, path:u.pathname, status:res.statusCode, ip:(req.socket && req.socket.remoteAddress) || '?' }));
     return davHandle(req, res, u, p.slice(1));
   }
 
   /* 其余端点需要令牌（Bearer token 或登录会话 cookie） */
-  const ip = req.socket.remoteAddress || '?';
+  const ip = (req.socket && req.socket.remoteAddress) || '?';
   const now = Date.now();
   const recent = (fails.get(ip) || []).filter(t => now - t < 60000);
   const sess = PUBLIC_MODE ? null : sessionOf(req, u);
@@ -5421,7 +5421,7 @@ async function handleRequest(req, res) {
   if (isWriteRequest && !roleCanWrite(req._principal.role) && !isReadOnlyZipPost && !isDownloadQueueMutation && !isNotificationReadPost && !isTransferEventPost) return send(res, 403, { error:'read-only account', code:'ROLE_READ_ONLY' });
   if ((p[0] === 'export' || p[0] === 'import' || p[0] === 'admin') && req._principal.role !== 'admin') return send(res, 403, { error:'administrator role required' });
   if (['POST','PUT','PATCH','DELETE','MKCOL','MOVE','COPY','PROPPATCH','LOCK','UNLOCK'].includes(req.method) && !(p[0] === 'uploads' && p[2] === 'parts')){
-    res.once('finish',()=>auditRecord({ actor:useAppToken ? ('token:' + appToken.rec.name) : (sess ? sess.user : 'token'), method:req.method, path:u.pathname, status:res.statusCode, ip:req.socket.remoteAddress || '?' }));
+    res.once('finish',()=>auditRecord({ actor:useAppToken ? ('token:' + appToken.rec.name) : (sess ? sess.user : 'token'), method:req.method, path:u.pathname, status:res.statusCode, ip:(req.socket && req.socket.remoteAddress) || '?' }));
   }
   /* 仅会话 Cookie 认证的写操作：校验 Origin，防 CSRF */
   if (!tokenOk && effSess && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)){
@@ -5652,7 +5652,7 @@ async function handleRequest(req, res) {
       if (req._principal.role !== 'admin') return send(res,403,{error:'administrator role required'});
       if (p.length === 2 && req.method === 'GET') return send(res,200,{ok:true,emailAuth:emailConfigPublic()});
       if (p.length === 3 && p[2] === 'test' && req.method === 'POST'){
-        const ip=req.socket.remoteAddress||'?';
+        const ip=(req.socket && req.socket.remoteAddress) || '?';
         let r={};try{r=JSON.parse(await body(req,8192))||{};}catch(e){return send(res,400,{error:'请求格式无效'});}
         const to=normalizeEmail(r.to||CFG.adminEmail||'');
         if(!validEmail(to))return send(res,400,{error:'请输入有效的测试收件邮箱'});
@@ -5703,7 +5703,7 @@ async function handleRequest(req, res) {
         if(!changed)return send(res,400,{error:'没有可保存的配置项'});
         try{persistConfigPatch(updates);}
         catch(e){return send(res,500,{error:'配置写入失败：'+String(e.message||e).slice(0,180)});}
-        auditRecord({actor:req._principal.username,method:'EMAIL_CONFIG_UPDATE',path:'/admin/email-config',status:200,ip:req.socket.remoteAddress||'?',fields:Object.keys(updates).join(',')});
+        auditRecord({actor:req._principal.username,method:'EMAIL_CONFIG_UPDATE',path:'/admin/email-config',status:200,ip:(req.socket && req.socket.remoteAddress) || '?',fields:Object.keys(updates).join(',')});
         return send(res,200,{ok:true,emailAuth:emailConfigPublic(),message:'邮件与验证码配置已保存'});
       }
       return send(res,404,{error:'not found'});
@@ -5805,7 +5805,7 @@ async function handleRequest(req, res) {
         delete db.shares[p[2]];
         if (db.shareStats && typeof db.shareStats === 'object') delete db.shareStats[p[2]];
         save();
-        auditRecord({actor:req._principal.username,method:'SHARE_FORCE_OFFLINE',path:'/admin/shares/'+p[2],status:204,ip:req.socket.remoteAddress||'?',owner:sh.ownerId||'admin'});
+        auditRecord({actor:req._principal.username,method:'SHARE_FORCE_OFFLINE',path:'/admin/shares/'+p[2],status:204,ip:(req.socket && req.socket.remoteAddress) || '?',owner:sh.ownerId||'admin'});
         return send(res,204);
       }
       return send(res,405,{error:'method not allowed'});
@@ -5818,7 +5818,7 @@ async function handleRequest(req, res) {
         let r = {}; try{ r = JSON.parse(await body(req) || '{}') || {}; }catch(e){ return send(res,400,{error:'bad json'}); }
         if (r.confirm !== true) return send(res,400,{error:'必须显式确认清理',code:'confirmation-required'});
         const result = await withDbWriteLock(() => sweep(Date.now()));
-        auditRecord({actor:req._principal.username,method:'TRASH_SWEEP',path:'/admin/trash/sweep',status:200,ip:req.socket.remoteAddress||'?',roots:result.roots,items:result.items,files:result.files,bytes:result.bytes,retentionDays:result.retentionDays});
+        auditRecord({actor:req._principal.username,method:'TRASH_SWEEP',path:'/admin/trash/sweep',status:200,ip:(req.socket && req.socket.remoteAddress) || '?',roots:result.roots,items:result.items,files:result.files,bytes:result.bytes,retentionDays:result.retentionDays});
         return send(res,200,{ok:true,...trashPublicStats(result)});
       }
       return send(res,405,{error:'method not allowed'});
@@ -5834,7 +5834,7 @@ async function handleRequest(req, res) {
         if (!Number.isInteger(days) || days < 0 || days > 3650) return send(res,400,{error:'回收站保留天数需为 0–3650 的整数（0 表示不自动清理）'});
         try{ persistConfigPatch({trashRetentionDays:days}); }
         catch(e){ return send(res,500,{error:'配置写入失败：'+String(e.message||e).slice(0,180)}); }
-        auditRecord({actor:req._principal.username,method:'SETTINGS_UPDATE',path:'/admin/settings',status:200,ip:req.socket.remoteAddress||'?',fields:'trashRetentionDays',value:days});
+        auditRecord({actor:req._principal.username,method:'SETTINGS_UPDATE',path:'/admin/settings',status:200,ip:(req.socket && req.socket.remoteAddress) || '?',fields:'trashRetentionDays',value:days});
         return send(res,200,{ok:true,settings:{trashRetentionDays:Number(CFG.trashRetentionDays)||0}});
       }
       return send(res,405,{error:'method not allowed'});
@@ -7611,6 +7611,12 @@ async function handleRequest(req, res) {
           if (st.isFile()) entries.push({ name:'versions/' + itemId + '/' + vn, abs, size:st.size, isDir:false, mtime:st.mtime });
         }
       }
+      // 保险箱密文同样纳入备份（不导出明文；恢复后仍需原主密码解锁）。
+      for (const vn of fs.readdirSync(VAULT_DIR)){
+        if (!/^[A-Za-z0-9_-]{1,128}\.enc$/.test(vn)) continue;
+        const abs = path.join(VAULT_DIR, vn); const st = fs.statSync(abs);
+        if (st.isFile()) entries.push({ name:'vault/' + vn, abs, size:st.size, isDir:false, mtime:st.mtime });
+      }
       res.writeHead(200, {
         'Content-Type': 'application/zip',
         'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent('云枢备份-' + new Date().toISOString().slice(0, 10) + '.zip'),
@@ -7651,7 +7657,7 @@ async function handleRequest(req, res) {
             buf = buf.slice(30 + nlen + elen);
             total += csize;
             if (total > MAX_TOTAL) return bad('备份体积超出限制');
-            if (name === 'db.json' || /^blobs\/[A-Za-z0-9_-]{1,128}(?:\.thumb)?$/.test(name) || /^versions\/[A-Za-z0-9_-]{1,128}\/[a-z0-9-]{8,80}$/i.test(name)){
+            if (name === 'db.json' || /^blobs\/[A-Za-z0-9_-]{1,128}(?:\.thumb)?$/.test(name) || /^versions\/[A-Za-z0-9_-]{1,128}\/[a-z0-9-]{8,80}$/i.test(name) || /^vault\/[A-Za-z0-9_-]{1,128}\.enc$/.test(name)){
               const full = path.join(impDir, files.length + '.bin');
               cur = fs.createWriteStream(full);
               files.push({ name, path: full, size: csize });
@@ -7696,7 +7702,7 @@ async function handleRequest(req, res) {
       if (!newItems || typeof newItems !== 'object' || Array.isArray(newItems)){ cleanup(); return send(res, 400, { error: '数据格式不对' }); }
       const newUsers = parsed && parsed.users && typeof parsed.users === 'object' && !Array.isArray(parsed.users) ? parsed.users : {};
       for (const [uid, account] of Object.entries(newUsers)){
-        if (!validId(uid) || !account || account.id !== uid || !validAccountName(account.username) || !['editor','viewer'].includes(account.role) || !/^[a-f0-9]{32}$/i.test(String(account.salt||'')) || !/^[a-f0-9]{128}$/i.test(String(account.passwordHash||''))){ cleanup(); return send(res,400,{error:'备份中的成员账户结构无效：'+uid}); }
+        if (!validId(uid) || !account || account.id !== uid || !(validAccountName(account.username) || (validEmail(String(account.username || '')) && normalizeEmail(account.username) === normalizeEmail(account.email || account.username))) || !['editor','viewer'].includes(account.role) || !/^[a-f0-9]{32}$/i.test(String(account.salt||'')) || !/^[a-f0-9]{128}$/i.test(String(account.passwordHash||''))){ cleanup(); return send(res,400,{error:'备份中的成员账户结构无效：'+uid}); }
         if (account.quotaBytes !== undefined && (!Number.isSafeInteger(Number(account.quotaBytes)) || Number(account.quotaBytes)<Math.floor(.1*1024**3) || Number(account.quotaBytes)>1024*1024**3)){ cleanup(); return send(res,400,{error:'备份中的成员配额无效：'+uid}); }
       }
       // Pre-E24 backups have no owner columns; preserve those legacy records in the admin space.
@@ -7777,13 +7783,45 @@ async function handleRequest(req, res) {
           if (parts.length !== 3 || !validId(parts[1]) || !/^[a-z0-9-]{8,80}$/i.test(parts[2]) || !expectedVersionPaths.has(f.name)){ cleanup(); return send(res, 400, { error:'备份包含未引用或路径非法的历史版本：' + f.name }); }
         }
       }
+      /* 保险箱密文与元数据必须对应：备份显式携带 vaults/密文时整体恢复，旧备份未携带时保留本机保险箱。 */
+      const backupVaultsRaw = parsed && parsed.vaults && typeof parsed.vaults === 'object' && !Array.isArray(parsed.vaults) ? parsed.vaults : null;
+      const stagedVault = new Map();
+      for (const f of files){
+        if (!f.name.startsWith('vault/')) continue;
+        const vid = f.name.slice(6).replace(/\.enc$/, '');
+        if (stagedVault.has(vid)){ cleanup(); return send(res, 400, { error:'备份中有重复保险箱密文：' + f.name }); }
+        stagedVault.set(vid, f);
+      }
+      const restoreVaults = !!(backupVaultsRaw || stagedVault.size);
+      if (restoreVaults){
+        if (!backupVaultsRaw){ cleanup(); return send(res, 400, { error:'备份包含未引用的保险箱密文' }); }
+        const referencedVault = new Set();
+        for (const [scope, rec] of Object.entries(backupVaultsRaw)){
+          if (scope !== 'admin' && !newUsers[scope]){ cleanup(); return send(res, 400, { error:'备份中的保险箱空间无效：' + scope }); }
+          if (!rec || typeof rec !== 'object' || Array.isArray(rec) || rec.enabled !== true || !rec.items || typeof rec.items !== 'object' || Array.isArray(rec.items) || !/^[a-f0-9]{32}$/i.test(String(rec.salt || '')) || !rec.wrapped || typeof rec.wrapped !== 'object'){
+            cleanup(); return send(res, 400, { error:'备份中的保险箱结构无效：' + scope });
+          }
+          for (const [vid, item] of Object.entries(rec.items)){
+            if (!/^vi[a-f0-9]{20}$/.test(vid) || !item || typeof item !== 'object' || item.id !== vid || !stagedVault.has(vid)){
+              cleanup(); return send(res, 400, { error:'备份缺少保险箱密文或条目无效：' + vid });
+            }
+            referencedVault.add(vid);
+          }
+        }
+        for (const vid of stagedVault.keys()){
+          if (!referencedVault.has(vid)){ cleanup(); return send(res, 400, { error:'备份包含未引用的保险箱密文：' + vid }); }
+        }
+      }
       let blobCount = 0;
       const stagedBlobDir = path.join(TMP, 'import-blobs-' + Date.now());
       const backupBlobDir = path.join(TMP, 'previous-blobs-' + Date.now());
       const stagedVersionsDir = path.join(TMP, 'import-versions-' + Date.now());
       const backupVersionsDir = path.join(TMP, 'previous-versions-' + Date.now());
+      const stagedVaultDir = path.join(TMP, 'import-vault-' + Date.now());
+      const backupVaultDir = path.join(TMP, 'previous-vault-' + Date.now());
       fs.mkdirSync(stagedBlobDir, { recursive: true });
       fs.mkdirSync(stagedVersionsDir, { recursive: true });
+      fs.mkdirSync(stagedVaultDir, { recursive: true, mode: 0o700 });
       try{
         for (const f of files){
           if (f.name.startsWith('blobs/')){
@@ -7795,13 +7833,19 @@ async function handleRequest(req, res) {
             const dir = path.join(stagedVersionsDir, parts[1]);
             fs.mkdirSync(dir, { recursive:true });
             fs.renameSync(f.path, path.join(dir, parts[2]));
+          }else if (f.name.startsWith('vault/')){
+            fs.renameSync(f.path, path.join(stagedVaultDir, f.name.slice(6)));
           }
         }
       }catch (e){
         try{ fs.rmSync(stagedBlobDir, { recursive: true, force: true }); }catch(e2){}
+        try{ fs.rmSync(stagedVaultDir, { recursive: true, force: true }); }catch(e2){}
         cleanup(); return send(res, 500, { error: '准备恢复文件失败：' + String(e.message || e) });
       }
+      // 保留备份中的全部元数据（标签、活动、通知、团队共享库、审批、投票式分享统计等），避免导入后只剩文件。
+      const backupMeta = normalizeDatabase(parsed);
       const nextDb = {
+        ...backupMeta,
         items: newItems,
         shares: newShares,
         users: newUsers,
@@ -7828,7 +7872,7 @@ async function handleRequest(req, res) {
       // not merely beyond the imported snapshot, otherwise clients with a newer cursor miss it.
       const previousDb = db;
       nextDb.remoteJobs = previousDb.remoteJobs && typeof previousDb.remoteJobs === 'object' && !Array.isArray(previousDb.remoteJobs) ? previousDb.remoteJobs : {};
-      nextDb.vaults = previousDb.vaults && typeof previousDb.vaults === 'object' && !Array.isArray(previousDb.vaults) ? previousDb.vaults : {};
+      nextDb.vaults = restoreVaults ? backupVaultsRaw : (previousDb.vaults && typeof previousDb.vaults === 'object' && !Array.isArray(previousDb.vaults) ? previousDb.vaults : {});
       const previousScopes = ['admin', ...Object.keys(previousDb.users || {}), ...Object.keys(nextDb.users || {})];
       const previousMaxRev = Math.max(Number(previousDb.rev) || 0, ...previousScopes.map(scope => currentRevision(scope)));
       const R = Math.max(Number(nextDb.rev) || 0, previousMaxRev) + 1;
@@ -7856,7 +7900,7 @@ async function handleRequest(req, res) {
       }
       for (const it of Object.values(nextDb.items)) it._rev = R;
       for(const uid of ['admin',...Object.keys(nextDb.users)]) nextDb.spaceRev[uid]=R;
-      let blobsSwapped = false, versionsSwapped = false;
+      let blobsSwapped = false, versionsSwapped = false, vaultSwapped = false;
       try{
         fs.renameSync(BLOBS, backupBlobDir);
         fs.renameSync(stagedBlobDir, BLOBS);
@@ -7864,20 +7908,35 @@ async function handleRequest(req, res) {
         fs.renameSync(VERSIONS, backupVersionsDir);
         fs.renameSync(stagedVersionsDir, VERSIONS);
         versionsSwapped = true;
+        if (restoreVaults){
+          fs.renameSync(VAULT_DIR, backupVaultDir);
+          try{ fs.renameSync(stagedVaultDir, VAULT_DIR); }
+          catch(e){ try{ fs.renameSync(backupVaultDir, VAULT_DIR); }catch(e2){}; throw e; }
+          try{ fs.chmodSync(VAULT_DIR, 0o700); }catch(e2){}
+          vaultSwapped = true;
+        }
         db = nextDb;
         save();
+        if (restoreVaults) for (const tok of [...vaultSessions.keys()]) vaultSessions.delete(tok);
       }catch (e){
         db = previousDb;
+        if (vaultSwapped){
+          try{ fs.renameSync(VAULT_DIR, stagedVaultDir); }catch(e2){}
+          if (fs.existsSync(backupVaultDir)) try{ fs.renameSync(backupVaultDir, VAULT_DIR); }catch(e2){}
+        }
         if (versionsSwapped){ try{ fs.renameSync(VERSIONS, stagedVersionsDir); }catch(e2){} }
         if (fs.existsSync(backupVersionsDir)) try{ fs.renameSync(backupVersionsDir, VERSIONS); }catch(e2){}
         if (blobsSwapped){ try{ fs.renameSync(BLOBS, stagedBlobDir); }catch(e2){} }
         if (fs.existsSync(backupBlobDir)) try{ fs.renameSync(backupBlobDir, BLOBS); }catch(e2){}
         try{ fs.rmSync(stagedBlobDir, { recursive: true, force: true }); }catch(e2){}
         try{ fs.rmSync(stagedVersionsDir, { recursive: true, force: true }); }catch(e2){}
+        try{ fs.rmSync(stagedVaultDir, { recursive: true, force: true }); }catch(e2){}
         cleanup(); return send(res, 500, { error: '恢复未能提交，已尝试回滚：' + String(e.message || e) });
       }
       try{ fs.rmSync(backupBlobDir, { recursive: true, force: true }); }catch(e){}
       try{ fs.rmSync(backupVersionsDir, { recursive: true, force: true }); }catch(e){}
+      try{ fs.rmSync(backupVaultDir, { recursive: true, force: true }); }catch(e){}
+      try{ fs.rmSync(stagedVaultDir, { recursive: true, force: true }); }catch(e){}
       for (const it of Object.values(db.items)) if (it.kind !== 'folder' && it.hasContent) setImmediate(() => indexHash(it.id));
       cleanup();
       return send(res, 200, { ok: true, imported: Object.keys(db.items).length, blobs: blobCount });
