@@ -177,6 +177,7 @@ def main():
                     pg.keyboard.press('Escape')
 
                     # 后台总览：真实已分享项目、类型、差额、空间文件/文件夹
+                    pg.wait_for_selector('#adminNavBtn', timeout=15000)  # 后台入口由异步脚本注入，慢 CI 下先等挂载
                     pg.evaluate("() => document.getElementById('adminNavBtn').click()")
                     pg.wait_for_selector('#e17Admin', timeout=5000)
                     ad_txt = re.sub(r'\s+', ' ', pg.locator('#e17Admin').inner_text())
