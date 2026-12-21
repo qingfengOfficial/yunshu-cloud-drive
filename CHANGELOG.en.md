@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E103 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E104 maintenance)
 
-> This file combines stage announcements from E20 through E103. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E104. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E104 · Admin import safety confirmation and post-restore behavior regression: whole-database replacement confirm, English copy fix, and end-to-end token/DAV/TOTP/permission checks (2026-12-21)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E104. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Import confirmation:** choosing a backup zip in admin "Import data" no longer uploads immediately; a confirm dialog explains that importing replaces every member space's files, version history, accounts, shares, vault and business data and cannot be undone, and recommends exporting a backup first. Cancel sends no `/import` request; only confirm uploads. The English UI uses the English confirm copy via `window.YunshuI18n` only when the language is `en`, keeping Chinese in the Chinese UI.
+- **English copy fix:** the export-description dictionary entry now says whole-site backup (every member space, all files, version history, and vault ciphertext) instead of the old current-account wording.
+- **New E104 self-test:** `tests/e104-restore-ux-behavior-check.py` (**3/3 groups**) seeds real API data (admin + TOTP email member, files, read-only and DAV app tokens, recovery codes), exports a zip, and imports it through the real admin UI file chooser: cancelling asserts zero `/import` requests and unchanged sentinel data; confirming asserts one `/import`, the import-complete toast, auto-refresh showing restored files, and no console/page errors or 4xx; after restore, the read-only token can `GET /files` but gets 403 for writes, token listing, and admin spaces; DAV `PROPFIND /dav/` returns 207 and reads the restored file; the TOTP member gets 401 without a code and 200 using a recovery code saved before export with the remaining count preserved; admin `/export` carries `no-store`/`nosniff`/attachment headers while ordinary members and read-only tokens get 403; finally a zip missing one blob is imported through the UI and must show a failure toast, not reload, keep data intact, and log no console/page errors.
+- **CI:** the new script is the 59th under `tests/` and joins the 4-shard `full-regression` matrix automatically.
+- **Self-tests and boundaries:** E104 **3/3**, E60 **10/10**, and E103 **4/4** passed; the release package was rebuilt and Release assets replaced, main pushed, production reloaded, and read-only probes passed. The confirmation is a browser-side `confirm` prompt, not a new server-side approval workflow; automation covers a Chromium desktop viewport and is not a real-device matrix.
 
 ## E103 · Backup/restore and full-suite CI sharding hardening: whole-database metadata/vault restore, disconnect crash fix, restore drill, and concurrent-write benchmark (2026-12-21)
 
