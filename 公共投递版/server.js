@@ -2269,6 +2269,7 @@ async function davHandle(req, res, u, rawSegs){
     catch(e){ try{ fs.unlinkSync(tmp); }catch(e2){}; return send(res, 500, { error:'cannot preserve previous version: ' + String(e.message || e) }); }
     try{ fs.renameSync(tmp, path.join(BLOBS, safe(id))); }
     catch(e){ try{ fs.unlinkSync(tmp); }catch(e2){} return send(res, 500, { error:'cannot commit file' }); }
+    dropThumbOnContentChange(id, rec);
     db.items[id] = {
       ...rec, id, name: r.name, parent: r.parent, size,
       mime: req.headers['content-type'] && req.headers['content-type'] !== 'application/x-www-form-urlencoded'
@@ -3154,10 +3155,18 @@ function serveBlob(req, res, id, download, nameHint, etagHint){
   const rangeAllowed = !req.headers['if-range'] || req.headers['if-range'] === etag || req.headers['if-range'] === st.mtime.toUTCString();
   const m = rangeAllowed ? /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || '').trim()) : null;
   let s = 0, e = size - 1, partial = false;
+  if (m && !size){                            // 空文件的任何字节区间都不可满足，返回 416 而非误走流式 404
+    res.writeHead(416, { 'Content-Range': 'bytes */' + size, 'X-Content-Type-Options': 'nosniff' });
+    return res.end();
+  }
   if (m && size > 0){
     if (m[1] === '' && m[2] !== ''){          // 后缀范围：bytes=-N
       const len = Math.min(+m[2] || 0, size);
-      s = size - len; e = size - 1; partial = len > 0;
+      if (len <= 0){                          // bytes=-0 不可满足，不能生成 start>end 的非法流式区间
+        res.writeHead(416, { 'Content-Range': 'bytes */' + size, 'X-Content-Type-Options': 'nosniff' });
+        return res.end();
+      }
+      s = size - len; e = size - 1; partial = true;
     } else if (m[1] !== ''){
       const from = +m[1];
       if (from >= size){
@@ -3194,6 +3203,12 @@ function serveBlob(req, res, id, download, nameHint, etagHint){
   stream.once('error', () => { try{ res.destroy(); }catch(e2){} });
   res.writeHead(partial ? 206 : 200, h);
   return stream.pipe(res);
+}
+
+/* E110：文件内容被替换（上传覆盖/秒传/版本恢复/编辑/DAV PUT）后清理旧缩略图，避免继续展示上一版画面。 */
+function dropThumbOnContentChange(id, rec){
+  try{ fs.unlinkSync(path.join(BLOBS, safe(id) + '.thumb')); }catch(e){}
+  if (rec){ delete rec.hasThumb; delete rec.thumbData; }
 }
 
 /* E30 下载快照响应：固定 ETag + 单区间 Range，适合断点续传客户端。 */
@@ -3378,6 +3393,7 @@ async function mergeParts(id, meta, ownerId='admin'){
       try{fs.unlinkSync(DB_TXN_FILE);}catch(e2){}
     }
     if(metadataCommitted){
+      dropThumbOnContentChange(id, rec);
       for(let i=0;i<meta.parts;i++)try{fs.unlinkSync(path.join(TMP,`${id}.part.${i}`));}catch(e2){}
       try{fs.unlinkSync(path.join(TMP,id+'.upload.json'));}catch(e2){}
       uploads.delete(id);
@@ -3385,6 +3401,7 @@ async function mergeParts(id, meta, ownerId='admin'){
     }
     throw Object.assign(new Error('upload commit failed: '+String(e.message||e)),{code:500});
   }
+  dropThumbOnContentChange(id, rec);
   for (let i = 0; i < meta.parts; i++){ try{ fs.unlinkSync(path.join(TMP, `${id}.part.${i}`)); }catch(e){} }
   try{ fs.unlinkSync(path.join(TMP, id + '.upload.json')); }catch(e){}
   uploads.delete(id);
@@ -8341,7 +8358,7 @@ async function handleRequest(req, res) {
         return send(res, 200, { ok:true, from:{ ref:fromRef, label:A.label, size:A.size, truncated:A.truncated }, to:{ ref:toRef, label:B.label, size:B.size, truncated:B.truncated }, ...d });
       }
       if (p[2] === 'versions' && p[3] && p[4] === 'content' && (req.method === 'GET' || req.method === 'HEAD')){
-        if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
+        if (!rec || rec.trashed || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
         const v = Array.isArray(rec.versions) ? rec.versions.find(x => x.id === p[3]) : null; const vp = versionPath(id, p[3]);
         if (!v || !vp || !fs.existsSync(vp)) return send(res, 404, { error:'version not found' });
         const st = fs.statSync(vp); const mime = v.mime || rec.mime || mimeOf(rec.name) || 'application/octet-stream';
@@ -8415,6 +8432,8 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'versions' && p[3] && p[4] === 'restore' && req.method === 'POST'){
         if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
+        if (rec.trashed) return send(res, 409, { error:'该项目在回收站中，先还原它', code:'IN_TRASH' });
+        if (rec.quarantine) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
         const source = versionPath(id, p[3]);
         const v = Array.isArray(rec.versions) ? rec.versions.find(x => x.id === p[3]) : null;
         if (!source || !v || !fs.existsSync(source)) return send(res, 404, { error:'version not found' });
@@ -8427,6 +8446,7 @@ async function handleRequest(req, res) {
           await fs.promises.copyFile(source, temp);
           if (snapshotBytes) await snapshotCurrent(id, rec);
           fs.renameSync(temp, target);
+          dropThumbOnContentChange(id, rec);
           rec.size = newSize; rec.hasContent = true; rec.mime = v.mime || rec.mime || mimeOf(rec.name);
           rec.modified = new Date().toISOString(); rec._rev = bumpRevision(ownerId);
           recordActivity(ownerId, 'version_restore', { actor:'我', itemId:id, name:rec.name, kind:rec.kind, size:newSize, detail:{ versionId:v.id, fromSize:oldSize } });
@@ -8468,6 +8488,7 @@ async function handleRequest(req, res) {
           if (oldHad) snap = await snapshotCurrent(id, rec);
           fs.renameSync(temp, target); fsyncDirectorySync(path.dirname(target));
         }catch(e){ try{ fs.unlinkSync(temp); }catch(e2){}; throw e; }
+        dropThumbOnContentChange(id, rec);
         rec.size = out.length; rec.hasContent = true;
         rec.mime = e64TextMime(rec.name) || rec.mime || 'text/plain; charset=utf-8';
         rec.modified = new Date().toISOString(); rec._rev = bumpRevision(ownerId);
@@ -8481,7 +8502,7 @@ async function handleRequest(req, res) {
         return serveBlob(req, res, id, u.searchParams.get('download') === '1');
       }
       if (p[2] === 'download' && (req.method === 'GET' || req.method === 'HEAD')){
-        if (!rec) return send(res, 404, { error: 'not found' });
+        if (!rec || rec.trashed) return send(res, 404, { error: 'not found' });
         if (rec.kind !== 'folder') return serveBlob(req, res, id, true);
         if (req.method === 'HEAD'){ res.writeHead(200, { 'Content-Type': 'application/zip' }); return res.end(); }
         const entries = [];
@@ -8523,7 +8544,7 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'zip' && req.method === 'GET'){
         const f = path.join(BLOBS, id);
-        if (!rec || rec.kind === 'folder' || !fs.existsSync(f)) return send(res, 404, { error: 'not found' });
+        if (!rec || rec.trashed || rec.quarantine || rec.kind === 'folder' || !fs.existsSync(f)) return send(res, 404, { error: 'not found' });
         let entries;
         try{ entries = zipList(f); }catch(e){ return send(res, e.code === 400 ? 400 : 500, { error: String(e.message || e) }); }
         if (!p[3]){
@@ -8547,6 +8568,7 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'uploads' && req.method === 'POST'){
         if (!rec || rec.kind === 'folder') return send(res, 404, { error: 'upload target not found' });
+        if (rec.trashed) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
         if (rec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const r = JSON.parse(await body(req)) || {};
         const size = Number(r.size), parts = Number(r.parts);
@@ -8677,6 +8699,7 @@ async function handleRequest(req, res) {
       const target = String(r.targetId || '');
       if (!/^[0-9a-f]{64}$/.test(sha) || !validId(target)) return send(res, 400, { error: 'bad request' });
       if (!itemOwnedBy(db.items[target], ownerId) || db.items[target].kind === 'folder') return send(res, 404, { error: 'target item not found' });
+      if (db.items[target].trashed) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
       if (db.items[target].quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
       const src = hashLookup(ownerId, sha);
       const srcFile = src ? path.join(BLOBS, safe(src)) : null;
@@ -8695,6 +8718,7 @@ async function handleRequest(req, res) {
       try{ fs.unlinkSync(tmp); }catch(e){}
       try{ fs.linkSync(srcFile, tmp); }catch (e) { fs.copyFileSync(srcFile, tmp); }
       fs.renameSync(tmp, dst);
+      dropThumbOnContentChange(target, db.items[target]);
       db.items[target].hasContent = true;
       db.items[target].size = st.size;
       db.items[target].modified = new Date().toISOString();
@@ -8718,6 +8742,7 @@ async function handleRequest(req, res) {
       if (p[2] === 'parts' && req.method === 'PUT'){
         const n = Number(p[3]);
         const targetRec = db.items[id];
+        if (targetRec && itemOwnedBy(targetRec, ownerId) && targetRec.trashed) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
         if (targetRec && itemOwnedBy(targetRec, ownerId) && targetRec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const pre = getUploadMeta(id, ownerId);
         if (!pre) return send(res, 410, { error: 'upload session expired; restart upload' });
@@ -8744,6 +8769,7 @@ async function handleRequest(req, res) {
         const rawTarget = db.items[id];
         const rec = itemOwnedBy(rawTarget, ownerId) ? rawTarget : null;
         if (!rec || rec.kind === 'folder') return send(res, 404, { error: 'upload target not found' });
+        if (rec.trashed) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
         if (rec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const meta = getUploadMeta(id, ownerId);
         if (meta && meta.baseRev !== undefined && Number(meta.baseRev) !== Number(rec._rev || 0)) return send(res,409,{error:'上传期间文件已被其他设备修改，请重新发起上传',code:'UPLOAD_CONFLICT',current:pub(rec)});

@@ -1,8 +1,20 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E109 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E110 maintenance)
 
-> This file combines stage announcements from E20 through E109. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E110. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E110 · Upload/download pipeline hardening: Range/zero-byte 416, trash download isolation, upload target guards, and stale thumbnail cleanup (2026-12-21)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E110. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Range and zero-byte files:** fixed `serveBlob()` for `Range: bytes=-0` computing an invalid `start>end` stream range (previously misreported as 404 or an empty 200); any byte range on a zero-byte file now returns 416 `Content-Range: bytes */0`. `/files/:id/download` and `/downloads/:id/content` now share consistent Range/HEAD semantics; multi-range and malformed syntax are ignored per RFC with a full 200 response.
+- **Trash download isolation:** `GET/HEAD /files/:id/download` (files and folder ZIPs), `/files/:id/versions/:vid/content`, and `/files/:id/zip` (archive preview and entry downloads) reject `trashed` items with 404; restoring a version of a trashed file returns 409 `IN_TRASH`. Trashed files can no longer be fetched by direct link, and a trashed folder no longer produces a ZIP containing its children.
+- **Upload target guards:** trashed files reject `POST /files/:id/uploads`, part `PUT /uploads/:id/parts/:n`, `POST /uploads/:id/complete`, `POST /uploads/check` dedup, and version restore with 409 `code: IN_TRASH`; moving a file to trash mid-upload is likewise blocked, so no content is written into a deleted item.
+- **Stale thumbnail cleanup:** replacing content via upload overwrite, dedup, version restore, online text edit, or WebDAV PUT deletes the old `blobs/<id>.thumb`, so lists/details no longer show the previous image thumbnail.
+- **New E110 self-test:** `tests/e110-upload-download-check.py` (**5/5 groups**) covers Range/HEAD/If-None-Match/If-Range/zero-byte files, chunked resume/missing part/tampered part/overwrite versions, trash boundaries for files/folders/versions/archive preview plus upload/dedup/restore rejection, dedup hit and thumbnail invalidation, and download snapshot queue ack/pause/resume/cancel with a zero-byte job; the same test scores 1/5 on pre-fix code and 5/5 after the fix.
+- **CI:** the new script becomes the 65th script under `tests/` and enters the 4-shard `full-regression` matrix automatically.
+- **Self-tests and boundaries:** E110 **5/5**, E109 **4/4**, E108 **4/4**, E107 **4/4**, E106 **4/4**, E105 **4/4**, E104 **3/3**, E103 **4/4**, E99 **48/48**, E98 **46/46**, E82 **5/5**, E78 **13/13**, E71 **7/7**, and E47 **20/20** passed; the release package was rebuilt and Release assets replaced, main pushed, production reloaded, and read-only probes passed. This is a source and project self-test audit, not a third-party security audit; trashing a folder still marks only the folder itself and does not cascade to children, preserving existing E82 semantics.
 
 ## E109 · CSRF trusted origins for reverse proxies: add trustedOrigins and fix 403 on cookie writes after Host rewriting (2026-12-21)
 
