@@ -366,7 +366,7 @@ def main():
         def build_zip(modifier):
             out = SHOTS / ('tampered-' + modifier.__name__ + '.zip')
             with zipfile.ZipFile(SHOTS / 'e103-api-export.zip') as zin, zipfile.ZipFile(out, 'w') as zout:
-                entries = {n: zin.read(n) for n in zin.namelist()}
+                entries = {n: zin.read(n) for n in zin.namelist() if n != 'backup-manifest.json'}  # E106：结构损坏用例走无清单旧备份路径
                 modifier(entries)
                 for n, data in entries.items():
                     if n is not None: zout.writestr(n, data)

@@ -1,8 +1,19 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E105 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E106 maintenance)
 
-> This file combines stage announcements from E20 through E105. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E106. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E106 · Backup checksum manifest and version content verification: export records SHA-256/size per archive file, import verifies the manifest, legacy backups stay compatible (2026-12-21)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E106. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Export checksum manifest:** before streaming, `GET /export` asynchronously computes each archived file's size and SHA-256 for `db.json`, `blobs/*` (including thumbnails), `versions/*`, and `vault/*`, and writes `backup-manifest.json` (`version:1`, `algorithm:'sha256'`, `files` map) as the final archive entry. The manifest detects transfer corruption or accidental edits; it is not a digital signature and does not stop an attacker who can recompute it.
+- **Import manifest verification:** `POST /import` recognizes `backup-manifest.json`; invalid shape, out-of-scope entries, missing listed files, size or SHA-256 mismatches, or archived files outside the manifest return 400 with staging cleanup. Legacy backups without a manifest skip manifest checks and keep the existing size/structure/`hashIndex` checks. `backup-manifest.json` is never imported as a user file.
+- **New E106 self-test:** `tests/e106-backup-manifest-check.py` (**4/4 groups**) uploads and updates a real file to create version history, exports a zip and verifies the manifest covers `db.json`/`blobs`/`versions` with matching size and SHA-256 for every file (version blob is v1, current blob is v2); same-size first-byte flip of the version blob, tampered `db.json`, missing listed blob, and a manifest with one blob entry removed while the archive still carries it are all rejected with 400 while the target sentinel stays intact; a valid manifest backup imports 200 and restores current and historical version content; a legacy backup without the manifest still imports and `backup-manifest.json` does not show up in the file list.
+- **Compatibility updates:** E103 damaged-backup cases and E105 hash-index cases now explicitly drop the manifest when building variants, testing the legacy structural path and the `hashIndex` layer respectively.
+- **CI:** the new script is the 61st under `tests/` and joins the 4-shard `full-regression` matrix automatically.
+- **Self-tests and boundaries:** E106 **4/4**, E105 **4/4**, E104 **3/3**, and E103 **4/4** passed; the release package was rebuilt and Release assets replaced, main pushed, production reloaded, and read-only probes passed. The manifest is an integrity check, not signature authentication; backups without it still restore under the previous rules.
 
 ## E105 · Whole-database import hash integrity checks: reject same-size tampering/forged-index backups and verify cross-space dedup isolation (2026-12-21)
 

@@ -7617,6 +7617,12 @@ async function handleRequest(req, res) {
         const abs = path.join(VAULT_DIR, vn); const st = fs.statSync(abs);
         if (st.isFile()) entries.push({ name:'vault/' + vn, abs, size:st.size, isDir:false, mtime:st.mtime });
       }
+      // E106：导出内容校验清单（SHA-256 + 大小），用于发现备份传输损坏/误改；不是数字签名。
+      const manifestFiles = {};
+      for (const e of entries) manifestFiles[e.name] = { size: e.size, sha256: await hashFile(e.abs) };
+      const manifestFile = path.join(expDir, 'backup-manifest.json');
+      fs.writeFileSync(manifestFile, JSON.stringify({ version: 1, algorithm: 'sha256', createdAt: new Date().toISOString(), files: manifestFiles }));
+      entries.push({ name: 'backup-manifest.json', abs: manifestFile, size: fs.statSync(manifestFile).size, isDir: false, mtime: new Date() });
       res.writeHead(200, {
         'Content-Type': 'application/zip',
         'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent('云枢备份-' + new Date().toISOString().slice(0, 10) + '.zip'),
@@ -7657,7 +7663,7 @@ async function handleRequest(req, res) {
             buf = buf.slice(30 + nlen + elen);
             total += csize;
             if (total > MAX_TOTAL) return bad('备份体积超出限制');
-            if (name === 'db.json' || /^blobs\/[A-Za-z0-9_-]{1,128}(?:\.thumb)?$/.test(name) || /^versions\/[A-Za-z0-9_-]{1,128}\/[a-z0-9-]{8,80}$/i.test(name) || /^vault\/[A-Za-z0-9_-]{1,128}\.enc$/.test(name)){
+            if (name === 'db.json' || name === 'backup-manifest.json' || /^blobs\/[A-Za-z0-9_-]{1,128}(?:\.thumb)?$/.test(name) || /^versions\/[A-Za-z0-9_-]{1,128}\/[a-z0-9-]{8,80}$/i.test(name) || /^vault\/[A-Za-z0-9_-]{1,128}\.enc$/.test(name)){
               const full = path.join(impDir, files.length + '.bin');
               cur = fs.createWriteStream(full);
               files.push({ name, path: full, size: csize });
@@ -7693,6 +7699,33 @@ async function handleRequest(req, res) {
         return send(res, 500, { error: String(e.message || e) });
       }
       await finishCur();
+      // E106：校验导出清单（旧备份无清单时跳过，保持兼容）。
+      const manifestEntry = files.find(f => f.name === 'backup-manifest.json');
+      if (manifestEntry){
+        let manifest = null;
+        try{ manifest = JSON.parse(fs.readFileSync(manifestEntry.path, 'utf8')); }catch(e){}
+        const mfFiles = manifest && manifest.version === 1 && manifest.algorithm === 'sha256' && manifest.files && typeof manifest.files === 'object' && !Array.isArray(manifest.files) ? manifest.files : null;
+        if (!mfFiles){ cleanup(); return send(res, 400, { error:'备份校验清单格式无效' }); }
+        const allowedEntry = n => n === 'db.json' || /^blobs\/[A-Za-z0-9_-]{1,128}(?:\.thumb)?$/.test(n) || /^versions\/[A-Za-z0-9_-]{1,128}\/[a-z0-9-]{8,80}$/i.test(n) || /^vault\/[A-Za-z0-9_-]{1,128}\.enc$/.test(n);
+        const archiveFiles = files.filter(f => f.name !== 'backup-manifest.json');
+        const archiveByName = new Map(archiveFiles.map(f => [f.name, f]));
+        const listed = new Set();
+        for (const [name, meta] of Object.entries(mfFiles)){
+          if (!allowedEntry(name) || !meta || typeof meta !== 'object' || Array.isArray(meta) || !/^[a-f0-9]{64}$/i.test(String(meta.sha256 || '')) || !Number.isSafeInteger(Number(meta.size)) || Number(meta.size) < 0){
+            cleanup(); return send(res, 400, { error:'备份校验清单条目无效：' + name });
+          }
+          const f = archiveByName.get(name);
+          if (!f){ cleanup(); return send(res, 400, { error:'备份缺少校验清单中的文件：' + name }); }
+          if (f.size !== Number(meta.size)){ cleanup(); return send(res, 400, { error:'备份文件大小与校验清单不一致：' + name }); }
+          let actual = '';
+          try{ actual = await hashFile(f.path); }catch(e){ cleanup(); return send(res, 400, { error:'备份文件无法校验：' + name }); }
+          if (actual.toLowerCase() !== String(meta.sha256).toLowerCase()){ cleanup(); return send(res, 400, { error:'备份文件内容与校验清单不一致：' + name }); }
+          listed.add(name);
+        }
+        for (const f of archiveFiles){
+          if (!listed.has(f.name)){ cleanup(); return send(res, 400, { error:'备份包含校验清单之外的文件：' + f.name }); }
+        }
+      }
       const dbEntry = files.find(f => f.name === 'db.json');
       if (!dbEntry){ cleanup(); return send(res, 400, { error: '备份里缺少 db.json' }); }
       let parsed;

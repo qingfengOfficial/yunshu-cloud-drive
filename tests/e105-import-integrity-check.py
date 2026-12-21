@@ -137,6 +137,7 @@ def rebuild_zip(original, db_mutator=None, blob_mutator=None):
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as z:
         for info in src.infolist():
+            if info.filename == 'backup-manifest.json': continue  # E106：变体模拟无清单旧备份，专测 hashIndex 校验
             data = src.read(info.filename)
             if info.filename == 'db.json':
                 db = json.loads(data.decode('utf-8'))
