@@ -2830,6 +2830,15 @@ const downloadJobs = new Map();
 const activeDownloadPreparations = new Set();
 const activeDownloadResponses = new Map();
 function downloadPayloadPath(id){ return path.join(TMP, 'download-' + safe(id) + '.payload'); }
+function removeDownloadPayload(id){
+  try{ fs.unlinkSync(downloadPayloadPath(id)); }catch(e){}
+  try{ fs.unlinkSync(downloadPayloadPath(id) + '.tmp'); }catch(e){}
+}
+function saveDownloadJobsForJob(job){
+  // E115：任务已被取消/过期/整库导入清理出队列后，旧下载流的 finish/close 不能再把清单写回或落盘空文件。
+  if (!job || downloadJobs.get(job.id) !== job) return;
+  saveDownloadJobs();
+}
 function saveDownloadJobs(){
   const tmp = DOWNLOAD_JOBS_FILE + '.tmp';
   const out = Object.fromEntries([...downloadJobs].filter(([,j]) => j && Number(j.expires) > Date.now()));
@@ -2843,7 +2852,8 @@ function loadDownloadJobs(){
   try{
     const saved=JSON.parse(fs.readFileSync(DOWNLOAD_JOBS_FILE,'utf8'));
     for(const [id,raw] of Object.entries(saved || {})){
-      if(!validId(id) || !raw || raw.id!==id || !raw.ownerId || !Array.isArray(raw.ids) || Number(raw.expires)<=Date.now()) { dirty=true; if(validId(id)) try{fs.unlinkSync(downloadPayloadPath(id));}catch(e){}; continue; }
+      const ownerOk = !!(raw && raw.ownerId && (String(raw.ownerId) === 'admin' || (db.users && db.users[raw.ownerId])));
+      if(!validId(id) || !raw || raw.id!==id || !raw.ownerId || !ownerOk || !Array.isArray(raw.ids) || Number(raw.expires)<=Date.now()) { dirty=true; if(validId(id)) removeDownloadPayload(id); continue; }
       const job={...raw};
       if(job.status==='preparing'){ job.status='queued'; dirty=true; }
       if(job.status==='downloading'){ job.status='ready'; dirty=true; }
@@ -2865,8 +2875,7 @@ function cancelDownloadJobForSource(job, reason){
   job.updated = Date.now();
   const active = activeDownloadResponses.get(job.id);
   if (active){ for (const r of [...active]) try{ r.destroy(); }catch(e){} activeDownloadResponses.delete(job.id); }
-  try{ fs.unlinkSync(downloadPayloadPath(job.id)); }catch(e){}
-  try{ fs.unlinkSync(downloadPayloadPath(job.id) + '.tmp'); }catch(e){}
+  removeDownloadPayload(job.id);
   return changed;
 }
 function downloadJobSourcesBlocked(job){
@@ -2898,6 +2907,46 @@ function invalidateDownloadJobsForIds(ownerId, ids){
   }
   if (changed) { try{ saveDownloadJobs(); }catch(e){} }
   return changed;
+}
+/* E115：账户被删除时清理其专属运行时队列，避免不可访问的成员快照/分片继续占盘；管理员与其他成员不受影响。 */
+function cleanupOwnerRuntimeState(ownerId){
+  const uid = String(ownerId || '');
+  const result = { downloadJobs:0, uploads:0, zipJobs:0 };
+  if (!uid || uid === 'admin') return result;
+  let jobsChanged = false;
+  for (const [id, job] of [...downloadJobs]){
+    if (String(job.ownerId || 'admin') !== uid) continue;
+    cancelDownloadJobForSource(job, '账户已删除');
+    downloadJobs.delete(id);
+    result.downloadJobs++; jobsChanged = true;
+  }
+  if (jobsChanged){ try{ saveDownloadJobs(); }catch(e){} }
+  for (const [id, job] of [...zipJobs]){
+    if (String((job && job.ownerId) || 'admin') !== uid) continue;
+    zipJobs.delete(id); result.zipJobs++;
+  }
+  if (result.zipJobs){ try{ persistZipJobs(); }catch(e){} }
+  try{
+    const names = fs.existsSync(TMP) ? fs.readdirSync(TMP) : [];
+    const uploadIds = new Set();
+    for (const n of names){
+      if (!n.endsWith('.upload.json')) continue;
+      const id = n.slice(0, -'.upload.json'.length);
+      let meta = null; try{ meta = JSON.parse(fs.readFileSync(path.join(TMP, n), 'utf8')); }catch(e){}
+      if (!meta || String(meta.ownerId || 'admin') !== uid) continue;
+      uploadIds.add(id); result.uploads++;
+      try{ fs.unlinkSync(path.join(TMP, n)); }catch(e){}
+    }
+    for (const id of uploadIds){
+      uploads.delete(id);
+      for (const n of names){
+        if (n.startsWith(id + '.part.') || n.startsWith(id + '.upload.json.tmp-')){
+          try{ fs.unlinkSync(path.join(TMP, n)); }catch(e){}
+        }
+      }
+    }
+  }catch(e){}
+  return result;
 }
 function normalizeByteRanges(ranges,size){
   const sorted=(Array.isArray(ranges)?ranges:[]).filter(x=>Array.isArray(x)&&Number.isSafeInteger(x[0])&&Number.isSafeInteger(x[1])&&x[0]>=0&&x[1]>=x[0]&&x[1]<size).map(x=>[x[0],x[1]]).sort((a,b)=>a[0]-b[0]);
@@ -2979,7 +3028,7 @@ async function prepareDownloadJob(job){
     const sha=await hashFile(tmp);
     await fs.promises.rename(tmp,target);
     try{await fs.promises.chmod(target,0o600);}catch(e){}
-    if(job.status==='cancelled'){ try{await fs.promises.unlink(target);}catch(e){}; return; }
+    if(job.status==='cancelled' || downloadJobs.get(job.id)!==job){ try{await fs.promises.unlink(target);}catch(e){}; return; }
     job.payloadSize=st.size; job.sha256=sha; job.ranges=[]; job.status=job.status==='paused'?'paused':'ready'; job.error=''; job.updated=Date.now();
     saveDownloadJobs();
   }catch(e){
@@ -3007,7 +3056,7 @@ function persistDownloadRanges(job,start,end){
 setInterval(()=>{
   const now=Date.now(); let changed=false;
   for(const [id,job] of downloadJobs){
-    if(Number(job.expires)<=now){ downloadJobs.delete(id); try{fs.unlinkSync(downloadPayloadPath(id));}catch(e){} changed=true; }
+    if(Number(job.expires)<=now){ downloadJobs.delete(id); removeDownloadPayload(id); changed=true; }
   }
   if(changed) try{saveDownloadJobs();}catch(e){}
 },5*60*1000).unref();
@@ -3309,19 +3358,23 @@ function serveDownloadPayload(req,res,job){
   let active=activeDownloadResponses.get(job.id); if(!active){active=new Set();activeDownloadResponses.set(job.id,active);}
   active.add(res); job.status='downloading'; job.updated=Date.now();
   try{saveDownloadJobs();}catch(e){}
+  const tracked=()=>downloadJobs.get(job.id)===job;
   let finished=false, stream=null;
   const detach=()=>{
     const set=activeDownloadResponses.get(job.id); if(set){set.delete(res);if(!set.size)activeDownloadResponses.delete(job.id);}
     if(!finished){ if(stream) stream.destroy(); job.pendingRanges=(job.pendingRanges||[]).filter(x=>x.token!==ackToken); }
+    if(!tracked()) return;  // E115：已被整库导入/删除/过期移除的任务，旧响应回调不得修改状态或重建清单
     if(job.status==='downloading' && !activeDownloadResponses.has(job.id)){job.status='ready';job.updated=Date.now();}
     try{saveDownloadJobs();}catch(e){}
   };
   res.once('finish',()=>{
     finished=true;
-    const set=activeDownloadResponses.get(job.id);
-    if(job.status==='downloading' && (!set || set.size<=1)) job.status='ready';
-    job.updated=Date.now();
-    try{saveDownloadJobs();}catch(e){console.warn('! 下载任务状态落盘失败：'+String(e.message||e));}
+    if(tracked()){
+      const set=activeDownloadResponses.get(job.id);
+      if(job.status==='downloading' && (!set || set.size<=1)) job.status='ready';
+      job.updated=Date.now();
+      try{saveDownloadJobs();}catch(e){console.warn('! 下载任务状态落盘失败：'+String(e.message||e));}
+    }
     detach();
   });
   res.once('close',detach);
@@ -5711,7 +5764,7 @@ async function handleRequest(req, res) {
           if(String(job.ownerId)!==ownerId) continue;
           if(!['completed','cancelled','failed'].includes(job.status)) continue;
           downloadJobs.delete(id);
-          try{fs.unlinkSync(downloadPayloadPath(id));}catch(e){}
+          removeDownloadPayload(id);
           removed++;
         }
         if(removed) saveDownloadJobs();
@@ -5758,7 +5811,7 @@ async function handleRequest(req, res) {
         const r=JSON.parse(await body(req,16*1024))||{}, action=String(r.action||'');
         if(action==='pause'){
           if(!['ready','downloading'].includes(job.status)) return send(res,409,{error:'任务仍在准备或当前状态无法暂停'});
-          job.status='paused'; job.updated=Date.now();
+          job.status='paused'; job.pendingRanges=[]; job.updated=Date.now();
           const active=activeDownloadResponses.get(job.id); if(active) for(const response of [...active]) try{response.destroy();}catch(e){}
           try{saveDownloadJobs();}catch(e){return send(res,500,{error:'任务状态保存失败'});}
           return send(res,200,downloadPublic(job));
@@ -5770,6 +5823,7 @@ async function handleRequest(req, res) {
           return send(res,200,downloadPublic(job));
         }
         if(action==='ack'){
+          if(['queued','preparing','paused','cancelled','failed'].includes(job.status)) return send(res,409,{error:'任务当前状态不能确认下载区间',code:'DOWNLOAD_NOT_READY'});
           const ackToken=String(r.token||'');
           const pending=(job.pendingRanges||[]).find(x=>x.token===ackToken&&Number(x.expires)>Date.now());
           if(!pending) return send(res,409,{error:'下载区间确认凭据无效或已过期',code:'DOWNLOAD_ACK_INVALID'});
@@ -5782,7 +5836,8 @@ async function handleRequest(req, res) {
         if(action==='retry'){
           if(job.status!=='failed') return send(res,409,{error:'只有失败任务可以重试'});
           let plan; try{plan=buildDownloadPlan(job.ids,ownerId,job.name);}catch(e){return send(res,e.code===413?413:409,{error:String(e.message||e)});}
-          try{fs.unlinkSync(downloadPayloadPath(job.id));}catch(e){}
+          removeDownloadPayload(job.id);
+          job.pendingRanges=[];
           Object.assign(job,plan,{status:'queued',ranges:[],payloadSize:0,sha256:'',error:'',updated:Date.now()}); saveDownloadJobs(); pumpDownloadJobs();
           return send(res,202,downloadPublic(job));
         }
@@ -5790,10 +5845,8 @@ async function handleRequest(req, res) {
       }
       if(p[1] && p.length===2 && req.method==='DELETE'){
         const job=downloadJobs.get(p[1]);
-        if(!job||String(job.ownerId)!==ownerId) return send(res,404,{error:'download job not found'});
-        job.status='cancelled'; job.updated=Date.now();
-        const active=activeDownloadResponses.get(job.id); if(active) for(const response of [...active]) try{response.destroy();}catch(e){}
-        try{fs.unlinkSync(downloadPayloadPath(job.id));}catch(e){}
+        if(!job||String(job.ownerId)!==ownerId||Number(job.expires)<=Date.now()) return send(res,404,{error:'download job not found'});
+        cancelDownloadJobForSource(job, '下载任务已取消');
         try{saveDownloadJobs();}catch(e){return send(res,500,{error:'任务状态保存失败'});}
         return send(res,204);
       }
@@ -5933,7 +5986,11 @@ async function handleRequest(req, res) {
         const account=db.users[p[2]]; if(!account)return send(res,404,{error:'user not found'});
         revokeAccountSessions(account.id);
         revokeApiTokensForOwner(account.id);
-        delete db.users[account.id]; save(); auditRecord({ actor:req._principal.username, method:'USER_DELETE', path:'/admin/users/'+account.id, status:204, target:account.username });
+        delete db.users[account.id]; save();
+        // E115：账户删除后清理其下载快照/断点上传/打包任务，避免孤儿运行时文件长期占盘。
+        let clearedRuntime = { downloadJobs:0, uploads:0, zipJobs:0 };
+        try{ clearedRuntime = cleanupOwnerRuntimeState(account.id); }catch(e){}
+        auditRecord({ actor:req._principal.username, method:'USER_DELETE', path:'/admin/users/'+account.id, status:204, target:account.username, clearedRuntime });
         return send(res,204);
       }
       return send(res,405,{error:'method not allowed'});

@@ -1,8 +1,17 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E114 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E115 维护）
 
-> 本文件合并 E20 至 E114 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E115 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E115 · 队列跨重启与恢复一致性：下载 ack 生命周期、活动流下整库导入与成员删除运行时清理（2026-12-22）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E115。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **问题与根因：** ① 下载任务的 pending ack 区间在 `DELETE` 取消、暂停、失败与 `retry` 后没有统一清理，`PATCH action=ack` 又不校验任务状态与凭据归属生命周期：拿旧 `X-Download-Ack-Token` 可以把已取消/失败/已暂停的任务改回 `ready` 或写入虚假已下载字节；`DELETE /downloads/:id` 也绕过了 E114 的统一取消逻辑，不清 `pendingRanges` 与 `.tmp`。② 整库导入的 `cleanupImportRuntimeState()` 虽然会删除 `download-jobs.json` 并销毁活动响应，但旧下载流的 `finish`/`close` 回调随后仍无条件调用 `saveDownloadJobs()`，把空清单 `{}` 重新写回磁盘，破坏导入后“运行时任务已清空”的保证。③ 成员账户删除只撤销会话与令牌，该成员的下载快照、断点上传 manifest/分片、打包任务仍留在磁盘占空间；服务启动加载下载队列时也不校验任务 owner 是否仍存在，离线恢复后孤儿任务与 payload 会残留到 7 天过期。④ 下载队列缺少真实进程重启与 preparing 崩溃重建的回归覆盖。
+- **修复：** ① 新增 `removeDownloadPayload()` 统一删除 payload 与 `.tmp`；`DELETE` 改走 `cancelDownloadJobForSource()`；`pause` 清空 `pendingRanges`；`ack` 拒绝 `queued/preparing/paused/cancelled/failed` 状态（取消/失败任务返回 409，不再复活）；`retry` 清空旧 `pendingRanges` 与残留 payload。② 新增 `saveDownloadJobsForJob()`，仅当任务仍是当前 `downloadJobs` 中的同一对象时才落盘；`serveDownloadPayload()` 的 `finish`/`detach` 回调在整库导入或过期清理移除任务后不再改状态或重建 `download-jobs.json`；`preparing` 完成后也确认任务仍在队列，否则删除快照，避免过期清理产生孤儿 payload。③ `loadDownloadJobs()` 启动校验 `admin` 或 `db.users[ownerId]`，剔除不存在 owner 的遗留任务与 payload；新增 `cleanupOwnerRuntimeState(ownerId)` 在管理员删除成员时清理该成员的下载任务/payload、断点上传 manifest/分片/原子临时文件与 zip 任务，且不影响管理员与其他成员。④ 新增 `tests/e115-queue-restart-consistency-check.py`（**5/5 组**）：① 断点上传跨真实进程重启 resumed/received 正确并完成内容校验；② 下载任务跨重启保持 ready/校验值/Range、模拟 preparing 崩溃重建、不存在 owner 孤儿任务与 payload 加载清理；③ pause/DELETE/failed/retry 的 ack 生命周期；④ 8MiB 活动下载流未读完时执行整库导入，旧流断开、旧 payload/断点上传清除、`download-jobs.json` 不被旧 close 回调重建、导入后新任务正常；⑤ 删除成员账户清理其下载任务/payload/断点上传，管理员队列保留。修复前 **1/5**（仅上传重启通过，其余 4 组修复点失败）、修复后连续 3 次 **5/5**；`node --check server.js` 通过；E114 4/4、E113 4/4、E112 2/2、E111 4/4、E110 5/5、E109 4/4、E108 4/4、E82 5/5、E47 20/20 回归通过。
+- **CI：** 新脚本成为 `tests/` 第 70 个脚本，自动进入 4 分片 `full-regression` 矩阵。
+- **自测与边界：** 测试为隔离临时目录与随机端口上的 API/真实进程重启自测，未做多进程集群队列、公网网关或独立渗透审计；仍为作者自测，不构成第三方安全审计或生产级保证。
 
 ## E114 · 回收站祖先隔离与下载快照失效：父文件夹入回收站后子项直链/分享/搜索/下载/上传统一拦截，源删除后下载快照即时取消（2026-12-22）
 
