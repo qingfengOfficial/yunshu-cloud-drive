@@ -11504,10 +11504,13 @@ body:has(#dropzone.is-on) #e30DownloadToggle,body:has(#dropzone.is-on) #e30Downl
   }
   async function startDownload(id){
     const job=state.jobs.find(x=>x.id===id);if(!job)return;
-    if(!('showSaveFilePicker' in window)){openNative(job);return;}
+    if(typeof window.showSaveFilePicker!=='function'){openNative(job);return;}
     try{
       let handle=state.handles.get(id);
-      if(!handle){const picker=window.showSaveFilePicker({suggestedName:job.name||'download'});handle=await picker;try{await saveHandle(id,handle);}catch(e){/* 隐私模式/IndexedDB 不可用时仍允许本次下载 */}}
+      if(!handle){
+        try{handle=await window.showSaveFilePicker({suggestedName:job.name||'download'});try{await saveHandle(id,handle);}catch(e){/* 隐私模式/IndexedDB 不可用时仍允许本次下载 */}}
+        catch(e){if(e&&e.name==='AbortError')return;openNative(job);return;} // E118：手机/内嵌浏览器拦截保存框时回退普通下载
+      }
       await writeChunks(job,handle);
     }catch(e){state.live.delete(id);if(e&&e.name==='AbortError')return;toast('下载暂停，可再次点击继续：'+(e.message||e));await refresh();}
     finally{state.controllers.delete(id);}
@@ -11542,7 +11545,7 @@ body:has(#dropzone.is-on) #e30DownloadToggle,body:has(#dropzone.is-on) #e30Downl
     }catch(err){toast('操作失败：'+(err.message||err));await refresh();}
   });
   const originalDownload=e10Download;
-  e10Download=function(id){if(!E10.base)return originalDownload(id);const item=byId(id);if(!item)return false;add([id],item.name);return true;};
+  e10Download=function(id){if(!E10.base)return originalDownload(id);const item=byId(id);if(!item)return false;return originalDownload(id);}; // E118：文件行下载直接走原文件直链，不再只入队
   const originalBatch=e11Download;
   e11Download=function(ids){if(!E10.base)return originalBatch(ids);const picked=[...new Set(ids||[])].filter(id=>byId(id));if(!picked.length)return;add(picked,picked.length===1?byId(picked[0]).name:'云枢批量下载-'+picked.length+'项');};
   loadHandles();refresh();

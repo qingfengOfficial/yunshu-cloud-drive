@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E117 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E118 maintenance)
 
-> This file combines stage announcements from E20 through E117. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E118. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E118 · Direct download entry and save-picker fallback: file-row Download triggers the original file directly, panel falls back when the save dialog is unavailable (2026-12-23)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E118. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Problem and root cause:** (1) The E30 download-queue layer overrode `e10Download` with `add([id], item.name)`, so the file-row Download button, context-menu item, and other `[data-download]` entries only queued the file and users had to open the Transfer Queue panel and click Download/Continue. (2) The panel's `startDownload()` checked capability with `'showSaveFilePicker' in window`, and exceptions from `showSaveFilePicker()` fell into the outer `catch` that only showed a pause toast; on mobile/in-app browsers or when the save dialog was blocked (`SecurityError`/`NotAllowedError`, etc.) there was no normal-download fallback, so clicks appeared dead. (3) When `showSaveFilePicker` existed as a non-function (`undefined`), it was still treated as available and then failed when called.
+- **Fix:** (1) The E30 `e10Download` override now calls `originalDownload(id)` again (file-row buttons trigger browser download via `/files/:id/content?download=1` directly; folders still use E12 ZIP); the batch multi-select queue entry remains unchanged. (2) `startDownload()` checks `typeof window.showSaveFilePicker !== 'function'`, wraps picker invocation in its own `try/catch`, returns on user cancel (`AbortError`), and immediately calls `openNative(job)` for other unavailable/blocked errors to fall back to the normal direct link (`/downloads/:id/content`); network/resume errors from `writeChunks` keep their existing pause-and-resume toast.
+- **New E118 self-tests:** `tests/e118-download-fallback-check.py` (real Playwright browser, **3/3 groups**): (1) clicking a file-row `button[data-download]` on the account page triggers a browser download whose URL is `/files/:id/content?...&download=1` with matching bytes and no `POST /downloads`; (2) with `showSaveFilePicker` unavailable, opening the download panel and clicking Download/Continue triggers a normal `/downloads/:id/content` download with matching bytes; (3) with `showSaveFilePicker` throwing `SecurityError`, it likewise falls back to a normal download with no pause toast and no POST. Before the fix **0/3** (all three failed by queueing only or not falling back); after the fix **3/3** across three consecutive runs; `node --check server.js` passed; E117 5/5, E86 4/4, and E61 14/14 regressions passed.
+- **CI:** The new script is the 73rd script under `tests/` and joins the four-shard `full-regression` matrix automatically; backend `server.js` was unchanged in this stage.
+- **Self-tests and boundaries:** Tests ran on isolated temp directories, random ports, and headless Chromium; they do not cover every real mobile vendor browser or embedded WebView difference. Author-run self-tests, not a third-party compatibility certification or production guarantee.
 
 ## E117 · Share online-edit quarantine and rate-limit hardening: block writes to quarantined files, clear stale thumbnails, and limit edits to 30/minute (2026-12-22)
 

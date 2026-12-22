@@ -1,8 +1,18 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E117 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E118 维护）
 
-> 本文件合并 E20 至 E117 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E118 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E118 · 下载入口直链与保存框回退：文件行下载直接触发原文件下载，面板保存框不可用自动回退（2026-12-23）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E118。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **问题与根因：** ① E30 下载队列层把 `e10Download` 覆盖为 `add([id], item.name)`，文件行“下载”按钮、右键菜单等 `[data-download]` 入口只把文件加入队列，不再直接触发下载，用户必须再打开“传输队列”面板点“下载 / 继续”。② 面板 `startDownload()` 用 `'showSaveFilePicker' in window` 判定能力，且 `showSaveFilePicker()` 的异常落入外层 `catch` 只提示“下载暂停”；在手机浏览器、内嵌浏览器或保存框被拦截（`SecurityError`/`NotAllowedError` 等）时没有回退普通下载，点击像无响应。③ `showSaveFilePicker` 属性存在但非函数（`undefined`）时也会被误判为可用后调用失败。
+- **修复：** ① E30 的 `e10Download` 覆盖恢复调用 `originalDownload(id)`（文件行按钮直接走 `/files/:id/content?download=1` 触发浏览器下载；文件夹仍走 E12 打包下载）；批量多选下载队列入口保持原样。② `startDownload()` 改用 `typeof window.showSaveFilePicker !== 'function'` 判定，picker 调用单独 `try/catch`：用户取消（`AbortError`）直接返回，其余不可用/被拦截异常立即 `openNative(job)` 回退普通直链下载（`/downloads/:id/content`）；`writeChunks` 阶段的网络/断点异常仍按原语义提示暂停可续传。
+- **新增 E118 自测：** `tests/e118-download-fallback-check.py`（Playwright 真实浏览器 **3/3 组**）：① 登录账户页文件行 `button[data-download]` 点击触发浏览器下载，URL 为 `/files/:id/content?...&download=1`，下载字节一致且无 `POST /downloads`；② 模拟 `showSaveFilePicker` 不可用，打开传输队列点“下载 / 继续”触发 `/downloads/:id/content` 普通下载且字节一致；③ 模拟 `showSaveFilePicker` 抛 `SecurityError`，同样自动回退普通下载且无暂停提示/无 POST。改前 **0/3**（三组均因只入队或未回退失败），改后连续 3 次 **3/3**；`node --check server.js` 通过；E117 5/5、E86 4/4、E61 14/14 回归通过。
+- **CI：** 新脚本成为 `tests/` 第 73 个脚本，自动进入 4 分片 `full-regression` 矩阵；本阶段未改后端 `server.js`。
+- **自测与边界：** 测试为隔离临时目录、随机端口与 headless Chromium 上的浏览器自测，未覆盖所有真实手机厂商浏览器/内置 WebView 差异；仍为作者自测，不构成第三方兼容性认证或生产级保证。
 
 ## E117 · 分享在线编辑隔离与限速：禁止写回隔离文件、清理旧缩略图、30 次/分钟限速（2026-12-22）
 
