@@ -280,6 +280,7 @@ def main():
                   return !!(el && el.dataset.e13sync === 'failed');
                 }""", arg=name_retry, timeout=25000)
                 pg.wait_for_timeout(1300)   # 越过 dismissQueueItem 的 900ms 检查
+                eq(pg.locator('#queueList .q-item').filter(has_text=name_retry).count(), 1, 'exactly one queue item for the failed upload (no startup-restore duplicate)')
                 st = queue_item_state(pg, name_retry)
                 ok(st is not None, 'retryable failure must keep failed queue item for retry')
                 eq(st['btn'], '重试', f"failed queue item button should be 重试: {st}")

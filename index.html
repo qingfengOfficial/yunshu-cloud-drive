@@ -9323,6 +9323,11 @@ async function e43RestoreUploads(){
     const rec = byId(row.id);
     if (!rec){ await e43ForgetUpload(row.id); continue; }
     if (rec.hasContent){ await e43ForgetUpload(row.id); continue; }
+    /* E113：启动恢复定时器触发前，当前页面可能已经重新发起同一上传（已有控制态或队列项）；
+       此时不要再建第二个队列项/并发 e10Upload，否则会出现重复队列与同文件并发上传。 */
+    const ownedHere = !!rec._e16Ctl || [...document.querySelectorAll('#queueList .q-item')].some(el =>
+      el._x === rec || el._e13Id === rec.id || (el._name === rec.name && el.dataset.e13sync && el.dataset.e13sync !== 'done'));
+    if (ownedHere) continue;
     try{
       rec.blobUrl = URL.createObjectURL(row.file);
       rec._e43Restored = true;
