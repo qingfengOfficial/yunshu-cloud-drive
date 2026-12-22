@@ -1263,6 +1263,7 @@ const pub = it => {
 const fails = new Map();                                   // ip → 近 60 秒内的失败时间戳
 const shareFails = new Map();                              // 分享 slug → 近 10 分钟提取码失败时间戳
 const shareCommentHits = new Map();                        // ip → 近 60 秒留言时间戳（限速）
+const shareEditHits = new Map();                           // E117：ip → 近 60 秒分享在线编辑时间戳（限速）
 /* 失败表防内存膨胀：定时清除已过窗口的键 */
 setInterval(() => {
   const now = Date.now();
@@ -1277,6 +1278,10 @@ setInterval(() => {
   for (const [ip, list] of shareCommentHits){
     const kept = list.filter(t => now - t < 60000);
     if (kept.length) shareCommentHits.set(ip, kept); else shareCommentHits.delete(ip);
+  }
+  for (const [ip, list] of shareEditHits){
+    const kept = list.filter(t => now - t < 60000);
+    if (kept.length) shareEditHits.set(ip, kept); else shareEditHits.delete(ip);
   }
 }, 5 * 60 * 1000).unref();
 const safe = s => String(s).replace(/[^\w.-]/g, '_');                    // 文件系统 id 净化
@@ -5097,13 +5102,18 @@ async function handleRequest(req, res) {
       const id = p[3];
       if (req.method === 'PUT'){
         if (sh.perm !== 'edit') return send(res, 403, { error:'该分享不允许在线编辑', code:'share-not-editable' });
+        /* E117：分享在线编辑按 IP 限速（30 次/分钟），避免匿名访客刷版本/通知/磁盘写入。 */
+        const ipe = (req.socket && req.socket.remoteAddress) || '?', nowe = Date.now();
+        const editHits = (shareEditHits.get(ipe) || []).filter(t => nowe - t < 60000);
+        if (editHits.length >= 30) return send(res, 429, { error:'编辑过于频繁，请稍后再试', code:'EDIT_RATE_LIMITED' });
+        shareEditHits.set(ipe, [...editHits, nowe]);
         let raw;
         try{ raw = await body(req, E64_EDIT_MAX + 1); }
         catch(e){ return send(res, e && e.code === 413 ? 413 : 400, { error:'内容读取失败' }); }
         if (raw.length > E64_EDIT_MAX) return send(res, 413, { error:'document too large (max 2 MiB)', code:'TOO_LARGE' });
         if (raw.includes(0)) return send(res, 400, { error:'text contains NUL byte' });
         const ifMatch = String(req.headers['if-match'] || '').trim();
-        let result, conflict = null;
+        let result, conflict = null, quarantined = false;
         try{
           result = await withDbWriteLock(async () => {
             const live = db.shares[shSlug];
@@ -5113,6 +5123,8 @@ async function handleRequest(req, res) {
             const rec = liveItems.find(it => it.id === id);
             if (!rec) throw Object.assign(new Error('not found'), { code:404 });
             if (rec.kind === 'folder' || rec.trashed) throw Object.assign(new Error('not found'), { code:404 });
+            /* E117：隔离文件禁止经分享在线编辑写回（与属主 PUT /files/:id/content 一致）。 */
+            if (rec.quarantine){ quarantined = true; return null; }
             if (!e64TextName(rec.name) && !/^text\//i.test(String(rec.mime || ''))) throw Object.assign(new Error('该文件不是可在线编辑的文本格式'), { code:415 });
             const ownerId = String(live.ownerId || 'admin');
             if (ifMatch && !ifMatchForItem(ifMatch, rec)){
@@ -5136,6 +5148,7 @@ async function handleRequest(req, res) {
             rec.size = out.length; rec.hasContent = true;
             rec.mime = e64TextMime(rec.name) || rec.mime || 'text/plain; charset=utf-8';
             rec.modified = new Date().toISOString(); rec._rev = bumpRevision(ownerId);
+            dropThumbOnContentChange(id, rec); /* E117：分享编辑覆盖内容后清理旧缩略图 */
             const shareTitle = live.name || rec.name || '分享链接';
             recordActivity(ownerId, 'edit', {
               actor:'分享访客', itemId:id, name:rec.name, kind:rec.kind, size:out.length,
@@ -5150,6 +5163,7 @@ async function handleRequest(req, res) {
           const c = e && e.code ? e.code : 500;
           return send(res, [400,403,404,409,413,415].includes(c) ? c : 500, { error:String(e.message || '保存失败') });
         }
+        if (quarantined) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
         if (conflict) return send(res, 409, conflict);
         setImmediate(() => indexHash(id));
         res.setHeader('ETag', result.etag);
@@ -6559,6 +6573,7 @@ async function handleRequest(req, res) {
           }catch(e){ moved = null; }
           it.quarantine = { at:new Date().toISOString(), reason:b.reason, originalSize:Number(it.size || 0), actualSize:b.actual == null ? null : Number(b.actual), movedTo:moved };
           it.hasContent = false; it._rev = bumpRevision(it.ownerId || 'admin');
+          dropThumbOnContentChange(it.id, it); /* E117：隔离文件同步清理旧缩略图，避免继续返回陈旧缩略图 */
           recordActivity(it.ownerId || 'admin', 'update', { actor:'我', itemId:it.id, name:it.name, kind:it.kind,
             detail:{ quarantine:true, reason:b.reason } });
           done.push({ id:b.id, name:it.name, reason:b.reason, movedTo:moved });
@@ -8681,7 +8696,7 @@ async function handleRequest(req, res) {
         return;
       }
       if (p[2] === 'thumb' && req.method === 'GET'){
-        if (!rec || trashBlocked(rec, ownerId)) return send(res, 404, { error:'not found' });
+        if (!rec || trashBlocked(rec, ownerId) || rec.quarantine) return send(res, 404, { error:'not found' });
         const f = path.join(BLOBS, id + '.thumb');
         if (!fs.existsSync(f)) return send(res, 404, { error: 'no thumb' });
         res.writeHead(200, {
