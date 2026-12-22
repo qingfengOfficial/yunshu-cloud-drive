@@ -387,7 +387,7 @@ function aiTokens(text){
   return out;
 }
 function aiDocMap(ownerIdArg){
-  const items = Object.values(db.items).filter(it => itemOwnedBy(it, ownerIdArg) && !it.trashed && it.kind !== 'folder');
+  const items = Object.values(db.items).filter(it => itemOwnedBy(it, ownerIdArg) && !trashBlocked(it, ownerIdArg) && it.kind !== 'folder');
   return items;
 }
 async function aiCorpus(ownerIdArg){
@@ -1283,7 +1283,21 @@ const safe = s => String(s).replace(/[^\w.-]/g, '_');                    // 文�
 const validId = s => typeof s === 'string' && s.length >= 1 && s.length <= 128 && /^[A-Za-z0-9_-]+$/.test(s) && !['__proto__','prototype','constructor','toString','toLocaleString','valueOf','hasOwnProperty','isPrototypeOf','propertyIsEnumerable','__defineGetter__','__defineSetter__','__lookupGetter__','__lookupSetter__'].includes(s);
 const validShareSlug = s => typeof s === 'string' && /^[A-Za-z0-9_-]{4,32}$/.test(s);
 const validName = s => typeof s === 'string' && s.trim().length > 0 && [...s].length <= 255 && !/[\x00-\x1f\x7f\\/]/.test(s) && s !== '.' && s !== '..';
-function parentIsValid(parent, ownerId='admin'){ return parent === 'root' || (!!db.items[parent] && itemOwnedBy(db.items[parent], ownerId) && db.items[parent].kind === 'folder' && !db.items[parent].trashed); }
+function trashAncestorBlocked(it, ownerId='admin'){
+  if (!it) return true;
+  let p = it.parent, guard = 0;
+  while (p && p !== 'root'){
+    if (++guard > 10000) return true;
+    const par = db.items[p];
+    if (!par || !itemOwnedBy(par, ownerId) || par.trashed) return true;
+    p = par.parent;
+  }
+  return false;
+}
+function trashBlocked(it, ownerId='admin'){
+  return !it || !!it.trashed || trashAncestorBlocked(it, ownerId);
+}
+function parentIsValid(parent, ownerId='admin'){ return parent === 'root' || (!!db.items[parent] && itemOwnedBy(db.items[parent], ownerId) && db.items[parent].kind === 'folder' && !db.items[parent].trashed && !trashAncestorBlocked(db.items[parent], ownerId)); }
 function isWithin(nodeId, ancestorId){
   let cur = db.items[nodeId], seen = new Set();
   while (cur && cur.parent && cur.parent !== 'root' && !seen.has(cur.id)){
@@ -1445,7 +1459,7 @@ async function zipWrite(ws, entries, opts = {}){
 function collectTree(rootId, prefix, outList, budget, ownerId='admin'){
   const walk = (pid, dir) => {
     for (const it of Object.values(db.items)){
-      if (it.parent !== pid || it.trashed || !itemOwnedBy(it, ownerId)) continue;
+      if (it.parent !== pid || trashBlocked(it, ownerId) || !itemOwnedBy(it, ownerId)) continue;
       const name = dir + zipName(it.name);
       if (it.kind === 'folder'){
         outList.push({ name, isDir: true, mtime: new Date(it.modified || Date.now()) });
@@ -1472,7 +1486,7 @@ function shareItems(slug){
   const out = new Map();
   const addDesc = id => {
     const it = items()[id];
-    if (!it || it.trashed || !itemOwnedBy(it, ownerId)) return;
+    if (!it || trashBlocked(it, ownerId) || !itemOwnedBy(it, ownerId)) return;
     out.set(id, it);
     if (it.kind === 'folder') for (const c of Object.values(db.items)) if (c.parent === id && itemOwnedBy(c, ownerId)) addDesc(c.id);
   };
@@ -1619,7 +1633,7 @@ function e81EnsureShape(a){
   a.currentStep = Math.max(0, Math.min(Number(a.currentStep) || 0, last));
   return a;
 }
-function e81ItemLive(it){ return !!(it && !it.trashed); }
+function e81ItemLive(it){ return !!(it && !trashBlocked(it, String(it.ownerId || 'admin'))); }
 function e81Accessible(a, principal){
   if (!a || !principal) return false;
   if (principal.role === 'admin') return true;
@@ -2144,6 +2158,8 @@ function deleteTree(id, seen = new Set(), ownerId=null){
   uploads.delete(id);
   try{ fs.unlinkSync(path.join(TMP, safe(id) + '.upload.json')); }catch (e) {}
   try{ for (const n of fs.readdirSync(TMP)) if (n.startsWith(safe(id) + '.part.')) fs.unlinkSync(path.join(TMP, n)); }catch (e) {}
+  /* E114：源文件/目录被彻底删除后，引用它的下载快照立即失效并清理 payload。 */
+  try{ invalidateDownloadJobsForIds(scope, [id]); }catch(e){}
 }
 function davDelTree(id){ deleteTree(id); }
 function davNewId(){
@@ -2839,6 +2855,50 @@ function loadDownloadJobs(){
   if(dirty){ try{saveDownloadJobs();}catch(e){console.warn('! 下载队列恢复状态落盘失败：'+e.message);} }
 }
 loadDownloadJobs();
+/* E114：回收站子树与删除态会让既有下载快照失效，取消任务并删除磁盘 payload。 */
+function cancelDownloadJobForSource(job, reason){
+  if (!job) return false;
+  const changed = !['cancelled','failed'].includes(job.status) || fs.existsSync(downloadPayloadPath(job.id));
+  job.status = 'cancelled';
+  job.error = reason || '源文件已移入回收站或已删除';
+  job.pendingRanges = [];
+  job.updated = Date.now();
+  const active = activeDownloadResponses.get(job.id);
+  if (active){ for (const r of [...active]) try{ r.destroy(); }catch(e){} activeDownloadResponses.delete(job.id); }
+  try{ fs.unlinkSync(downloadPayloadPath(job.id)); }catch(e){}
+  try{ fs.unlinkSync(downloadPayloadPath(job.id) + '.tmp'); }catch(e){}
+  return changed;
+}
+function downloadJobSourcesBlocked(job){
+  const ownerId = String((job && job.ownerId) || 'admin');
+  for (const snap of (job && job.sources) || []){
+    const it = db.items[snap && snap.id];
+    if (!itemOwnedBy(it, ownerId) || trashBlocked(it, ownerId)) return true;
+  }
+  return false;
+}
+function pruneInvalidDownloadJobs(ownerId){
+  let changed = 0;
+  for (const job of downloadJobs.values()){
+    if (String(job.ownerId || 'admin') !== String(ownerId || 'admin')) continue;
+    if (!downloadJobSourcesBlocked(job)) continue;
+    if (cancelDownloadJobForSource(job)) changed++;
+  }
+  if (changed) { try{ saveDownloadJobs(); }catch(e){} }
+  return changed;
+}
+function invalidateDownloadJobsForIds(ownerId, ids){
+  const set = ids instanceof Set ? ids : new Set(ids || []);
+  if (!set.size) return 0;
+  let changed = 0;
+  for (const job of downloadJobs.values()){
+    if (String(job.ownerId || 'admin') !== String(ownerId || 'admin')) continue;
+    if (!(job.sources || []).some(s => s && set.has(s.id))) continue;
+    if (cancelDownloadJobForSource(job)) changed++;
+  }
+  if (changed) { try{ saveDownloadJobs(); }catch(e){} }
+  return changed;
+}
 function normalizeByteRanges(ranges,size){
   const sorted=(Array.isArray(ranges)?ranges:[]).filter(x=>Array.isArray(x)&&Number.isSafeInteger(x[0])&&Number.isSafeInteger(x[1])&&x[0]>=0&&x[1]>=x[0]&&x[1]<size).map(x=>[x[0],x[1]]).sort((a,b)=>a[0]-b[0]);
   const out=[];
@@ -2855,7 +2915,7 @@ function downloadPublic(job){
 function buildDownloadPlan(ids,ownerId,name){
   const unique=[...new Set(ids)];
   if(!unique.length || unique.length>100) throw Object.assign(new Error('请选择 1–100 个有效项目'),{code:400});
-  for(const id of unique){ const it=db.items[id]; if(!itemOwnedBy(it,ownerId) || it.trashed) throw Object.assign(new Error('项目不存在或无权访问'),{code:404}); }
+  for(const id of unique){ const it=db.items[id]; if(!itemOwnedBy(it,ownerId) || trashBlocked(it,ownerId)) throw Object.assign(new Error('项目不存在或无权访问'),{code:404}); }
   const archive=unique.length>1 || unique.some(id=>db.items[id].kind==='folder');
   const sources=new Map(), entries=[]; let totalBytes=0, count=0;
   const addSource=it=>{ if(!sources.has(it.id)) sources.set(it.id,{id:it.id,rev:Number(it._rev||0),kind:it.kind}); };
@@ -2868,7 +2928,7 @@ function buildDownloadPlan(ids,ownerId,name){
   const walk=(folderId,prefix,depth,seen)=>{
     if(depth>128 || seen.has(folderId)) throw Object.assign(new Error('文件夹层级异常'),{code:409});
     seen.add(folderId);
-    const children=Object.values(db.items).filter(x=>x.parent===folderId&&!x.trashed&&itemOwnedBy(x,ownerId));
+    const children=Object.values(db.items).filter(x=>x.parent===folderId&&!trashBlocked(x,ownerId)&&itemOwnedBy(x,ownerId));
     for(const it of children){
       if(++count>10000) throw Object.assign(new Error('单个任务最多打包 10000 个条目'),{code:413});
       addSource(it); const rel=prefix+zipName(it.name);
@@ -2894,7 +2954,7 @@ function buildDownloadPlan(ids,ownerId,name){
 function assertDownloadSourcesUnchanged(job){
   for(const snap of job.sources||[]){
     const it=db.items[snap.id];
-    if(!itemOwnedBy(it,job.ownerId) || it.trashed || Number(it._rev||0)!==Number(snap.rev||0))
+    if(!itemOwnedBy(it,job.ownerId) || trashBlocked(it,job.ownerId) || Number(it._rev||0)!==Number(snap.rev||0))
       throw Object.assign(new Error('生成期间源文件已变化，请重新创建下载任务'),{code:409});
   }
 }
@@ -4806,7 +4866,7 @@ async function handleRequest(req, res) {
       const targetId = Array.isArray(sh.ids) && sh.ids.length === 1 ? sh.ids[0] : '';
       const folder = targetId && db.items[targetId];
       const owner = String(sh.ownerId || 'admin');
-      if (!folder || folder.kind !== 'folder' || folder.trashed || !itemOwnedBy(folder, owner)) {
+      if (!folder || folder.kind !== 'folder' || trashBlocked(folder, owner) || !itemOwnedBy(folder, owner)) {
         return send(res, 409, { error:'接收文件夹已不可用', code:'DROP_TARGET_GONE' });
       }
       const closedNow = e79DropClosedState(sh);
@@ -4850,7 +4910,7 @@ async function handleRequest(req, res) {
           if (buf.length > liveMaxBytes) throw Object.assign(new Error('投递文件超过单文件大小上限'), { statusCode:413, code:'DROP_TOO_LARGE' });
           if (used(undefined, owner) + buf.length > quotaFor(owner)) throw Object.assign(new Error('空间不足'), { statusCode:413, code:'DROP_QUOTA' });
           const liveFolder = db.items[targetId];
-          if (!liveFolder || liveFolder.kind !== 'folder' || liveFolder.trashed || !itemOwnedBy(liveFolder, owner)) throw Object.assign(new Error('接收文件夹已不可用'), { statusCode:409, code:'DROP_TARGET_GONE' });
+          if (!liveFolder || liveFolder.kind !== 'folder' || trashBlocked(liveFolder, owner) || !itemOwnedBy(liveFolder, owner)) throw Object.assign(new Error('接收文件夹已不可用'), { statusCode:409, code:'DROP_TARGET_GONE' });
           const names = new Set(Object.values(db.items).filter(it => itemOwnedBy(it, owner) && it.parent === targetId && !it.trashed).map(it => it.name));
           if (names.has(finalName)){
             const dot = finalName.lastIndexOf('.');
@@ -5643,6 +5703,7 @@ async function handleRequest(req, res) {
     /* ── E30 持久化下载队列 ── */
     if(p[0]==='downloads'){
       if(p[1] && !validId(p[1])) return send(res,404,{error:'download job not found'});
+      pruneInvalidDownloadJobs(ownerId);
       /* E47：仅清理当前账户已结束（完成/取消/失败）的任务，活动任务与快照不受影响。 */
       if(p.length===2 && p[1]==='prune' && req.method==='POST'){
         let removed=0;
@@ -5665,7 +5726,7 @@ async function handleRequest(req, res) {
       if(p.length===1 && req.method==='POST'){
         const r=JSON.parse(await body(req,128*1024))||{};
         const ids=Array.isArray(r.ids)?r.ids.filter(validId):[];
-        if(!ids.length||ids.length>100||ids.some(id=>!itemOwnedBy(db.items[id],ownerId)||db.items[id].trashed)) return send(res,404,{error:'项目不存在或无权访问'});
+        if(!ids.length||ids.length>100||ids.some(id=>!itemOwnedBy(db.items[id],ownerId)||trashBlocked(db.items[id],ownerId))) return send(res,404,{error:'项目不存在或无权访问'});
         const ownedJobs=[...downloadJobs.values()].filter(j=>String(j.ownerId)===ownerId&&Number(j.expires)>Date.now()&&!['cancelled','failed'].includes(j.status));
         if(ownedJobs.length>=DOWNLOAD_MAX_PER_OWNER) return send(res,429,{error:'下载队列已满，请清理已完成任务',code:'DOWNLOAD_QUEUE_FULL'});
         let plan; try{plan=buildDownloadPlan(ids,ownerId,r.name);}catch(e){return send(res,e.code===413?413:(e.code===404?404:(e.code===409?409:400)),{error:String(e.message||e)});}
@@ -6029,7 +6090,7 @@ async function handleRequest(req, res) {
       const sharedIds = new Set();
       for (const s of Object.values(db.shares)){
         if (String(s.ownerId || 'admin') !== ownerId || !shareValid(s) || !Array.isArray(s.ids)) continue;
-        for (const id of s.ids){ const it = db.items[id]; if (it && itemOwnedBy(it, ownerId) && !it.trashed) sharedIds.add(id); }
+        for (const id of s.ids){ const it = db.items[id]; if (it && itemOwnedBy(it, ownerId) && !trashBlocked(it, ownerId)) sharedIds.add(id); }
       }
       return send(res, 200, {
         ok: true,
@@ -6173,7 +6234,7 @@ async function handleRequest(req, res) {
         .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ')
         .replace(/\s+/g, ' ').trim().slice(0, 220);
       for (const it of Object.values(db.items)){
-        if (!itemOwnedBy(it, ownerId) || (!includeTrashed && it.trashed)) continue;
+        if (!itemOwnedBy(it, ownerId) || (!includeTrashed && trashBlocked(it, ownerId))) continue;
         if (!e9Filter(it)) continue;
         const hasTerms = terms.length > 0;
         const rawPath = pathOf(it);
@@ -6328,7 +6389,7 @@ async function handleRequest(req, res) {
       if (!validId(p[1])) return send(res,404,{error:'not found'});
       const id = p[1];
       const it = db.items[id];
-      if (!itemOwnedBy(it, ownerId) || it.trashed) return send(res, 404, { error: 'not found' });
+      if (!itemOwnedBy(it, ownerId) || trashBlocked(it, ownerId)) return send(res, 404, { error: 'not found' });
       const abs = path.join(BLOBS, safe(id));
       const mime = it.mime || mimeOf(it.name) || 'application/octet-stream';
       const base = { id, name: it.name, kind: it.kind, mime, size: it.size || 0, modified: it.modified, parent: it.parent };
@@ -6493,7 +6554,7 @@ async function handleRequest(req, res) {
     if (p[0] === 'files' && p[2] === 'collab' && !PUBLIC_MODE){
       if (!validId(p[1])) return send(res, 404, { error:'not found' });
       const docId = p[1], doc = db.items[docId];
-      if (!itemOwnedBy(doc, ownerId) || doc.trashed || doc.kind === 'folder') return send(res, 404, { error:'not found' });
+      if (!itemOwnedBy(doc, ownerId) || trashBlocked(doc, ownerId) || doc.kind === 'folder') return send(res, 404, { error:'not found' });
       if (!e64TextName(doc.name) && !/^text\//i.test(String(doc.mime || ''))) return send(res, 415, { error:'该文件不支持协同编辑' });
       if (p.length === 4 && p[3] === 'leave' && req.method === 'POST'){
         let r; try{ r = JSON.parse((await body(req, 8 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, e.code === 413 ? 413 : 400, { error:'bad json' }); }
@@ -6932,7 +6993,7 @@ async function handleRequest(req, res) {
         let added = 0; const skipped = [];
         for (const iid of ids){
           const it = db.items[iid];
-          if (!it || it.trashed || it.kind === 'folder' || it.ownerId !== ownerId) continue;
+          if (!it || trashBlocked(it, ownerId) || it.kind === 'folder' || it.ownerId !== ownerId) continue;
           if ((lib.items || []).some(x => x.ownerId === ownerId && x.itemId === iid)) continue;
           const ref = { id:'lr' + crypto.randomBytes(8).toString('hex'), libraryId:lib.id, itemId:iid, ownerId, addedBy:req._principal.username, added:new Date().toISOString() };
           lib.items.push(ref); added++;
@@ -6951,7 +7012,7 @@ async function handleRequest(req, res) {
       if (lib && p.length === 5 && p[2] === 'items' && p[4] === 'content' && req.method === 'GET'){
         const ref = (lib.items || []).find(x => x.id === p[3]); if (!ref) return send(res, 404, { error:'项目不存在' });
         const it = db.items[ref.itemId];
-        if (!it || it.trashed || it.ownerId !== ref.ownerId) return send(res, 404, { error:'文件已不存在' });
+        if (!it || trashBlocked(it, ref.ownerId) || it.ownerId !== ref.ownerId) return send(res, 404, { error:'文件已不存在' });
         return serveBlob(req, res, it.id, true, it.name);
       }
       if (lib && p.length === 5 && p[2] === 'items' && p[4] === 'lock' && (req.method === 'POST' || req.method === 'DELETE')){
@@ -7001,7 +7062,7 @@ async function handleRequest(req, res) {
       if (p[1] === 'summary' && p.length === 2 && req.method === 'GET'){
         const id = String(u.searchParams.get('id') || '');
         if (!validId(id)) return send(res, 400, { error:'bad request' });
-        const it = db.items[id]; if (!it || !itemOwnedBy(it, ownerId) || it.trashed) return send(res, 404, { error:'文件不存在' });
+        const it = db.items[id]; if (!it || !itemOwnedBy(it, ownerId) || trashBlocked(it, ownerId)) return send(res, 404, { error:'文件不存在' });
         const corpus = await aiCorpus(ownerId);
         const doc = corpus.list.find(d => d.it.id === id);
         if (!doc || !doc.text.trim()) return send(res, 200, { id, name:it.name, summary:'', sentences:[], keywords:[], sentenceCount:0, chars:0, readingMinutes:0, empty:true });
@@ -7084,7 +7145,7 @@ async function handleRequest(req, res) {
       }
       if (!p[1] && req.method === 'POST'){
         const r = JSON.parse(await body(req)) || {};
-        const ids = Array.isArray(r.ids) ? [...new Set(r.ids.filter(validId).filter(id => itemOwnedBy(db.items[id], ownerId) && !db.items[id].trashed))] : [];
+        const ids = Array.isArray(r.ids) ? [...new Set(r.ids.filter(validId).filter(id => itemOwnedBy(db.items[id], ownerId) && !trashBlocked(db.items[id], ownerId)))] : [];
         if (!ids.length) return send(res, 400, { error: 'bad ids' });
         if (r.perm === 'drop' && (ids.length !== 1 || db.items[ids[0]].kind !== 'folder')) {
           return send(res, 400, { error: '投递分享必须且只能选择一个文件夹作为接收位置', code:'drop-target' });
@@ -7339,7 +7400,7 @@ async function handleRequest(req, res) {
           for (const iid of itemIds){
             if (!validId(iid)) return send(res, 400, { error:'审批文件无效', code:'APPROVAL_ITEM_INVALID' });
             const it = db.items[iid];
-            if (!it || !itemOwnedBy(it, ownerId) || it.trashed || it.kind === 'folder') return send(res, 400, { error:'审批文件不存在或不可审批', code:'APPROVAL_ITEM_INVALID' });
+            if (!it || !itemOwnedBy(it, ownerId) || trashBlocked(it, ownerId) || it.kind === 'folder') return send(res, 400, { error:'审批文件不存在或不可审批', code:'APPROVAL_ITEM_INVALID' });
             itemSnapshots.push({ id:it.id, name:activityClean(it.name, 160) || '未命名文件', size:Math.max(0, Number(it.size) || 0), mime:String(it.mime || '').slice(0, 120), kind:String(it.kind || 'file').slice(0, 24) });
           }
           const rawReviewers = Array.isArray(r.reviewers) ? r.reviewers : (Array.isArray(r.reviewerIds) ? r.reviewerIds : []);
@@ -7625,9 +7686,10 @@ async function handleRequest(req, res) {
         if (!sub.removedAt){
           sub.removedAt = new Date().toISOString();
           const it = sub.itemId ? db.items[sub.itemId] : null;
-          if (it && itemOwnedBy(it, ownerId) && !it.trashed){
+          if (it && itemOwnedBy(it, ownerId) && !trashBlocked(it, ownerId)){
             it.trashed = true; it.trashedAt = sub.removedAt; it._rev = bumpRevision(ownerId);
             recordActivity(ownerId, 'trash', { actor:'我', itemId:it.id, name:it.name, kind:it.kind, size:Number(it.size) || 0, detail:{ via:'collect', submissionId:sub.id } });
+            try{ invalidateDownloadJobsForIds(ownerId, e82Tree(it.id, ownerId).ids); }catch(e){}
           }
           save();
         }
@@ -7640,7 +7702,7 @@ async function handleRequest(req, res) {
     /* 打包任务 */
     if (p[0] === 'zip' && !p[1] && req.method === 'POST'){
       const r = JSON.parse(await body(req)) || {};
-      const ids = Array.isArray(r.ids) ? [...new Set(r.ids.filter(validId).filter(id => itemOwnedBy(db.items[id], ownerId))) ] : [];
+      const ids = Array.isArray(r.ids) ? [...new Set(r.ids.filter(validId).filter(id => itemOwnedBy(db.items[id], ownerId) && !trashBlocked(db.items[id], ownerId))) ] : [];
       if (!ids.length) return send(res, 400, { error: 'bad ids' });
       const zipId = newSlug() + '-' + Date.now().toString(36);
       zipJobs.set(zipId, { ids, ownerId, created: Date.now(), expires:Date.now()+30*60*1000, name: r.name ? String(r.name).slice(0, 80) : '' });
@@ -7655,7 +7717,7 @@ async function handleRequest(req, res) {
       const budget = { total: 0 };
       for (const id of job.ids){
         const it = db.items[id];
-        if (!it || it.trashed) continue;
+        if (!it || trashBlocked(it, ownerId)) continue;
         if (it.kind === 'folder'){
           entries.push({ name: zipName(it.name), isDir: true, mtime: new Date(it.modified || Date.now()) });
           collectTree(id, zipName(it.name) + '/', entries, budget, ownerId);
@@ -8149,6 +8211,7 @@ async function handleRequest(req, res) {
         if (r.kind !== 'folder') r.kind = effectiveKindOf({ name:r.name, mime:r.mime, kind:r.kind });
         const rawExisting = db.items[r.id];
         if (rawExisting && !itemOwnedBy(rawExisting, ownerId)) return send(res, 404, { error:'not found' });
+        if (rawExisting && (rawExisting.trashed || trashAncestorBlocked(rawExisting, ownerId))) return send(res, 409, { error:'该项目在回收站中，先还原它', code:'IN_TRASH' });
         const existing = rawExisting;
         if (existing && existing.kind !== r.kind && effectiveKindOf(existing) !== r.kind) return send(res, 409, { error: 'item kind is immutable; create a new item to change its type' });
         let size = Number(r.size || 0);
@@ -8162,6 +8225,7 @@ async function handleRequest(req, res) {
         for (const key of ['thumbData','_rev','revision','etag','versions','davProps','owner','ownerId','hasContent','hasThumb','autoTags','quarantine']) delete r[key];
         db.items[r.id] = { ...existing, ...r, ownerId, parent, id:r.id, name:r.name, size, modified:r.modified||new Date().toISOString(), _rev: bumpRevision(ownerId) };
         const saved=db.items[r.id];
+        if (!(existing && existing.trashed) && saved.trashed) { try{ invalidateDownloadJobsForIds(ownerId, e82Tree(saved.id, ownerId).ids); }catch(e){} }
         recordActivity(ownerId, existing ? 'update' : (saved.kind === 'folder' ? 'folder_create' : 'file_create'), {
           actor:'我', itemId:saved.id, name:saved.name, kind:saved.kind, size:Number(saved.size || 0),
           ...(existing ? { detail:{ updated:true } } : {}),
@@ -8211,7 +8275,7 @@ async function handleRequest(req, res) {
         const it = db.items[id];
         if (!it || !itemOwnedBy(it, ownerId)){ plans.push({ id, ok:false, error:'not found' }); continue; }
         if (action === 'move'){
-          if (it.trashed){ plans.push({ id, ok:false, error:'item is in trash' }); continue; }
+          if (trashBlocked(it, ownerId)){ plans.push({ id, ok:false, error:'item is in trash' }); continue; }
           if (it.parent === target){ plans.push({ id, ok:true, unchanged:true }); continue; }
           if (target === id || (it.kind === 'folder' && isWithin(target, id))){ plans.push({ id, ok:false, error:'folder cycle' }); continue; }
           const taken = takenFor(target);
@@ -8225,6 +8289,7 @@ async function handleRequest(req, res) {
           if (taken.has(it.name)) conflicts.push({ id, name:it.name, existingName:it.name, parent:dest, reason:'name-conflict' });
           plans.push({ id, ok:true, parent:dest, taken });
         } else if (action === 'rename'){
+          if (trashBlocked(it, ownerId)){ plans.push({ id, ok:false, error:'item is in trash' }); continue; }
           const next = names[id];
           if (typeof next !== 'string' || !validName(next)){ plans.push({ id, ok:false, error:'bad name' }); continue; }
           const trimmed = next.trim();
@@ -8263,6 +8328,7 @@ async function handleRequest(req, res) {
               if (onConflict === 'skip'){ skipped++; results.push({ id:it.id, status:'skipped', reason:'name-conflict', item:pub(it) }); continue; }
               if (onConflict === 'overwrite' && existing){
                 existing.trashed = true; existing.trashedAt = new Date().toISOString(); existing._rev = bumpRevision(ownerId);
+                try{ invalidateDownloadJobsForIds(ownerId, e82Tree(existing.id, ownerId).ids); }catch(e){}
                 replacedId = existing.id;
                 taken.delete(finalName); taken.add(finalName);
                 recordActivity(ownerId, 'trash', { actor:'我', itemId:existing.id, name:existing.name, kind:existing.kind, size:Number(existing.size || 0), detail:{ replacedBy:it.id } });
@@ -8288,6 +8354,7 @@ async function handleRequest(req, res) {
             results.push({ id:it.id, status:'ok', item:pub(updated), replacedId:replacedId || undefined, renamedTo:updated.name !== fromName ? updated.name : undefined });
           } else if (action === 'trash'){
             it.trashed = true; it.trashedAt = new Date().toISOString(); it._rev = bumpRevision(ownerId);
+            try{ invalidateDownloadJobsForIds(ownerId, e82Tree(it.id, ownerId).ids); }catch(e){}
             recordActivity(ownerId, 'trash', { actor:'我', itemId:it.id, name:it.name, kind:it.kind, size:Number(it.size || 0) });
             applied++; results.push({ id:it.id, status:'ok', item:pub(it) });
           } else if (action === 'delete'){
@@ -8315,7 +8382,7 @@ async function handleRequest(req, res) {
       const rawRec = db.items[id];
       const rec = itemOwnedBy(rawRec, ownerId) ? rawRec : null;
       if (p[2] === 'versions' && req.method === 'GET' && p.length === 3){
-        if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
+        if (!rec || trashBlocked(rec, ownerId) || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
         const tr = trimVersions(id, rec); if (tr.removed) save();
         return send(res, 200, { id, enabled:VERSION_MAX > 0, versions:listVersions(id, rec), current:{ size:rec.size || 0, modified:rec.modified || '', name:rec.name, mime:rec.mime || mimeOf(rec.name), hasContent:!!rec.hasContent }, totalBytes:versionBytes(rec), policy:e62VersionPolicy(ownerId), globalMax:VERSION_MAX });
       }
@@ -8342,7 +8409,7 @@ async function handleRequest(req, res) {
         return send(res, 200, { ok:true, pruned:pr, policy:e62VersionPolicy(ownerId), versionBytes:ownerItems(ownerId).reduce((n, it) => n + versionBytes(it), 0) });
       }
       if (p[2] === 'versions' && p[3] === 'diff' && p.length === 4 && req.method === 'GET'){
-        if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
+        if (!rec || trashBlocked(rec, ownerId) || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
         const fromRef = String(u.searchParams.get('from') || 'current').slice(0, 80);
         const toRef = String(u.searchParams.get('to') || 'current').slice(0, 80);
         const readRef = ref => {
@@ -8358,7 +8425,7 @@ async function handleRequest(req, res) {
         return send(res, 200, { ok:true, from:{ ref:fromRef, label:A.label, size:A.size, truncated:A.truncated }, to:{ ref:toRef, label:B.label, size:B.size, truncated:B.truncated }, ...d });
       }
       if (p[2] === 'versions' && p[3] && p[4] === 'content' && (req.method === 'GET' || req.method === 'HEAD')){
-        if (!rec || rec.trashed || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
+        if (!rec || trashBlocked(rec, ownerId) || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
         const v = Array.isArray(rec.versions) ? rec.versions.find(x => x.id === p[3]) : null; const vp = versionPath(id, p[3]);
         if (!v || !vp || !fs.existsSync(vp)) return send(res, 404, { error:'version not found' });
         const st = fs.statSync(vp); const mime = v.mime || rec.mime || mimeOf(rec.name) || 'application/octet-stream';
@@ -8370,7 +8437,7 @@ async function handleRequest(req, res) {
         const stream = fs.createReadStream(vp); stream.on('error', () => { try{ res.destroy(); }catch(e){} }); return stream.pipe(res);
       }
       if (p[2] === 'versions' && p[3] && p.length === 4 && req.method === 'PATCH'){
-        if (!rec || !Array.isArray(rec.versions)) return send(res, 404, { error:'version not found' });
+        if (!rec || trashBlocked(rec, ownerId) || !Array.isArray(rec.versions)) return send(res, 404, { error:'version not found' });
         const v = rec.versions.find(x => x.id === p[3]); if (!v) return send(res, 404, { error:'version not found' });
         let r; try{ r = JSON.parse((await body(req, 32 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, e && e.code === 413 ? 413 : 400, { error:'请求格式无效' }); }
         const changed = [];
@@ -8393,7 +8460,7 @@ async function handleRequest(req, res) {
         return send(res, 200, { ok:true, version:{ ...v, note:v.note || '', tags:cleanVersionTags(v.tags), pinned:!!v.pinned }, versions:listVersions(id, rec) });
       }
       if (p[2] === 'versions' && p[3] === 'batch' && p.length === 4 && req.method === 'POST'){
-        if (!rec || !Array.isArray(rec.versions)) return send(res, 404, { error:'file not found' });
+        if (!rec || trashBlocked(rec, ownerId) || !Array.isArray(rec.versions)) return send(res, 404, { error:'file not found' });
         let r; try{ r = JSON.parse((await body(req, 32 * 1024)).toString('utf8')) || {}; }catch(e){ return send(res, e && e.code === 413 ? 413 : 400, { error:'请求格式无效' }); }
         const action = String(r.action || '');
         if (!['delete', 'tag', 'pin', 'unpin'].includes(action)) return send(res, 400, { error:'不支持的批量操作', code:'VERSION_BAD_ACTION' });
@@ -8432,7 +8499,7 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'versions' && p[3] && p[4] === 'restore' && req.method === 'POST'){
         if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
-        if (rec.trashed) return send(res, 409, { error:'该项目在回收站中，先还原它', code:'IN_TRASH' });
+        if (rec.trashed || trashAncestorBlocked(rec, ownerId)) return send(res, 409, { error:'该项目在回收站中，先还原它', code:'IN_TRASH' });
         if (rec.quarantine) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
         const source = versionPath(id, p[3]);
         const v = Array.isArray(rec.versions) ? rec.versions.find(x => x.id === p[3]) : null;
@@ -8455,7 +8522,7 @@ async function handleRequest(req, res) {
         }catch(e){ try{ fs.unlinkSync(temp); }catch(e2){}; return send(res, 500, { error:'restore failed: ' + String(e.message || e) }); }
       }
       if (p[2] === 'versions' && p[3] && req.method === 'DELETE'){
-        if (!rec || !Array.isArray(rec.versions)) return send(res, 404, { error:'version not found' });
+        if (!rec || trashBlocked(rec, ownerId) || !Array.isArray(rec.versions)) return send(res, 404, { error:'version not found' });
         const ix = rec.versions.findIndex(x => x.id === p[3]);
         if (ix < 0) return send(res, 404, { error:'version not found' });
         const f = versionPath(id, p[3]); if (f) try{ fs.unlinkSync(f); }catch(e){}
@@ -8466,7 +8533,7 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'content' && p.length === 3 && req.method === 'PUT'){
         if (!rec || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
-        if (rec.trashed) return send(res, 409, { error:'该项目在回收站中，先还原它', code:'IN_TRASH' });
+        if (trashBlocked(rec, ownerId)) return send(res, 409, { error:'该项目在回收站中，先还原它', code:'IN_TRASH' });
         if (rec.quarantine) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
         if (!e64TextName(rec.name) && !/^text\//i.test(String(rec.mime || ''))) return send(res, 415, { error:'该文件不是可在线编辑的文本格式' });
         const ifMatch = req.headers['if-match'];
@@ -8498,11 +8565,11 @@ async function handleRequest(req, res) {
         return send(res, 200, { ok:true, item:pub(rec), etag:itemEtag(rec), version:snap ? { id:snap.id, size:snap.size, created:snap.created } : null, versions:listVersions(id, rec) });
       }
       if (p[2] === 'content' && (req.method === 'GET' || req.method === 'HEAD')){
-        if (!rec || rec.trashed) return send(res, 404, { error:'not found' });
+        if (!rec || trashBlocked(rec, ownerId)) return send(res, 404, { error:'not found' });
         return serveBlob(req, res, id, u.searchParams.get('download') === '1');
       }
       if (p[2] === 'download' && (req.method === 'GET' || req.method === 'HEAD')){
-        if (!rec || rec.trashed) return send(res, 404, { error: 'not found' });
+        if (!rec || trashBlocked(rec, ownerId)) return send(res, 404, { error: 'not found' });
         if (rec.kind !== 'folder') return serveBlob(req, res, id, true);
         if (req.method === 'HEAD'){ res.writeHead(200, { 'Content-Type': 'application/zip' }); return res.end(); }
         const entries = [];
@@ -8519,7 +8586,7 @@ async function handleRequest(req, res) {
         return;
       }
       if (p[2] === 'thumb' && req.method === 'GET'){
-        if (!rec || rec.trashed) return send(res, 404, { error:'not found' });
+        if (!rec || trashBlocked(rec, ownerId)) return send(res, 404, { error:'not found' });
         const f = path.join(BLOBS, id + '.thumb');
         if (!fs.existsSync(f)) return send(res, 404, { error: 'no thumb' });
         res.writeHead(200, {
@@ -8533,7 +8600,8 @@ async function handleRequest(req, res) {
         return thumbStream.pipe(res);
       }
       if (p[2] === 'thumb' && req.method === 'PUT'){
-        if (!rec) return send(res, 404, { error: 'not found' });
+        if (!rec || !itemOwnedBy(rec, ownerId)) return send(res, 404, { error: 'not found' });
+        if (trashBlocked(rec, ownerId)) return send(res, 409, { error:'该项目在回收站中，先还原它', code:'IN_TRASH' });
         const buf = await body(req, 1024 * 1024);
         if (!buf.length) return send(res, 400, { error: 'empty thumb' });
         const f = path.join(BLOBS, id + '.thumb');
@@ -8544,7 +8612,7 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'zip' && req.method === 'GET'){
         const f = path.join(BLOBS, id);
-        if (!rec || rec.trashed || rec.quarantine || rec.kind === 'folder' || !fs.existsSync(f)) return send(res, 404, { error: 'not found' });
+        if (!rec || trashBlocked(rec, ownerId) || rec.quarantine || rec.kind === 'folder' || !fs.existsSync(f)) return send(res, 404, { error: 'not found' });
         let entries;
         try{ entries = zipList(f); }catch(e){ return send(res, e.code === 400 ? 400 : 500, { error: String(e.message || e) }); }
         if (!p[3]){
@@ -8568,7 +8636,7 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'uploads' && req.method === 'POST'){
         if (!rec || rec.kind === 'folder') return send(res, 404, { error: 'upload target not found' });
-        if (rec.trashed) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
+        if (trashBlocked(rec, ownerId)) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
         if (rec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const r = JSON.parse(await body(req)) || {};
         const size = Number(r.size), parts = Number(r.parts);
@@ -8613,6 +8681,7 @@ async function handleRequest(req, res) {
       }
       if (!p[2] && req.method === 'PATCH'){
         if (!rec) return send(res, 404, { error: 'not found' });
+        if (trashAncestorBlocked(rec, ownerId)) return send(res, 409, { error:'父文件夹在回收站中，先还原它', code:'IN_TRASH' });
         const upd = JSON.parse(await body(req));
         if (!upd || typeof upd !== 'object' || Array.isArray(upd)) return send(res, 400, { error: 'bad update' });
         const recKind = effectiveKindOf(rec);
@@ -8654,6 +8723,7 @@ async function handleRequest(req, res) {
         }
         const updated = { ...rec, ...upd, id, _rev: bumpRevision(ownerId) };
         db.items[id] = updated;
+        if (!wasTrashed && upd.trashed === true) { try{ invalidateDownloadJobsForIds(ownerId, e82Tree(id, ownerId).ids); }catch(e){} }
         const actor = '我';
         const parentLabel = pid => pid === 'root' ? '我的文件' : ((db.items[pid] && itemOwnedBy(db.items[pid], ownerId)) ? db.items[pid].name : '文件夹');
         const actBase = { actor, itemId:id, name:updated.name, kind:updated.kind, size:Number(updated.size || 0) };
@@ -8699,7 +8769,7 @@ async function handleRequest(req, res) {
       const target = String(r.targetId || '');
       if (!/^[0-9a-f]{64}$/.test(sha) || !validId(target)) return send(res, 400, { error: 'bad request' });
       if (!itemOwnedBy(db.items[target], ownerId) || db.items[target].kind === 'folder') return send(res, 404, { error: 'target item not found' });
-      if (db.items[target].trashed) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
+      if (trashBlocked(db.items[target], ownerId)) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
       if (db.items[target].quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
       const expectedTag = String(req.headers['if-match'] || '').trim();
       if (expectedTag && !ifMatchForItem(expectedTag, db.items[target])) return send(res, 409, { error: '秒传前文件已被其他设备修改', code: 'UPLOAD_CONFLICT', current: pub(db.items[target]) });
@@ -8745,7 +8815,7 @@ async function handleRequest(req, res) {
       if (p[2] === 'parts' && req.method === 'PUT'){
         const n = Number(p[3]);
         const targetRec = db.items[id];
-        if (targetRec && itemOwnedBy(targetRec, ownerId) && targetRec.trashed) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
+        if (targetRec && itemOwnedBy(targetRec, ownerId) && trashBlocked(targetRec, ownerId)) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
         if (targetRec && itemOwnedBy(targetRec, ownerId) && targetRec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const pre = getUploadMeta(id, ownerId);
         if (!pre) return send(res, 410, { error: 'upload session expired; restart upload' });
@@ -8772,7 +8842,7 @@ async function handleRequest(req, res) {
         const rawTarget = db.items[id];
         const rec = itemOwnedBy(rawTarget, ownerId) ? rawTarget : null;
         if (!rec || rec.kind === 'folder') return send(res, 404, { error: 'upload target not found' });
-        if (rec.trashed) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
+        if (trashBlocked(rec, ownerId)) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
         if (rec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const meta = getUploadMeta(id, ownerId);
         if (meta && meta.baseRev !== undefined && Number(meta.baseRev) !== Number(rec._rev || 0)) return send(res,409,{error:'上传期间文件已被其他设备修改，请重新发起上传',code:'UPLOAD_CONFLICT',current:pub(rec)});
