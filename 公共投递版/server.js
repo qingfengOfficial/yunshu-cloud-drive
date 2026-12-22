@@ -1493,19 +1493,32 @@ function shareItems(slug){
   (sh.ids || []).forEach(addDesc);
   return [...out.values()];
 }
-function sharePath(it, ownerId='admin'){
+function sharePath(it, ownerId='admin', roots=null){
+  const stop = roots instanceof Set ? roots : (Array.isArray(roots) ? new Set(roots) : null);
   const parts = [];
   let cur = it, guard = 0;
-  while (cur && cur.parent && cur.parent !== 'root' && guard++ < 40){
+  while (cur && cur.parent && cur.parent !== 'root' && !(stop && stop.has(cur.id)) && guard++ < 40){
     cur = items()[cur.parent];
-    if (cur && !itemOwnedBy(cur, ownerId)) break;
-    if (cur) parts.unshift(cur.name);
+    if (!cur || !itemOwnedBy(cur, ownerId)) break;
+    parts.unshift(cur.name);
+    if (stop && stop.has(cur.id)) break;
   }
   return parts.join('/');
 }
+/* E116：分享有效性统一校验属主账户存在且未停用；成员停用/删除后公开链接立即失效。 */
+function shareOwnerValid(sh){
+  const ownerId = String((sh && sh.ownerId) || 'admin');
+  if (ownerId === 'admin') return true;
+  const account = db.users && db.users[ownerId];
+  return !!(account && account.enabled !== false);
+}
 function shareValid(sh){
   if (!sh || sh.paused) return null;
-  if (sh.expires && Date.now() > new Date(sh.expires).getTime()) return null;
+  if (!shareOwnerValid(sh)) return null;
+  if (sh.expires){
+    const exp = Date.parse(sh.expires);
+    if (!Number.isFinite(exp) || Date.now() > exp) return null;
+  }
   return sh;
 }
 function shareAuth(u, sh){
@@ -1515,7 +1528,7 @@ function shareAuth(u, sh){
 /* ── E80 分享洞察与治理：统计、事件环形日志、状态与集中视图 ── */
 const SHARE_EVENT_MAX = 200;
 function shareStatus(sh){
-  if (!sh) return 'revoked';
+  if (!sh || !shareOwnerValid(sh)) return 'revoked';
   if (sh.paused) return 'paused';
   if (sh.expires && Date.now() > new Date(sh.expires).getTime()) return 'expired';
   const max = Math.max(0, Number(sh.maxAccess) || 0), count = Math.max(0, Number(sh.accessCount) || 0);
@@ -2909,6 +2922,19 @@ function invalidateDownloadJobsForIds(ownerId, ids){
   return changed;
 }
 /* E115：账户被删除时清理其专属运行时队列，避免不可访问的成员快照/分片继续占盘；管理员与其他成员不受影响。 */
+/* E116：删除成员时清理其全部分享与统计，避免遗留可公开访问或可投递的链接。 */
+function purgeOwnerShares(ownerId){
+  const uid = String(ownerId || '');
+  if (!uid || uid === 'admin') return 0;
+  let count = 0;
+  for (const [slug, sh] of Object.entries(db.shares || {})){
+    if (!sh || String(sh.ownerId || 'admin') !== uid) continue;
+    delete db.shares[slug];
+    if (db.shareStats && typeof db.shareStats === 'object') delete db.shareStats[slug];
+    count++;
+  }
+  return count;
+}
 function cleanupOwnerRuntimeState(ownerId){
   const uid = String(ownerId || '');
   const result = { downloadJobs:0, uploads:0, zipJobs:0 };
@@ -4776,7 +4802,7 @@ async function handleRequest(req, res) {
     features: { dedup: true, zip: true, share: true, incremental: true, range: true, resume: true, personalSpaces:!PUBLIC_MODE, publicDrop:PUBLIC_MODE, downloadQueue:true, durableDownloads:true, rangeDownloads:true, downloadAck:true, searchIndex:true, searchHighlight:true, shareComments:true, shareEdit:true, shareLoginGate:true, notifications:true, transferControls:true, downloadQueuePrune:true, searchRebuild:true, activityLedger:!PUBLIC_MODE, activityFilters:!PUBLIC_MODE, activityClear:!PUBLIC_MODE, appTokens:!PUBLIC_MODE, webdavTokens:!PUBLIC_MODE, uploadPartSize:true, davQuota:true, shareHub:!PUBLIC_MODE, sharePause:true, commentReply:true, commentCenter:!PUBLIC_MODE, auditQuery:!PUBLIC_MODE, approvals:!PUBLIC_MODE, approvalFlow:!PUBLIC_MODE, trashCenter:!PUBLIC_MODE, trashPurge:!PUBLIC_MODE, notifCenter:!PUBLIC_MODE, notifManage:!PUBLIC_MODE, palette2:true, paletteGlobal:!PUBLIC_MODE, transferCenter:true, transferPolicy:!PUBLIC_MODE, transferStats:!PUBLIC_MODE },
   });
 
-  if (p[0] === 's' && p[1] && (req.method === 'GET' || req.method === 'POST' || req.method === 'PUT')){
+  if (p[0] === 's' && p[1] && (req.method === 'GET' || req.method === 'POST' || req.method === 'PUT' || (req.method === 'HEAD' && p[2] === 'content'))){
     /* E53: 浏览器直接打开 /s/<slug>（或 /s/<slug>/view）时跳转到真人分享页；
        JSON API 客户端（Accept 不含 text/html）仍得到原有 JSON 内容。 */
     if (req.method === 'GET' && ((p.length === 2 && /text\/html/i.test(String(req.headers.accept || ''))) || (p.length === 3 && p[2] === 'view'))){
@@ -4836,7 +4862,7 @@ async function handleRequest(req, res) {
       const items = sh.perm === 'drop' ? [] : shareItems(sh.slug).map(it => ({
         id: it.id, name: it.name, kind: it.kind, size: it.size || 0,
         modified: it.modified, mime: it.mime || null, parent: it.parent,
-        hasContent: !!(it.hasContent), path: sharePath(it, sh.ownerId || 'admin'),
+        hasContent: !!(it.hasContent), path: sharePath(it, sh.ownerId || 'admin', sh.ids),
         etag: itemEtag(it),
       }));
       const dropTarget = sh.perm === 'drop' && Array.isArray(sh.ids) && sh.ids.length === 1 && db.items[sh.ids[0]]
@@ -5021,7 +5047,7 @@ async function handleRequest(req, res) {
         return cand;
       };
       for (const it of shareItems(sh.slug)){
-        const rel = sharePath(it, ownerId).split('/').filter(Boolean).map(zipName).join('/');
+        const rel = sharePath(it, ownerId, sh.ids).split('/').filter(Boolean).map(zipName).join('/');
         const rawName = rel ? rel + '/' + zipName(it.name) : zipName(it.name);
         if (it.kind === 'folder'){
           if (entries.length >= 10000) return send(res, 413, { error:'分享内容条目过多，无法打包' });
@@ -5040,12 +5066,20 @@ async function handleRequest(req, res) {
       }
       if (!fileCount) return send(res, 404, { error:'没有可下载的文件内容' });
       const zipFileName = (zipName(String(sh.name || '云枢分享').trim() || '云枢分享').replace(/\.zip$/i, '') || '云枢分享') + '.zip';
+      let zipGone = null;
       await withDbWriteLock(() => {
         const live = db.shares[shSlug];
-        if (!live || !shareValid(live)) return;
+        if (!live) zipGone = 'missing';
+        else if (live.paused) zipGone = 'paused';
+        else if (!shareValid(live)) zipGone = 'gone';
+        else if ((live.perm || 'download') !== 'download') zipGone = 'forbidden';
+        if (zipGone) return;
         recordShareEvent(shSlug, 'download', { label:'打包下载', name:zipFileName });
         save();
       });
+      if (zipGone === 'paused') return send(res, 410, { error:'分享已暂停', code:'SHARE_PAUSED', paused:true });
+      if (zipGone === 'forbidden') return send(res, 403, { error:'该分享仅可在线查看，不能下载' });
+      if (zipGone) return send(res, 404, { error:'分享不存在或已过期' });
       res.writeHead(200, {
         'Content-Type': 'application/zip',
         'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(zipFileName),
@@ -5058,6 +5092,8 @@ async function handleRequest(req, res) {
     }
     if (p[2] === 'content' && p[3]){
       if (!validId(p[3])) return send(res,404,{error:'not found'});
+      /* E116：投递分享只接收上传，不暴露目标文件夹内已有文件内容（含下载改投递后的旧链接）。 */
+      if (sh.perm === 'drop') return send(res, 403, { error:'投递分享不提供文件内容访问', code:'DROP_NO_CONTENT' });
       const id = p[3];
       if (req.method === 'PUT'){
         if (sh.perm !== 'edit') return send(res, 403, { error:'该分享不允许在线编辑', code:'share-not-editable' });
@@ -5986,11 +6022,13 @@ async function handleRequest(req, res) {
         const account=db.users[p[2]]; if(!account)return send(res,404,{error:'user not found'});
         revokeAccountSessions(account.id);
         revokeApiTokensForOwner(account.id);
-        delete db.users[account.id]; save();
+        delete db.users[account.id];
+        const clearedShares = purgeOwnerShares(account.id);
+        save();
         // E115：账户删除后清理其下载快照/断点上传/打包任务，避免孤儿运行时文件长期占盘。
         let clearedRuntime = { downloadJobs:0, uploads:0, zipJobs:0 };
         try{ clearedRuntime = cleanupOwnerRuntimeState(account.id); }catch(e){}
-        auditRecord({ actor:req._principal.username, method:'USER_DELETE', path:'/admin/users/'+account.id, status:204, target:account.username, clearedRuntime });
+        auditRecord({ actor:req._principal.username, method:'USER_DELETE', path:'/admin/users/'+account.id, status:204, target:account.username, clearedRuntime, clearedShares });
         return send(res,204);
       }
       return send(res,405,{error:'method not allowed'});
