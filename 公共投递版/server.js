@@ -2900,7 +2900,7 @@ function downloadJobSourcesBlocked(job){
   const ownerId = String((job && job.ownerId) || 'admin');
   for (const snap of (job && job.sources) || []){
     const it = db.items[snap && snap.id];
-    if (!itemOwnedBy(it, ownerId) || trashBlocked(it, ownerId)) return true;
+    if (!itemOwnedBy(it, ownerId) || trashBlocked(it, ownerId) || it.quarantine) return true;
   }
   return false;
 }
@@ -3000,6 +3000,7 @@ function buildDownloadPlan(ids,ownerId,name){
   const sources=new Map(), entries=[]; let totalBytes=0, count=0;
   const addSource=it=>{ if(!sources.has(it.id)) sources.set(it.id,{id:it.id,rev:Number(it._rev||0),kind:it.kind}); };
   const addFile=(it,entryName)=>{
+    if(it.quarantine) throw Object.assign(new Error('文件已被隔离，请从备份恢复后再使用'),{code:409,apiCode:'FILE_QUARANTINED'});
     const abs=path.join(BLOBS,safe(it.id));
     if(!it.hasContent || !fs.existsSync(abs)) throw Object.assign(new Error('文件内容不存在：'+String(it.name||it.id)),{code:409});
     const st=fs.statSync(abs); if(!st.isFile()) throw Object.assign(new Error('文件内容不可读取'),{code:409});
@@ -5845,7 +5846,7 @@ async function handleRequest(req, res) {
         if(!ids.length||ids.length>100||ids.some(id=>!itemOwnedBy(db.items[id],ownerId)||trashBlocked(db.items[id],ownerId))) return send(res,404,{error:'项目不存在或无权访问'});
         const ownedJobs=[...downloadJobs.values()].filter(j=>String(j.ownerId)===ownerId&&Number(j.expires)>Date.now()&&!['cancelled','failed'].includes(j.status));
         if(ownedJobs.length>=DOWNLOAD_MAX_PER_OWNER) return send(res,429,{error:'下载队列已满，请清理已完成任务',code:'DOWNLOAD_QUEUE_FULL'});
-        let plan; try{plan=buildDownloadPlan(ids,ownerId,r.name);}catch(e){return send(res,e.code===413?413:(e.code===404?404:(e.code===409?409:400)),{error:String(e.message||e)});}
+        let plan; try{plan=buildDownloadPlan(ids,ownerId,r.name);}catch(e){return send(res,e.code===413?413:(e.code===404?404:(e.code===409?409:400)),{error:String(e.message||e),...(e.apiCode?{code:e.apiCode}:{})});}
         const projected=plan.totalBytes + (plan.archive ? plan.entries.length*128+65536 : 0);
         const cacheUsed=[...downloadJobs.values()].filter(j=>Number(j.expires)>Date.now()&&!['cancelled','failed'].includes(j.status)).reduce((n,j)=>n+Number(j.payloadSize||j.totalBytes||0)+(j.archive?65536:0),0);
         if(cacheUsed+projected>DOWNLOAD_CACHE_LIMIT) return send(res,507,{error:'下载快照缓存空间不足，请清理已完成任务或提高 downloadCacheGB',code:'DOWNLOAD_CACHE_FULL'});
@@ -6590,6 +6591,17 @@ async function handleRequest(req, res) {
           recordActivity(it.ownerId || 'admin', 'update', { actor:'我', itemId:it.id, name:it.name, kind:it.kind,
             detail:{ quarantine:true, reason:b.reason } });
           done.push({ id:b.id, name:it.name, reason:b.reason, movedTo:moved });
+        }
+        /* E120：隔离文件后立即取消并清理引用它的下载快照，避免旧任务继续输出隔离文件内容。 */
+        if (done.length){
+          const byOwner = new Map();
+          for (const d of done){
+            const it = db.items[d.id];
+            const o = String((it && it.ownerId) || 'admin');
+            if (!byOwner.has(o)) byOwner.set(o, []);
+            byOwner.get(o).push(d.id);
+          }
+          for (const [o, ids] of byOwner){ try{ invalidateDownloadJobsForIds(o, ids); }catch(e){} }
         }
         if (done.length){
           save();

@@ -1,8 +1,18 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E119 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E120 维护）
 
-> 本文件合并 E20 至 E119 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E120 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E120 · 隔离文件下载快照失效与新建下载拦截：隔离后旧快照取消删 payload，新建下载 409 FILE_QUARANTINED（2026-12-23）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E120。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **问题与根因：** ① `downloadJobSourcesBlocked` 只检查属主、回收站与祖先链，未检查 `it.quarantine`；文件在隔离前生成的 ready 下载快照仍可经 `/downloads/:id/content` 完整下载，`/downloads` 懒清理也不会取消它。② `/diagnostics/quarantine` 隔离文件后未调用 `invalidateDownloadJobsForIds`，旧任务与 payload 继续占用缓存且可能输出已判定损坏的内容。③ `buildDownloadPlan` 未对隔离文件返回 `FILE_QUARANTINED`：单文件或文件夹内隔离子项会走到“文件内容不存在”的通用 409，新建下载任务没有统一隔离错误码。
+- **修复：** ① `downloadJobSourcesBlocked` 增加 `it.quarantine`，`GET/POST /downloads` 的懒清理会取消旧任务并删除 payload，`/downloads/:id/content` 返回 409。② 诊断隔离成功后按属主分组调用 `invalidateDownloadJobsForIds(o, ids)`，立即取消引用这些文件的单文件/文件夹 ZIP 下载任务、销毁活动输出并删除 payload，不影响无关健康文件任务。③ `buildDownloadPlan` 的 `addFile` 对 `it.quarantine` 抛 409 并带 `apiCode:'FILE_QUARANTINED'`，`POST /downloads` 错误响应返回 `code:'FILE_QUARANTINED'`，不创建任务。
+- **新增 E120 自测：** `tests/e120-quarantine-download-snapshot-check.py`（4/4 组）：① 单文件 ready 快照文件被隔离后旧任务变为 cancelled、payload 删除、content 返回 409 且不泄露旧字节，同时健康文件任务保持 ready 且字节正确；② 包含子文件的文件夹 ZIP 快照在子文件隔离后取消并删 payload、content 409；③ 隔离后新建单文件下载任务返回 409 `FILE_QUARANTINED` 且任务数不增加；④ 隔离后新建包含隔离子文件的文件夹下载任务返回 409 `FILE_QUARANTINED` 且不建任务。改前 **0/4**，改后连续 3 次 **4/4**；E67 4/4、E114 4/4、E115 5/5、E117 5/5、E118 3/3、E119 5/5 回归通过。
+- **CI：** 新脚本成为 `tests/` 第 75 个脚本，自动进入 4 分片 `full-regression` 矩阵；本阶段修改 `server.js` 下载计划/源校验与诊断隔离清理。
+- **自测与边界：** 使用隔离临时目录、随机端口与真实 `node server.js` 进程；仅覆盖隔离文件既有快照与新建任务，未改变正常文件下载/Range/暂停续传、备份恢复后解除隔离规则与回收站语义。仍为作者自测，不构成第三方审计或生产级保证。
 
 ## E119 · 上传完成回执与过期会话静默旧内容修复：取消/过期上传不再返回 200 recovered（2026-12-23）
 
