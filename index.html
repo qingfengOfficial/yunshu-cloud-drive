@@ -8265,6 +8265,11 @@ dismissQueueItem = function(el, q, total){
   const tryRemove = () => {
     const st = el.dataset.e13sync;
     if (st === 'failed'){
+      if (el._e16Retry){
+        const btn = $('[data-pauseup]', el);
+        if (btn){ btn.textContent = '重试'; btn.classList.remove('is-paused'); btn.setAttribute('aria-label', '重试上传'); }
+        return;
+      }
       el.remove();
       const l = $('#queueList');
       if (!l || !l.querySelectorAll('.q-item').length) q.classList.remove('is-on');
@@ -9352,6 +9357,20 @@ e10Status = function(s, err){
 window.e43RememberUpload = e43RememberUpload;
 window.e43ForgetUpload = e43ForgetUpload;
 
+/* E113：上传成功后释放本地 blob: URL 与 E43/E16 运行时字段，后续拉取以服务端内容为准。 */
+function e16FinalizeLocal(x){
+  if (!x || !x.hasContent) return;
+  const oldBlob = x.blobUrl;
+  x.blobUrl = e10Content(x.id);
+  delete x._e43Restored;
+  delete x._e16Paused;
+  delete x._uploadId;
+  delete x._e16Cancelled;
+  if (typeof oldBlob === 'string' && oldBlob.startsWith('blob:') && typeof URL !== 'undefined' && URL.revokeObjectURL){
+    setTimeout(() => { try{ URL.revokeObjectURL(oldBlob); }catch(e){} }, 1500);
+  }
+}
+
 e10Upload = async function(x){
   if (!x || !x.blobUrl) return;
   const el = e16Claim(x);
@@ -9388,6 +9407,7 @@ e10Upload = async function(x){
   };
   if (el){
     el._x = x;
+    delete el._e16Retry;
     el._e16TogglePause = () => {
       if (ctl.cancelled) return;
       ctl.paused = !ctl.paused;
@@ -9433,7 +9453,9 @@ e10Upload = async function(x){
         if (hit && hit.deduped){
           e16ApplySaved(x, hit);
           x.hasContent = true; x.size = blob.size; x.modified = new Date().toISOString();
+          e16FinalizeLocal(x);
           if (e10Snap.has(x.id)) e10Snap.set(x.id, JSON.stringify(e10Clean(x)));
+          e43ForgetUpload(x.id);
           setPct(100, '已同步（秒传）');
           if (el){ el.classList.add('done'); el.dataset.e13sync = 'done'; }
           const d = $('#syncDot');
@@ -9510,10 +9532,10 @@ e10Upload = async function(x){
     const comp = await e16Fetch('/uploads/' + e10Enc(uploadId) + '/complete', { method:'POST', json:{} });
     e16ApplySaved(x, comp);
     x.hasContent = true; x.size = blob.size; x.modified = new Date().toISOString();
+    e16FinalizeLocal(x);
     if (e10Snap.has(x.id)) e10Snap.set(x.id, JSON.stringify(e10Clean(x)));
     for (let i = 0; i < n; i++) delete e16Parts[e16PartKey(uploadId, i)];
     e16PartsSave(e16Parts);
-    x._uploadId = null;
 
     setPct(100, '已同步');
     if (el){ el.classList.add('done'); el.dataset.e13sync = 'done'; }
@@ -9522,7 +9544,8 @@ e10Upload = async function(x){
   }catch(e){
     if (ctl.cancelled || (e && e.e16Cancelled)) return;
     const conflict = !!(e && e.e10Status === 409 && e.data && e.data.code === 'UPLOAD_CONFLICT');
-    if (lab) lab.textContent = conflict ? '云端已更新，请重试' : (e16Retryable(e) ? '已暂停，可重试续传' : '同步失败');
+    const retryable = e16Retryable(e);
+    if (lab) lab.textContent = conflict ? '云端已更新，请重试' : (retryable ? '已暂停，可重试续传' : '同步失败');
     if (el) el.dataset.e13sync = 'failed';
     if (conflict && e.data.current){
       Object.assign(x, e.data.current);
@@ -9532,17 +9555,34 @@ e10Upload = async function(x){
       render();
       toast('云端文件已被其他设备修改，已刷新版本信息，请确认后重试');
     }
-    // 新建文件上传失败时不要留下一个打不开的空占位；已有文件重传失败、409 冲突/回收站则保留。
-    const keepServer = e && e.e10Status === 409;
+    // E113：可重试失败（网络/5xx/429）保留占位与 E43 快照，队列项保留并支持原位置重试；
+    // 非可重试失败才删除新建占位，并同步清理 IndexedDB 快照，避免刷新后成为幽灵任务。
+    const keepServer = !!(e && (e.e10Status === 409 || retryable));
     if (!x.hasContent && !keepServer){
+      try{
+        await e16Fetch('/files/' + e10Enc(x.id), { method:'DELETE' }).catch(() => {});
+      }catch(e2){}
       try{
         const idx = DB.indexOf(x);
         if (idx >= 0) DB.splice(idx, 1);
         render();
-        await e16Fetch('/files/' + e10Enc(x.id), { method:'DELETE' }).catch(() => {});
       }catch(e2){}
+      if (window.e43ForgetUpload) window.e43ForgetUpload(x.id);
     }
-    e16Set(conflict ? 'online' : (e16Retryable(e) ? 'offline' : 'degraded'), e);
+    if (retryable && !conflict && el){
+      el._e16Retry = () => {
+        if (el.dataset.e13sync !== 'failed') return;
+        x._e16Paused = false; el._pauseRequested = false;
+        el.dataset.e13sync = 'pending';
+        const q = $('#queue');
+        e10Upload(x).then(() => { if (q) dismissQueueItem(el, q, 1); }).catch(() => {});
+      };
+      el._e16TogglePause = el._e16Retry;
+      const rbtn = $('[data-pauseup]', el);
+      if (rbtn){ rbtn.textContent = '重试'; rbtn.classList.remove('is-paused'); rbtn.setAttribute('aria-label', '重试上传'); }
+      toast('上传失败：' + (x.name || '文件') + '，已保留本地文件，请点击重试', null, null, 6000);
+    }
+    e16Set(conflict ? 'online' : (retryable ? 'offline' : 'degraded'), e);
     throw e;
   }finally{
     ctl.done = true;

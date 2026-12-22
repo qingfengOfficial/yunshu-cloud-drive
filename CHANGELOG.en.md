@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E112 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E113 maintenance)
 
-> This file combines stage announcements from E20 through E112. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E113. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E113 · Upload failure recovery and post-completion cleanup: keep placeholder/snapshot with retry, release local Blob on success (2026-12-22)
+
+> Version note: `v2.0.0 Final` remains the E88 release-package name and does **not** mean a feature freeze; current source is maintained through E113. All tests below are author-run self-tests, **not a third-party audit, penetration-test report, or production certification**.
+
+- **Problem and root cause:** (1) When a new-file upload hit a retryable 5xx/network failure, the catch block deleted the server placeholder and local DB entry while IndexedDB still held the pending file; after reload E43 found no placeholder and silently forgot the snapshot. The failed queue row was also removed, leaving a “please retry” toast with no retry control. (2) After a successful upload the local object kept its `blob:` URL and `_e43Restored` marker, so E112 `e14KeepLocalPending` kept treating it as a pending local object; if another device updated the same file, `e10Pull` merged new metadata but preserved the stale local `blobUrl`, so previews/downloads read old bytes. (3) Instant-dedup and chunked-completion paths did not consistently clear the E43 snapshot, and permanent-failure cleanup did not clear IndexedDB.
+- **Fix:** Retryable failures (network/408/429/5xx) keep the server placeholder, local DB entry, `blob:` URL, and E43 snapshot; the failed queue row stays with its button changed to Retry, which restarts `e10Upload` on the same object and dismisses automatically after success. Permanent failures (4xx other than 409) still delete the placeholder and now call `e43ForgetUpload`. Added `e16FinalizeLocal()`: on success it switches `blobUrl` back to the server content URL and clears `_e43Restored`/`_e16Paused`/`_uploadId`/`_e16Cancelled`, then revokes the old `blob:` URL after a delay; instant-dedup and chunked completion both clear the E43 snapshot, and `finally` still marks `ctl.done`.
+- **New E113 self-test:** `tests/e113-upload-recovery-lifecycle-check.py` (**4/4 groups**) covers: (1) post-completion release of the local blob/restore marker, then a remote overwrite on another device and `e10Pull` returning the new remote content; (2) simulated 500 on chunk PUT keeps placeholder/DB/snapshot/failed queue row, and after clearing the fault clicking Retry succeeds and dismisses the row; (3) after a retryable failure a page reload restores the same placeholder via E43 IndexedDB, resumes the full content, and clears the snapshot; (4) simulated 400 on upload init removes the placeholder/local record and clears the snapshot. Before the fix **0/4**; after the fix **4/4** across three consecutive runs; E112 2/2, E111 4/4, E110 5/5, E109 4/4, and E104 3/3 regressions passed (E104 hit one self-test flake where `document.body` was momentarily null during reload; a standalone rerun passed 3/3).
+- **CI:** The new script is the 68th script under `tests/` and automatically joins the four-shard `full-regression` matrix.
+- **Self-tests and boundaries:** The test simulates 5xx/400 and reads IndexedDB via Playwright routing; it does not simulate real browser storage quota exhaustion or private mode; these remain source/self-tests, not a third-party security audit.
 
 ## E112 · Keep local pending/paused upload files across pulls: preserve object identity, blobUrl, and `_e16Ctl` (2026-12-22)
 
