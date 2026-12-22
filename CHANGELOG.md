@@ -1,8 +1,18 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E118 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E119 维护）
 
-> 本文件合并 E20 至 E118 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E119 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E119 · 上传完成回执与过期会话静默旧内容修复：取消/过期上传不再返回 200 recovered（2026-12-23）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E119。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **问题与根因：** ① `POST /uploads/:id/complete` 在上传清单缺失（上传会话被 DELETE 取消、超过 10 分钟 TTL 被清理、进程重启或清单丢失）时，只要目标文件原本已有内容且 blob 存在，就直接返回 200 `{recovered:true, size, revision, etag}`；覆盖上传旧文件时，客户端会把旧内容误判为新上传成功，造成静默数据丢失。② 合并成功后原清单被删除，导致无法区分“成功提交后的幂等重试”与“从未提交的过期会话”；同时已完成上传无法拒绝继续 PUT 分片，完成后文件元数据又被修改时旧 complete 重试也返回 200 旧快照。③ completed 若只是留在清单里，还会被配额预留错误计入。
+- **修复：** ① 合并成功后保留 `.upload.json` 为 completed 回执 24 小时，记录 `committedRevision`/`committedSize`/`committedHash`，仍删除分片；`getUploadMeta` 对 completed 回执使用 24 小时 TTL。② `complete` 遇到 completed 回执且当前 revision 与回执一致、文件内容存在时返回 200 `recovered`；回执不匹配（完成后又被修改）返回 409 `UPLOAD_CONFLICT` 并带当前 `current`；无会话一律返回 410 `UPLOAD_SESSION_EXPIRED`，移除“目标已有内容即 recovered 200”的回退。③ 已完成会话的 `PUT /uploads/:id/parts/:n` 返回 409 `UPLOAD_COMPLETED` 且不改内容；上传初始化不把 completed 回执视为可续传；`reservedBytesFor` 不计 completed 回执。
+- **新增 E119 自测：** `tests/e119-upload-complete-receipt-check.py`（5/5 组）：① 已有内容文件发起新上传后被 DELETE 取消，complete 返回 410 `UPLOAD_SESSION_EXPIRED`，旧内容与修订号不变；② 上传清单 `touched` 回拨超过 10 分钟触发过期清理，complete 返回 410，清单被删、旧内容与修订号不变；③ 成功 complete 后立即重复 complete 返回 200 `recovered` 且 size/revision/etag 与当前一致，已完成会话 PUT 分片返回 409 `UPLOAD_COMPLETED` 且内容/修订号不变；④ 完成后再次上传得到 `resumed:false` 新会话，可正常覆盖并保留历史版本；⑤ 完成后重命名导致元数据变化，旧 complete 重试返回 409 `UPLOAD_CONFLICT` 且内容不变。改前 **1/5**（第 1/2/3/5 组命中缺陷），改后连续 3 次 **5/5**；E110 5/5、E111 4/4、E112 2/2、E113 4/4、E115 5/5、E100 44/44、E114 4/4、E116 5/5、E117 5/5、E118 3/3、E86 4/4 回归通过。
+- **CI：** 新脚本成为 `tests/` 第 74 个脚本，自动进入 4 分片 `full-regression` 矩阵；本阶段修改 `server.js` 上传清单与 complete/parts/init/配额预留逻辑。
+- **自测与边界：** 使用隔离临时目录、随机端口与真实 `node server.js` 进程；completed 回执保留 24 小时，超过 24 小时后重试 complete 返回 410，需要客户端刷新确认；未改变配额计算公式、版本快照策略与前端上传交互。仍为作者自测，不构成第三方审计或生产级保证。
 
 ## E118 · 下载入口直链与保存框回退：文件行下载直接触发原文件下载，面板保存框不可用自动回退（2026-12-23）
 

@@ -1780,7 +1780,7 @@ function reservedBytesFor(ownerId, excludeId=''){
       const id=n.slice(0,-'.upload.json'.length);
       if (id===excludeId || !validId(id)) continue;
       let meta; try{ meta=JSON.parse(fs.readFileSync(path.join(TMP,n),'utf8')); }catch(e){ continue; }
-      if (!meta || String(meta.ownerId || 'admin')!==scope) continue;
+      if (!meta || meta.completed || String(meta.ownerId || 'admin')!==scope) continue;
       const touched=Number(meta.touched || meta.created || 0);
       if (!touched || Date.now()-touched > 10*60*1000) continue;
       const reserved=Number(meta.reservedBytes);
@@ -3431,8 +3431,9 @@ function getUploadMeta(id, ownerId='admin'){
   try{ meta = JSON.parse(fs.readFileSync(path.join(TMP, id + '.upload.json'), 'utf8')); }
   catch (e){ uploads.delete(id); return null; }
   if (meta && String(meta.ownerId || 'admin') !== String(ownerId || 'admin')) return null;
+  const ttlMs = meta && meta.completed ? 24 * 60 * 60 * 1000 : 10 * 60 * 1000;
   if (!meta || !Number.isInteger(meta.parts) || meta.parts < 1 || meta.parts > 10000 ||
-      !Number.isSafeInteger(meta.size) || meta.size < 0 || Date.now() - (meta.touched || meta.created || 0) > 10 * 60 * 1000){
+      !Number.isSafeInteger(meta.size) || meta.size < 0 || Date.now() - (meta.touched || meta.created || 0) > ttlMs){
     uploads.delete(id);
     try{ fs.unlinkSync(path.join(TMP, id + '.upload.json')); }catch(e){}
     return null;
@@ -3443,6 +3444,23 @@ function getUploadMeta(id, ownerId='admin'){
 function saveUploadMeta(id, meta){
   const file = path.join(TMP, id + '.upload.json');
   atomicWriteFileSync(file, JSON.stringify(meta), 0o600);
+}
+/* E119：上传合并成功后保留“已完成回执”，仅供同一上传的 complete 幂等重试确认；
+   过期/取消后的旧会话不得再凭目标文件已有旧内容返回 recovered 200。 */
+function markUploadCompleted(id, meta, rec, size, actualHash){
+  try{
+    meta.completed = true;
+    meta.committedRevision = Number(rec && rec._rev || 0);
+    meta.committedSize = size;
+    meta.committedHash = actualHash;
+    meta.touched = Date.now();
+    saveUploadMeta(id, meta);
+    uploads.set(id, meta);
+  }catch(e){
+    console.warn('! 上传完成回执落盘失败：'+String(e && e.message || e));
+    uploads.delete(id);
+    try{ fs.unlinkSync(path.join(TMP, id + '.upload.json')); }catch(e2){}
+  }
 }
 function uploadPartExpected(meta, n){
   const ps = Number(meta && meta.partSize);
@@ -3457,10 +3475,7 @@ async function hashFile(abs){
 }
 async function mergeParts(id, meta, ownerId='admin'){
   const final = path.join(BLOBS, id);
-  if (!meta){
-    if (db.items[id] && db.items[id].hasContent && fs.existsSync(final)) return fs.statSync(final).size;
-    throw Object.assign(new Error('upload session expired or missing'), { code: 400 });
-  }
+  if (!meta) throw Object.assign(new Error('upload session expired; restart upload'), { code: 410 });
   const tmpOut = final + '.tmp';
   const fd = fs.openSync(tmpOut, 'w');
   let size = 0;
@@ -3539,16 +3554,14 @@ async function mergeParts(id, meta, ownerId='admin'){
     if(metadataCommitted){
       dropThumbOnContentChange(id, rec);
       for(let i=0;i<meta.parts;i++)try{fs.unlinkSync(path.join(TMP,`${id}.part.${i}`));}catch(e2){}
-      try{fs.unlinkSync(path.join(TMP,id+'.upload.json'));}catch(e2){}
-      uploads.delete(id);
+      markUploadCompleted(id, meta, rec, size, actualHash);
       return size;
     }
     throw Object.assign(new Error('upload commit failed: '+String(e.message||e)),{code:500});
   }
   dropThumbOnContentChange(id, rec);
   for (let i = 0; i < meta.parts; i++){ try{ fs.unlinkSync(path.join(TMP, `${id}.part.${i}`)); }catch(e){} }
-  try{ fs.unlinkSync(path.join(TMP, id + '.upload.json')); }catch(e){}
-  uploads.delete(id);
+  markUploadCompleted(id, meta, rec, size, actualHash);
   return size;
 }
 
@@ -8768,7 +8781,7 @@ async function handleRequest(req, res) {
             !Number.isInteger(parts) || parts < 1 || parts > 10000) return send(res, 413, { error: 'invalid upload size or quota exceeded' });
         if (partSize && parts !== Math.max(1, Math.ceil(size / partSize))) return send(res, 400, { error: 'part count does not match partSize' });
         let meta = getUploadMeta(id, ownerId);
-        const resumable = !!meta && meta.size === size && meta.parts === parts && (meta.mime || '') === mime && (meta.fingerprint || '') === fingerprint && Number(meta.baseRev || 0) === Number(rec._rev || 0) && Number(meta.partSize || 0) === partSize;
+        const resumable = !!meta && !meta.completed && meta.size === size && meta.parts === parts && (meta.mime || '') === mime && (meta.fingerprint || '') === fingerprint && Number(meta.baseRev || 0) === Number(rec._rev || 0) && Number(meta.partSize || 0) === partSize;
         if (!resumable){
           // 新会话才清理旧分片；相同声明的重试会保留已落盘分片，可跨进程重启续传。
           for (const n of fs.readdirSync(TMP)) if (n.startsWith(id + '.part.')) { try{ fs.unlinkSync(path.join(TMP, n)); }catch(e){} }
@@ -8928,13 +8941,15 @@ async function handleRequest(req, res) {
         if (targetRec && itemOwnedBy(targetRec, ownerId) && trashBlocked(targetRec, ownerId)) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
         if (targetRec && itemOwnedBy(targetRec, ownerId) && targetRec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const pre = getUploadMeta(id, ownerId);
-        if (!pre) return send(res, 410, { error: 'upload session expired; restart upload' });
+        if (!pre) return send(res, 410, { error: 'upload session expired; restart upload', code:'UPLOAD_SESSION_EXPIRED' });
+        if (pre.completed) return send(res, 409, { error: '该上传已完成，请重新发起上传', code: 'UPLOAD_COMPLETED' });
         if (!Number.isInteger(n) || n < 0 || n >= pre.parts) return send(res, 400, { error: 'part index out of range' });
         const buf = await body(req, 64 * 1024 * 1024);
         // E78：分片 PUT 不持有 db.json 写锁以便真正并行；读完请求体后重新读取清单，
         // 再同步写入哈希与 manifest，避免并发分片各自用旧 meta 覆盖对方的 partHashes。
         const meta = getUploadMeta(id, ownerId);
-        if (!meta) return send(res, 410, { error: 'upload session expired; restart upload' });
+        if (!meta) return send(res, 410, { error: 'upload session expired; restart upload', code:'UPLOAD_SESSION_EXPIRED' });
+        if (meta.completed) return send(res, 409, { error: '该上传已完成，请重新发起上传', code: 'UPLOAD_COMPLETED' });
         if (n >= meta.parts) return send(res, 400, { error: 'part index out of range' });
         if (buf.length > meta.size) return send(res, 413, { error: 'part too large' });
         const expSize = uploadPartExpected(meta, n);
@@ -8955,11 +8970,15 @@ async function handleRequest(req, res) {
         if (trashBlocked(rec, ownerId)) return send(res, 409, { error: '该项目在回收站中，先还原它', code: 'IN_TRASH' });
         if (rec.quarantine) return send(res, 409, { error: '文件已被隔离，请从备份恢复后再使用', code: 'FILE_QUARANTINED' });
         const meta = getUploadMeta(id, ownerId);
-        if (meta && meta.baseRev !== undefined && Number(meta.baseRev) !== Number(rec._rev || 0)) return send(res,409,{error:'上传期间文件已被其他设备修改，请重新发起上传',code:'UPLOAD_CONFLICT',current:pub(rec)});
-        if(!meta && rec.hasContent && fs.existsSync(path.join(BLOBS,id))){
-          const st=fs.statSync(path.join(BLOBS,id));
-          return send(res,200,{ok:true,size:st.size,revision:rec._rev,etag:itemEtag(rec),recovered:true});
+        if (meta && meta.completed){
+          if (Number(meta.committedRevision || 0) === Number(rec._rev || 0) && rec.hasContent && fs.existsSync(path.join(BLOBS,id))){
+            res.setHeader('ETag', itemEtag(rec));
+            return send(res,200,{ok:true,size:Number(meta.committedSize != null ? meta.committedSize : rec.size || 0),revision:rec._rev,etag:itemEtag(rec),recovered:true});
+          }
+          return send(res,409,{error:'上传完成后文件又被修改，请刷新后重试',code:'UPLOAD_CONFLICT',current:pub(rec)});
         }
+        if (!meta) return send(res,410,{error:'upload session expired; restart upload',code:'UPLOAD_SESSION_EXPIRED'});
+        if (meta.baseRev !== undefined && Number(meta.baseRev) !== Number(rec._rev || 0)) return send(res,409,{error:'上传期间文件已被其他设备修改，请重新发起上传',code:'UPLOAD_CONFLICT',current:pub(rec)});
         const merged = await mergeParts(id, meta, ownerId);
         setImmediate(() => indexHash(id));        // 后台建哈希索引，供后续秒传
         const liveItem = db.items[id] || rec;
@@ -8970,7 +8989,7 @@ async function handleRequest(req, res) {
     }
     send(res, 404, { error: 'not found' });
   }catch (e){
-    send(res, e.code === 413 ? 413 : (e.code === 400 ? 400 : 500), { error: String(e.message || e) });
+    send(res, ([400,410,413].includes(e.code) ? e.code : 500), { error: String(e.message || e) });
   }
 }
 function requestNeedsDbLock(req){
