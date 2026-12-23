@@ -379,6 +379,8 @@ def main():
             ok(anim['dur'] in ('0s', '1e-05s', '1e-06s', '0.001ms'), 'reduced motion duration should collapse: ' + anim['dur'])
             rpage.goto(base + '/?share=' + share_slug, wait_until='domcontentloaded')
             rpage.wait_for_selector('#e12Share .e12-wrap .e12-title', timeout=15000)
+            rpage.wait_for_selector('#e12Share .e12-row', timeout=15000)
+            rpage.wait_for_selector('#e12Share .e12-comments', timeout=15000)
             names = rpage.evaluate("""() => ({title:getComputedStyle(document.querySelector('.e12-title')).animationName, row:getComputedStyle(document.querySelector('.e12-row')).animationName, comments:getComputedStyle(document.querySelector('.e12-comments')).animationName})""")
             eq(names['title'], 'none', 'reduced-motion share title should not animate')
             eq(names['row'], 'none', 'reduced-motion share row should not animate')
@@ -394,6 +396,8 @@ def main():
         sp.on('pageerror', lambda e: sp_err.append(str(e)))
         sp.goto(base + '/?share=' + share_slug, wait_until='domcontentloaded')
         sp.wait_for_selector('#e12Share .e12-wrap .e12-title', timeout=15000)
+        sp.wait_for_selector('#e12Share .e12-row', timeout=15000)
+        sp.wait_for_selector('#e12Share .e12-comments', timeout=15000)
         sp.wait_for_timeout(500)
 
         def share_entrance():
