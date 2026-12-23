@@ -626,6 +626,54 @@ root[data-anim="off"] .nav-links a::after,
 :root[data-anim="off"] .hero-stage .stage-scene{ translate:none !important; }
 
 </style>
+<style id="e124-landing-style">
+/* ============================================================
+   E124 · 官网触感与指针门控
+   保留既有 e57/e68 动效名；只补按压、触屏 hover 守卫与降级。
+   ============================================================ */
+.btn, .lang-toggle, .flow-tab{
+  transition-property: transform, background-color, color, border-color, box-shadow, scale;
+  transition-duration: 160ms, 200ms, 200ms, 200ms, 200ms, 160ms;
+  transition-timing-function: var(--ease);
+}
+.btn:active, .lang-toggle:active, .flow-tab:active{
+  transition-duration: 100ms;
+}
+.btn:active{ transform: translateY(1px); scale: .97; }
+.lang-toggle:active, .flow-tab:active{ scale: .97; }
+
+/* 细指针下修复 reveal.is-in 的高优先级 transform:none 覆盖卡片 hover 抬升 */
+@media (hover: hover) and (pointer: fine){
+  .js .f-card.reveal.is-in:hover{ transform: translateY(-3px); }
+}
+
+/* 粗指针：不保留 hover 位移 / 图标转动 / 扫光；颜色与边框反馈照旧 */
+@media (hover: none), (pointer: coarse){
+  .f-card:hover{ transform: none; }
+  .f-card:hover .f-ico{ transform: none; }
+  .closing-card:hover{ transform: none; }
+  .btn-primary::after, .btn-primary:hover::after{ display: none; }
+  .btn:hover svg, .site-header .btn:hover svg, .hero-ctas .btn:hover svg{ transform: none; }
+  .nav-links a:not(.is-current):hover::after{ transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .btn, .lang-toggle, .flow-tab{ transition-duration: .001ms !important; }
+  .btn:active, .lang-toggle:active, .flow-tab:active{ transform: none; scale: 1; }
+  .f-card:hover, .js .f-card.reveal.is-in:hover, .f-card:hover .f-ico, .closing-card:hover{ transform: none !important; }
+  .btn-primary:hover::after{ display: none; }
+}
+:root[data-anim="off"] .btn,
+:root[data-anim="off"] .lang-toggle,
+:root[data-anim="off"] .flow-tab{ transition-duration: .001ms !important; }
+:root[data-anim="off"] .btn:active,
+:root[data-anim="off"] .lang-toggle:active,
+:root[data-anim="off"] .flow-tab:active{ transform: none; scale: 1; }
+:root[data-anim="off"] .f-card:hover,
+:root[data-anim="off"] .js .f-card.reveal.is-in:hover,
+:root[data-anim="off"] .f-card:hover .f-ico,
+:root[data-anim="off"] .closing-card:hover{ transform: none !important; }
+</style>
 </head>
 <body>
 <a class="skip-link" href="#main">跳到主要内容</a>

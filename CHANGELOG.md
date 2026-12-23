@@ -1,12 +1,22 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E123 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E124 维护）
 
-> 本文件合并 E20 至 E123 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E124 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E124 · UI 动效全面升级：Emil 动效审计、编排、触感与无障碍门控（2026-12-23）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E124。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **背景与审计：** 按 `ask-emil` 路由到 `improve-animations` / `find-animation-opportunities` / `choreograph` / `review-animations`，对主应用 `index.html` 与官网 `landing.html` 做只读审计，输出 `animation-plans/README.md`（8 项发现、4 条采纳机会、4 条拒绝项）与 `animation-plans/001-motion-choreography-and-tactility.md`（自包含计划 + Before/After 审查表与 Verdict: Approve）。采用独立覆盖层，不改既有 E48/E55/E56/E57/E68/E83 动画名与降级契约，不新增依赖或外链，不改后端。
+- **主应用 E124 动效层：** 列表/网格 `rowIn` 保持名称、时长由 500ms 收紧到 `240ms var(--ease)`；首屏首波（1500ms 窗口）由 JS 给条目加 `e124-item-enter` 并覆写模板 inline `animation-delay`，前 8 项按 `0/30/55/75/90/105/120/130ms` 非均匀错峰、其余 130ms；搜索浮层 `e124PopIn` `180ms var(--ease)` 从 `top right` 以 `scale(.96)+translateY(-4px)` 展开；右键菜单 `transform-origin` 按钳制后的 `left/top` 计算点击点相对坐标；桌面抽屉改为 `transform var(--dur-sheet) var(--ease-drawer), opacity 200ms var(--ease)`，≤940px 侧栏同曲线、遮罩常驻 `opacity 200ms` 收放；`.btn/.pill/.chip/.avatar/.crumbs button/.ctx button/.search-pop .sp-item` 等统一 `scale:.97` 按压，按下 100ms / 松开 160ms（不覆盖既有定位 transform）；目录 View Transition 区分 `html.e124-nav-fwd/back`，新视图分别从右/左 `14px` 进入、旧视图 `8px` 退出，旧 `140ms` 新 `240ms var(--ease)`，方向类保留 1600ms 覆盖异步加载；`@media (hover:none),(pointer:coarse)` 清零所有 hover 位移/旋转/扫光，reduced-motion 与 `data-anim=off` 禁用新动效并保留可用性。
+- **官网 E124 动效层：** 补齐 `.btn/.lang-toggle/.flow-tab` 按压 `scale:.97`（100ms/160ms）；粗指针关闭卡片/图标 hover 位移、关闭卡片抬升与按钮扫光；修复 `.js .reveal.is-in` 高优先级 `transform:none` 压掉 `.f-card:hover` 抬升的既有问题，细指针下 `.js .f-card.reveal.is-in:hover{ transform:translateY(-3px) }`，reduced-motion 与 `data-anim=off` 高优先级归零。
+- **新增 E124 自测：** `tests/e124-motion-polish-check.py`（4/4 组）：A 静态契约（E124 样式零外链、inline script 总数仍 52、全部可编译）；B 桌面（240ms + 8 项非均匀错峰、按钮按压 0.97 / 100ms、搜索浮层 `e124PopIn` 180ms top-right 原点、右键菜单原点跟随点击点并钳制、进入/返回方向 VT 类与动画、抽屉 360ms/`--ease-drawer`）；C 触屏与降级（粗指针 hover 无位移、侧栏 360ms 与遮罩 200ms、reduced-motion/`data-anim=off` 无位移动效且仍可用）；D 官网（细指针卡片 hover 抬升、按压 0.97、粗指针卡片/图标/扫光归零、reduced-motion 降级）。改后连续 3 次 **4/4**；回归 E48 **15/15**、E57-landing **6/6**、E68 **4/4**、E83 通过。
+- **CI 与边界：** 新脚本成为 `tests/` 第 79 个脚本，自动进入 4 分片 `full-regression` 矩阵。仅修改 `index.html`、`landing.html`、新增测试与 `animation-plans/` 文档；未修改 `server.js`、后端接口、权限/隔离逻辑或既有测试契约；测试为隔离临时目录 + 随机端口 + 真实 `node server.js` 的本地自测。
 
 ## E123 · 隔离文件缩略图写入、搜索与新建分享拦截：thumb PUT、search 与 POST /shares 统一 409 FILE_QUARANTINED（2026-12-23）
 
-> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E123。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E124。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
 
 - **问题与根因：** ① `PUT /files/:id/thumb` 只检查属主与回收站，文件隔离后仍可写入 `.thumb`、改 `hasThumb` 并 bump `_rev`（E100 写入保护与 E117 隔离清缩略图遗漏的写路径）。② `GET /search` 只过滤属主与回收站，隔离文件仍可按名称/路径/正文命中返回；`/search/stats` 的 `eligibleTextFiles` 仍计入隔离文件，搜索索引同步 `doSyncSearchIndex` 对隔离文件仍尝试读取 blob（改名失败残留在原路径时会把隔离内容重新写入索引）。③ `POST /shares` 只过滤属主与回收站，隔离文件或含隔离子项的文件夹仍可新建/更新进分享，访客侧只能得到 409 或静默跳过，创建侧应直接拒绝。
 - **修复：** ① thumb PUT 在回收站检查后增加 `rec.quarantine` 检查返回 409 `FILE_QUARANTINED`。② `/search` 结果循环跳过 `it.quarantine`（含 `includeTrashed=1`）；`doSyncSearchIndex` 对隔离文件跳过并删除已有索引条目；`/search/stats` 的 eligible 计数排除隔离文件；诊断隔离成功后若属主已有搜索索引文件，立即 `syncSearchIndex(o)` 清理。③ `POST /shares` 在 ids 过滤后用 `treeHasQuarantine(id, ownerId)` 检查选中项，命中返回 409 `FILE_QUARANTINED`，不创建也不更新已有分享。
@@ -16,7 +26,7 @@
 
 ## E122 · 隔离文件预览与历史版本内容拦截：preview、versions content 与 versions diff 返回 409 FILE_QUARANTINED（2026-12-23）
 
-> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E123。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E124。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
 
 - **问题与根因：** ① `/files/:id/preview` 只检查属主与回收站，未检查 `quarantine`，隔离后返回 200 空文本或指向 409 内容的 `contentUrl`，而不是明确的 409 `FILE_QUARANTINED`。② `/files/:id/versions/:vid/content` 只检查属主/回收站与版本文件存在性，文件被隔离后仍可直接下载隔离前的历史版本字节（GET/HEAD 均 200）。③ `/files/:id/versions/diff` 同样未检查隔离，两个历史版本之间仍可返回 diff 文本；隔离本应阻断文件内容的所有读取路径，与 E120/E121 下载、ZIP 隔离语义不一致。
 - **修复：** 在 `/files/:id/preview`、`/files/:id/versions/diff`、`/files/:id/versions/:vid/content`（GET/HEAD）入口统一检查 `quarantine`，命中返回 409 `{error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED'}`；版本列表元数据接口保持可读但只返回元数据，版本恢复保持既有 409，不删除历史版本数据，便于备份恢复后继续查阅。

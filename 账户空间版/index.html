@@ -26904,6 +26904,151 @@ window.__E83 = {
   }
 };
 })();
+/* ============================================================
+   E124 · 动效编排脚本
+   （与 E83 同内联 script 标签，保持既有 inline script 数量契约）
+   ============================================================ */
+(function(){
+'use strict';
+if (window.__E124) return;
+
+const root = document.documentElement;
+const STAGGER = [0, 30, 55, 75, 90, 105, 120, 130];
+
+function motionOff(){
+  try{
+    if (root.dataset.anim === 'off') return true;
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }catch(_){ return false; }
+}
+
+/* ── 1. 列表/网格前 8 项非均匀错峰（首屏只播一次，不干扰高频重绘） ── */
+let firstWaveUsed = false;
+let firstWaveUntil = 0;
+let enterTimer = 0;
+function applyStagger(host, force){
+  if (!host) return;
+  if (!force && host.classList.contains('no-anim')) return;
+  const items = host.querySelectorAll('.row, .tile');
+  const n = Math.min(STAGGER.length, items.length);
+  for (let i = 0; i < n; i++) items[i].style.setProperty('--e124-d', STAGGER[i] + 'ms');
+}
+function onListChanged(host){
+  const items = host.querySelectorAll('.row, .tile');
+  if (!items.length) return;
+  const canWave = !motionOff();
+  const now = (window.performance && performance.now) ? performance.now() : Date.now();
+  if (canWave && !firstWaveUsed){ firstWaveUsed = true; firstWaveUntil = now + 1500; }
+  if (canWave && now <= firstWaveUntil){
+    applyStagger(host, true);
+    for (let i = 0; i < items.length; i++){
+      const d = i < STAGGER.length ? STAGGER[i] : 130;
+      items[i].style.animationDelay = d + 'ms';
+      items[i].classList.add('e124-item-enter');
+    }
+    if (enterTimer) clearTimeout(enterTimer);
+    enterTimer = setTimeout(() => {
+      enterTimer = 0;
+      const cur = document.getElementById('list');
+      if (cur) Array.prototype.forEach.call(cur.querySelectorAll('.e124-item-enter'), el => el.classList.remove('e124-item-enter'));
+    }, 900);
+  } else {
+    applyStagger(host);
+  }
+}
+let listObs = null;
+function ensureList(){
+  const host = document.getElementById('list');
+  if (!host) return false;
+  if (host.dataset.e124Obs !== '1'){
+    host.dataset.e124Obs = '1';
+    if (listObs) try{ listObs.disconnect(); }catch(_){}
+    listObs = new MutationObserver(() => onListChanged(host));
+    listObs.observe(host, { childList: true });
+  }
+  onListChanged(host);
+  return true;
+}
+if (!ensureList()){
+  const bootObs = new MutationObserver(() => {
+    if (ensureList()) try{ bootObs.disconnect(); }catch(_){}
+  });
+  bootObs.observe(document.documentElement, { childList: true, subtree: true });
+}
+
+/* ── 2. 目录进入/返回方向（供 View Transition 使用） ──────── */
+let navTimer = 0;
+function setNavDir(dir){
+  if (motionOff()) return;
+  root.classList.remove('e124-nav-fwd', 'e124-nav-back');
+  root.classList.add(dir === 'back' ? 'e124-nav-back' : 'e124-nav-fwd');
+  if (navTimer) clearTimeout(navTimer);
+  navTimer = setTimeout(() => {
+    navTimer = 0;
+    root.classList.remove('e124-nav-fwd', 'e124-nav-back');
+  }, 1600);
+}
+document.addEventListener('dblclick', ev => {
+  const raw = ev.target;
+  const row = raw && raw.closest ? raw.closest('#list .row.is-folder, #list .tile.k-folder') : null;
+  if (row) setNavDir('fwd');
+}, true);
+document.addEventListener('click', ev => {
+  const raw = ev.target;
+  const crumb = raw && raw.closest ? raw.closest('#crumbs button[data-go]') : null;
+  if (crumb) setNavDir('back');
+}, true);
+
+/* ── 3. 右键菜单缩放原点跟随点击点 ───────────────────────── */
+function syncCtxOrigin(x, y){
+  const ctx = document.getElementById('ctx');
+  if (!ctx || ctx.hidden) return;
+  const left = parseFloat(ctx.style.left) || 0;
+  const top = parseFloat(ctx.style.top) || 0;
+  const w = ctx.offsetWidth || 1;
+  const h = ctx.offsetHeight || 1;
+  const ox = Math.max(0, Math.min(w, (Number(x) || 0) - left));
+  const oy = Math.max(0, Math.min(h, (Number(y) || 0) - top));
+  ctx.style.setProperty('--e124-ctx-x', ox.toFixed(1) + 'px');
+  ctx.style.setProperty('--e124-ctx-y', oy.toFixed(1) + 'px');
+}
+try{
+  if (typeof showCtx === 'function'){
+    const _showCtx124 = showCtx;
+    showCtx = function(x, y, id){
+      _showCtx124(x, y, id);
+      syncCtxOrigin(x, y);
+    };
+  }
+  if (typeof showAreaCtx === 'function'){
+    const _showAreaCtx124 = showAreaCtx;
+    showAreaCtx = function(x, y){
+      _showAreaCtx124(x, y);
+      syncCtxOrigin(x, y);
+    };
+  }
+}catch(_){}
+
+/* ── 4. 验收/调试只读快照 ─────────────────────────────────── */
+window.__E124 = {
+  version: 'E124',
+  stagger: STAGGER.slice(),
+  motionOff,
+  state: () => {
+    const ctx = document.getElementById('ctx');
+    const items = Array.prototype.slice.call(document.querySelectorAll('#list .row, #list .tile'));
+    return {
+      version: 'E124',
+      motionOff: motionOff(),
+      navDir: root.classList.contains('e124-nav-fwd') ? 'fwd'
+        : root.classList.contains('e124-nav-back') ? 'back' : '',
+      ctxOriginX: ctx ? ctx.style.getPropertyValue('--e124-ctx-x') : '',
+      ctxOriginY: ctx ? ctx.style.getPropertyValue('--e124-ctx-y') : '',
+      delays: items.slice(0, 8).map(el => el.style.getPropertyValue('--e124-d') || '')
+    };
+  }
+};
+})();
 </script>
 <style id="e86-transfer-style">
 /* E86 · 传输中心 3.0：统一任务、实时吞吐、账户级策略与近 7 日统计 */
@@ -28513,6 +28658,151 @@ window.__E84 = {
 };
 })();
 </script>
+<style id="e124-motion-style">
+/* ============================================================
+   增强层 E124 · 动效编排与触感（Emil motion pass）
+   独立覆盖层：保留 E48/E55/E56/E57/E68/E83 既有动画名与降级契约。
+   ============================================================ */
+
+/* ── 1. 文件列表/网格：240ms 入场 + 前 8 项非均匀错峰（总时长 < 380ms） ── */
+@keyframes e124VtInFwd{ from{ opacity:0; transform:translateX(14px); } to{ opacity:1; transform:none; } }
+@keyframes e124VtOutFwd{ to{ opacity:0; transform:translateX(-8px); } }
+@keyframes e124VtInBack{ from{ opacity:0; transform:translateX(-14px); } to{ opacity:1; transform:none; } }
+@keyframes e124VtOutBack{ to{ opacity:0; transform:translateX(8px); } }
+@keyframes e124PopIn{ from{ opacity:0; transform:translateY(-4px) scale(.96); } to{ opacity:1; transform:none; } }
+
+#list:not(.no-anim) .row,
+#list:not(.no-anim) .tile,
+#list .row.e124-item-enter,
+#list .tile.e124-item-enter{
+  animation-name: rowIn;
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease);
+  animation-fill-mode: both;
+  animation-delay: var(--e124-d, 130ms);
+}
+
+/* ── 2. 目录进入/返回：方向性 View Transition（仅支持原生 API 的浏览器生效） ── */
+html.e124-nav-fwd::view-transition-old(ledger-list){ animation: e124VtOutFwd 140ms var(--ease) both; }
+html.e124-nav-fwd::view-transition-new(ledger-list){ animation: e124VtInFwd 240ms var(--ease) both; }
+html.e124-nav-back::view-transition-old(ledger-list){ animation: e124VtOutBack 140ms var(--ease) both; }
+html.e124-nav-back::view-transition-new(ledger-list){ animation: e124VtInBack 240ms var(--ease) both; }
+
+/* ── 3. 最近搜索浮层：从搜索框右下/右上边缘 180ms 展开 ── */
+.search-pop:not([hidden]){
+  transform-origin: top right;
+  animation: e124PopIn 180ms var(--ease) both;
+}
+
+/* ── 4. 右键菜单：缩放原点跟随点击点（贴边钳制后取最近菜单内点） ── */
+.ctx{ transform-origin: var(--e124-ctx-x, 0px) var(--e124-ctx-y, 0px); }
+
+/* ── 5. 详情抽屉与移动侧栏：统一 iOS 抽屉曲线；遮罩可淡入淡出 ── */
+.content .drawer{
+  transition: transform var(--dur-sheet) var(--ease-drawer), opacity 200ms var(--ease), visibility 0s linear var(--dur-sheet);
+}
+.content.with-drawer .drawer{
+  transition: transform var(--dur-sheet) var(--ease-drawer), opacity 200ms var(--ease), visibility 0s;
+}
+@media (max-width: 940px){
+  body::before{
+    content: ""; position: fixed; inset: 0; z-index: 55;
+    background: var(--scrim); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 200ms var(--ease), visibility 0s linear 200ms;
+  }
+  body.nav-open::before{
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transition: opacity 200ms var(--ease), visibility 0s;
+  }
+  .sidebar{ transition: transform var(--dur-sheet) var(--ease-drawer); }
+}
+
+/* ── 6. 按压触感：按下 100ms 吸附，松开 160ms 回弹（不对称系统响应） ── */
+.btn{
+  transition: transform 160ms var(--ease), background-color 180ms var(--ease),
+              border-color 180ms var(--ease), color 180ms var(--ease),
+              box-shadow 180ms var(--ease), scale 160ms var(--ease);
+}
+.btn:active:not(:disabled){
+  transform: translateY(1px);
+  scale: .97;
+  transition-duration: 100ms;
+}
+:is(.pill,.chip,.crumbs button,.avatar,.ctx button,.search-pop .sp-item){
+  transition: background-color 160ms var(--ease), color 160ms var(--ease),
+              border-color 160ms var(--ease), box-shadow 160ms var(--ease),
+              scale 160ms var(--ease);
+}
+:is(.pill,.chip,.crumbs button,.avatar,.ctx button,.search-pop .sp-item):active:not(:disabled){
+  scale: .97;
+  transition-duration: 100ms;
+}
+
+/* ── 7. 粗指针（触屏）不保留 hover 位移/旋转/扫光，颜色与边框反馈照旧 ── */
+@media (hover: none), (pointer: coarse){
+  .btn:hover, .tile:hover, .qa button:hover, .lb-play:hover, .pv-play:hover,
+  #e30DownloadToggle:hover, .e52-folio:hover, .e70-libcard:hover, .e84-stat:hover, .e78-close:hover{
+    transform: none;
+  }
+  .tile:hover .thumb .ficon, .tile:hover .thumb-img, .row:hover .ficon,
+  .e71-tile:hover img, .e71-tile:hover video, .e15-photo:hover img{
+    transform: none;
+  }
+  .brand:hover .seal{ transform: rotate(-1.5deg); }
+  .nav-item:hover svg, .e57-site-link:hover span, .e57-card .e57-go:hover::after,
+  .e52-link:hover span, .pf-act.is-primary:hover::after,
+  .topbar .avatar[data-pf-ready="1"]:hover{
+    transform: none;
+  }
+  #list .row:hover::before{ transform: scaleY(0); }
+}
+
+/* ── 8. 降级：reduced-motion 与 data-anim=off 保持无位移、无动画 ── */
+@media (prefers-reduced-motion: reduce){
+  #list .row, #list .tile, .search-pop:not([hidden]){ animation: none !important; }
+  html.e124-nav-fwd::view-transition-old(ledger-list),
+  html.e124-nav-fwd::view-transition-new(ledger-list),
+  html.e124-nav-back::view-transition-old(ledger-list),
+  html.e124-nav-back::view-transition-new(ledger-list){ animation: none !important; }
+  .content .drawer, .content.with-drawer .drawer, .sidebar, body::before{ transition-duration: .01ms !important; }
+  .btn:hover, .tile:hover, .qa button:hover, .lb-play:hover, .pv-play:hover,
+  #e30DownloadToggle:hover, .e52-folio:hover, .e70-libcard:hover, .e84-stat:hover, .e78-close:hover,
+  .tile:hover .thumb .ficon, .tile:hover .thumb-img, .row:hover .ficon,
+  .e71-tile:hover img, .e71-tile:hover video, .e15-photo:hover img,
+  .nav-item:hover svg, .e57-site-link:hover span, .e57-card .e57-go:hover::after,
+  .e52-link:hover span, .pf-act.is-primary:hover::after,
+  .topbar .avatar[data-pf-ready="1"]:hover, .btn:active, #list .row:hover::before{
+    transform: none !important;
+  }
+  .brand:hover .seal{ transform: rotate(-1.5deg) !important; }
+  :is(.btn,.pill,.chip,.crumbs button,.avatar,.ctx button,.search-pop .sp-item):active{ scale: 1 !important; }
+  #list .row:hover::before{ transform: scaleY(0) !important; }
+}
+:root[data-anim="off"] #list .row,
+:root[data-anim="off"] #list .tile,
+:root[data-anim="off"] .search-pop:not([hidden]){
+  animation: none !important;
+}
+:root[data-anim="off"].e124-nav-fwd::view-transition-old(ledger-list),
+:root[data-anim="off"].e124-nav-fwd::view-transition-new(ledger-list),
+:root[data-anim="off"].e124-nav-back::view-transition-old(ledger-list),
+:root[data-anim="off"].e124-nav-back::view-transition-new(ledger-list){
+  animation: none !important;
+}
+:root[data-anim="off"] .content .drawer,
+:root[data-anim="off"] .content.with-drawer .drawer,
+:root[data-anim="off"] .sidebar{ transition-duration: .01ms !important; }
+:root[data-anim="off"] .btn:hover,
+:root[data-anim="off"] .tile:hover,
+:root[data-anim="off"] .tile:hover .thumb .ficon,
+:root[data-anim="off"] .tile:hover .thumb-img,
+:root[data-anim="off"] .row:hover .ficon{
+  transform: none !important;
+}
+:root[data-anim="off"] .brand:hover .seal{ transform: rotate(-1.5deg) !important; }
+:root[data-anim="off"] :is(.btn,.pill,.chip,.crumbs button,.avatar,.ctx button,.search-pop .sp-item):active{ scale: 1 !important; }
+</style>
 <script id="ys-i18n-engine">
 /* ==== E60 bilingual engine: runtime DOM translator (zh <-> en) ==== */
 (function(){
