@@ -6527,6 +6527,8 @@ async function handleRequest(req, res) {
       const id = p[1];
       const it = db.items[id];
       if (!itemOwnedBy(it, ownerId) || trashBlocked(it, ownerId)) return send(res, 404, { error: 'not found' });
+      /* E122：隔离文件预览与历史版本拦截，禁止返回空预览/历史版本内容 */
+      if (it.quarantine) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
       const abs = path.join(BLOBS, safe(id));
       const mime = it.mime || mimeOf(it.name) || 'application/octet-stream';
       const base = { id, name: it.name, kind: it.kind, mime, size: it.size || 0, modified: it.modified, parent: it.parent };
@@ -8564,6 +8566,8 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'versions' && p[3] === 'diff' && p.length === 4 && req.method === 'GET'){
         if (!rec || trashBlocked(rec, ownerId) || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
+        /* E122：隔离文件预览与历史版本拦截 */
+        if (rec.quarantine) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
         const fromRef = String(u.searchParams.get('from') || 'current').slice(0, 80);
         const toRef = String(u.searchParams.get('to') || 'current').slice(0, 80);
         const readRef = ref => {
@@ -8580,6 +8584,8 @@ async function handleRequest(req, res) {
       }
       if (p[2] === 'versions' && p[3] && p[4] === 'content' && (req.method === 'GET' || req.method === 'HEAD')){
         if (!rec || trashBlocked(rec, ownerId) || rec.kind === 'folder') return send(res, 404, { error:'file not found' });
+        /* E122：隔离文件预览与历史版本拦截 */
+        if (rec.quarantine) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
         const v = Array.isArray(rec.versions) ? rec.versions.find(x => x.id === p[3]) : null; const vp = versionPath(id, p[3]);
         if (!v || !vp || !fs.existsSync(vp)) return send(res, 404, { error:'version not found' });
         const st = fs.statSync(vp); const mime = v.mime || rec.mime || mimeOf(rec.name) || 'application/octet-stream';

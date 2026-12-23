@@ -1,8 +1,18 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E121 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E122 维护）
 
-> 本文件合并 E20 至 E121 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E122 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E122 · 隔离文件预览与历史版本内容拦截：preview、versions content 与 versions diff 返回 409 FILE_QUARANTINED（2026-12-23）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E122。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **问题与根因：** ① `/files/:id/preview` 只检查属主与回收站，未检查 `quarantine`，隔离后返回 200 空文本或指向 409 内容的 `contentUrl`，而不是明确的 409 `FILE_QUARANTINED`。② `/files/:id/versions/:vid/content` 只检查属主/回收站与版本文件存在性，文件被隔离后仍可直接下载隔离前的历史版本字节（GET/HEAD 均 200）。③ `/files/:id/versions/diff` 同样未检查隔离，两个历史版本之间仍可返回 diff 文本；隔离本应阻断文件内容的所有读取路径，与 E120/E121 下载、ZIP 隔离语义不一致。
+- **修复：** 在 `/files/:id/preview`、`/files/:id/versions/diff`、`/files/:id/versions/:vid/content`（GET/HEAD）入口统一检查 `quarantine`，命中返回 409 `{error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED'}`；版本列表元数据接口保持可读但只返回元数据，版本恢复保持既有 409，不删除历史版本数据，便于备份恢复后继续查阅。
+- **新增 E122 自测：** `tests/e122-quarantine-preview-versions-check.py`（4/4 组）：① 隔离文件历史版本 GET/HEAD 返回 409 `FILE_QUARANTINED`，响应不含旧版本字节；② 隔离文件两个历史版本 diff 返回 409 `FILE_QUARANTINED`，不泄露 diff 文本；③ 隔离文件文本/媒体预览返回 409，不返回空文本或 contentUrl；④ 健康文件预览、历史版本下载与 diff 正常，隔离文件版本列表元数据 200（无正文）且恢复保持 409。改前 **1/4**，改后连续 3 次 **4/4**；E120 4/4、E121 4/4、E117 5/5、E110 5/5、E62 10/10、E64 15/15、E67 4/4 回归通过。
+- **CI：** 新脚本成为 `tests/` 第 77 个脚本，自动进入 4 分片 `full-regression` 矩阵；本阶段修改 `server.js` 的 preview、versions diff 与 versions content 三处隔离检查。
+- **自测与边界：** 使用隔离临时目录、随机端口与真实 `node server.js` 进程。未改变版本快照生成/裁剪/恢复逻辑、版本列表字段格式、分享访客与下载队列/ZIP 逻辑；仅覆盖隔离文件的内容读取路径，不代替第三方安全审计。
 
 ## E121 · 文件夹与批量 ZIP 打包下载隔离文件拦截：/zip 与 /files/:id/download 返回 409 FILE_QUARANTINED（2026-12-23）
 
