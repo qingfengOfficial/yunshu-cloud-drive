@@ -1,12 +1,22 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E122 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E123 维护）
 
-> 本文件合并 E20 至 E122 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E123 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E123 · 隔离文件缩略图写入、搜索与新建分享拦截：thumb PUT、search 与 POST /shares 统一 409 FILE_QUARANTINED（2026-12-23）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E123。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **问题与根因：** ① `PUT /files/:id/thumb` 只检查属主与回收站，文件隔离后仍可写入 `.thumb`、改 `hasThumb` 并 bump `_rev`（E100 写入保护与 E117 隔离清缩略图遗漏的写路径）。② `GET /search` 只过滤属主与回收站，隔离文件仍可按名称/路径/正文命中返回；`/search/stats` 的 `eligibleTextFiles` 仍计入隔离文件，搜索索引同步 `doSyncSearchIndex` 对隔离文件仍尝试读取 blob（改名失败残留在原路径时会把隔离内容重新写入索引）。③ `POST /shares` 只过滤属主与回收站，隔离文件或含隔离子项的文件夹仍可新建/更新进分享，访客侧只能得到 409 或静默跳过，创建侧应直接拒绝。
+- **修复：** ① thumb PUT 在回收站检查后增加 `rec.quarantine` 检查返回 409 `FILE_QUARANTINED`。② `/search` 结果循环跳过 `it.quarantine`（含 `includeTrashed=1`）；`doSyncSearchIndex` 对隔离文件跳过并删除已有索引条目；`/search/stats` 的 eligible 计数排除隔离文件；诊断隔离成功后若属主已有搜索索引文件，立即 `syncSearchIndex(o)` 清理。③ `POST /shares` 在 ids 过滤后用 `treeHasQuarantine(id, ownerId)` 检查选中项，命中返回 409 `FILE_QUARANTINED`，不创建也不更新已有分享。
+- **新增 E123 自测：** `tests/e123-quarantine-thumb-search-share-check.py`（3/3 组）：① 健康文件 PUT thumb 204 且可读；隔离文件 PUT thumb 409 `FILE_QUARANTINED`、不生成 `.thumb`、`hasThumb` 保持 false、`_rev` 不变。② 隔离文件不出现在名称/正文/`includeTrashed=1` 搜索结果；`/search/stats` 仅计健康文件；reindex 后 `docs` 不含隔离文件；健康文件内容搜索与摘要正常。③ 隔离文件、含隔离子项文件夹新建分享以及已有分享更新加入隔离文件均 409 `FILE_QUARANTINED`；健康分享创建与访客读取内容正常。改前 **0/3**，改后连续 3 次 **3/3**；E122 4/4、E121 4/4、E120 4/4、E117 5/5、E80 4/4、E82 5/5、E47 20/20、E99 48/48、E100 44/44 回归通过。
+- **CI：** 新脚本成为 `tests/` 第 78 个脚本，自动进入 4 分片 `full-regression` 矩阵；本阶段修改 `server.js` 的 thumb PUT、搜索索引同步/统计/结果过滤、诊断隔离后的索引清理与 `POST /shares` 隔离检查。
+- **自测与边界：** 使用隔离临时目录、随机端口与真实 `node server.js` 进程。未改变缩略图格式与上传校验、搜索语法/分页/索引格式、已有分享在文件隔离后的访问语义（访客读取仍由 serveBlob 返回 409 / ZIP 不输出隔离文件）、回收站与版本逻辑；不代替第三方安全审计。
 
 ## E122 · 隔离文件预览与历史版本内容拦截：preview、versions content 与 versions diff 返回 409 FILE_QUARANTINED（2026-12-23）
 
-> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E122。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E123。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
 
 - **问题与根因：** ① `/files/:id/preview` 只检查属主与回收站，未检查 `quarantine`，隔离后返回 200 空文本或指向 409 内容的 `contentUrl`，而不是明确的 409 `FILE_QUARANTINED`。② `/files/:id/versions/:vid/content` 只检查属主/回收站与版本文件存在性，文件被隔离后仍可直接下载隔离前的历史版本字节（GET/HEAD 均 200）。③ `/files/:id/versions/diff` 同样未检查隔离，两个历史版本之间仍可返回 diff 文本；隔离本应阻断文件内容的所有读取路径，与 E120/E121 下载、ZIP 隔离语义不一致。
 - **修复：** 在 `/files/:id/preview`、`/files/:id/versions/diff`、`/files/:id/versions/:vid/content`（GET/HEAD）入口统一检查 `quarantine`，命中返回 409 `{error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED'}`；版本列表元数据接口保持可读但只返回元数据，版本恢复保持既有 409，不删除历史版本数据，便于备份恢复后继续查阅。

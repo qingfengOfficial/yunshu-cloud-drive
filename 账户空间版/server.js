@@ -3674,7 +3674,8 @@ function doSyncSearchIndex(ownerId, force){
     if (!live.has(id)){ delete idx.docs[id]; pruned++; changed = true; }
   }
   for (const it of items){
-    if (!isSearchableText(it)){
+    /* E123：隔离文件不进入全文索引，已存在的索引条目立即清理 */
+    if (it.quarantine || !isSearchableText(it)){
       if (idx.docs[it.id]){ delete idx.docs[it.id]; pruned++; changed = true; }
       continue;
     }
@@ -6298,7 +6299,7 @@ async function handleRequest(req, res) {
 
     if (p[0] === 'search' && p[1] === 'stats' && p.length === 2 && req.method === 'GET'){
       const summary = searchIndexSummary(ownerId);
-      const eligible = Object.values(db.items).filter(it => itemOwnedBy(it, ownerId) && isSearchableText(it)).length;
+      const eligible = Object.values(db.items).filter(it => itemOwnedBy(it, ownerId) && !it.quarantine && isSearchableText(it)).length;
       return send(res, 200, { ...summary, eligibleTextFiles: eligible });
     }
     if (p[0] === 'search' && p[1] === 'reindex' && p.length === 2 && req.method === 'POST'){
@@ -6372,6 +6373,8 @@ async function handleRequest(req, res) {
         .replace(/\s+/g, ' ').trim().slice(0, 220);
       for (const it of Object.values(db.items)){
         if (!itemOwnedBy(it, ownerId) || (!includeTrashed && trashBlocked(it, ownerId))) continue;
+        /* E123：隔离文件不出现在搜索结果（名称/路径/正文均不命中），与回收站隐藏语义一致 */
+        if (it.quarantine) continue;
         if (!e9Filter(it)) continue;
         const hasTerms = terms.length > 0;
         const rawPath = pathOf(it);
@@ -6618,6 +6621,10 @@ async function handleRequest(req, res) {
             byOwner.get(o).push(d.id);
           }
           for (const [o, ids] of byOwner){ try{ invalidateDownloadJobsForIds(o, ids); }catch(e){} }
+          /* E123：若该账户已有持久化搜索索引，立即同步清理隔离文件正文条目，避免索引残留内容 */
+          for (const o of byOwner.keys()){
+            if (fs.existsSync(searchIndexFile(o))){ try{ await syncSearchIndex(o); }catch(err){} }
+          }
         }
         if (done.length){
           save();
@@ -7298,6 +7305,8 @@ async function handleRequest(req, res) {
         const r = JSON.parse(await body(req)) || {};
         const ids = Array.isArray(r.ids) ? [...new Set(r.ids.filter(validId).filter(id => itemOwnedBy(db.items[id], ownerId) && !trashBlocked(db.items[id], ownerId)))] : [];
         if (!ids.length) return send(res, 400, { error: 'bad ids' });
+        /* E123：隔离文件及含隔离子项的文件夹不允许新建或更新进分享 */
+        if (ids.some(id => treeHasQuarantine(id, ownerId))) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
         if (r.perm === 'drop' && (ids.length !== 1 || db.items[ids[0]].kind !== 'folder')) {
           return send(res, 400, { error: '投递分享必须且只能选择一个文件夹作为接收位置', code:'drop-target' });
         }
@@ -8763,6 +8772,8 @@ async function handleRequest(req, res) {
       if (p[2] === 'thumb' && req.method === 'PUT'){
         if (!rec || !itemOwnedBy(rec, ownerId)) return send(res, 404, { error: 'not found' });
         if (trashBlocked(rec, ownerId)) return send(res, 409, { error:'该项目在回收站中，先还原它', code:'IN_TRASH' });
+        /* E123：隔离文件禁止继续写入缩略图（不得改写 hasThumb/_rev 或落盘 .thumb） */
+        if (rec.quarantine) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
         const buf = await body(req, 1024 * 1024);
         if (!buf.length) return send(res, 400, { error: 'empty thumb' });
         const f = path.join(BLOBS, id + '.thumb');
