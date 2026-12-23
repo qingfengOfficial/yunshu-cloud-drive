@@ -27049,6 +27049,85 @@ window.__E124 = {
   }
 };
 })();
+/* ============================================================
+   E125 · 状态连续性脚本（同 E83 内联 script，保持 inline script 数量契约）
+   ============================================================ */
+(function(){
+'use strict';
+if (window.__E125) return;
+
+const root = document.documentElement;
+const VIEW_CLS = ['e125-view-down', 'e125-view-up'];
+let viewTimer = 0;
+
+function motionOff(){
+  try{
+    if (root.dataset.anim === 'off') return true;
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }catch(_){ return false; }
+}
+
+function clearViewDir(){
+  root.classList.remove(VIEW_CLS[0], VIEW_CLS[1]);
+  if (viewTimer){ clearTimeout(viewTimer); viewTimer = 0; }
+}
+
+function applyViewDir(from, to){
+  clearViewDir();
+  root.classList.remove('e124-nav-fwd', 'e124-nav-back');
+  if (motionOff() || !from || !to || from === to) return '';
+  const navs = Array.from(document.querySelectorAll('.nav-item[data-view]'));
+  const a = navs.findIndex(el => el.dataset.view === from);
+  const b = navs.findIndex(el => el.dataset.view === to);
+  if (a < 0 || b < 0 || a === b) return '';
+  const dir = b > a ? 'down' : 'up';
+  root.classList.add('e125-view-' + dir);
+  viewTimer = setTimeout(() => {
+    viewTimer = 0;
+    root.classList.remove(VIEW_CLS[0], VIEW_CLS[1]);
+  }, 1100);
+  return dir;
+}
+
+try{
+  if (typeof goView === 'function'){
+    const _goView125 = goView;
+    goView = function(v){
+      const from = (typeof state !== 'undefined' && state) ? state.view : '';
+      applyViewDir(from, v);
+      return _goView125(v);
+    };
+  }
+}catch(_){}
+
+/* 目录进入/返回与标签视图不使用顶层视图方向；清理可能残留的 E125 方向类 */
+document.addEventListener('dblclick', ev => {
+  const raw = ev.target;
+  const row = raw && raw.closest ? raw.closest('#list .row.is-folder, #list .tile.k-folder') : null;
+  if (row) clearViewDir();
+}, true);
+document.addEventListener('click', ev => {
+  const raw = ev.target;
+  const crumb = raw && raw.closest ? raw.closest('#crumbs button[data-go], .nav-item[data-tag]') : null;
+  if (crumb){
+    clearViewDir();
+    if (crumb.matches('.nav-item[data-tag]')) root.classList.remove('e124-nav-fwd', 'e124-nav-back');
+  }
+}, true);
+
+/* 验收/调试只读快照 */
+window.__E125 = {
+  version: 'E125',
+  motionOff,
+  state: () => ({
+    version: 'E125',
+    motionOff: motionOff(),
+    viewDir: root.classList.contains('e125-view-down') ? 'down'
+      : root.classList.contains('e125-view-up') ? 'up' : '',
+    hasE124Nav: root.classList.contains('e124-nav-fwd') || root.classList.contains('e124-nav-back')
+  })
+};
+})();
 </script>
 <style id="e86-transfer-style">
 /* E86 · 传输中心 3.0：统一任务、实时吞吐、账户级策略与近 7 日统计 */
@@ -28802,6 +28881,100 @@ html.e124-nav-back::view-transition-new(ledger-list){ animation: e124VtInBack 24
 }
 :root[data-anim="off"] .brand:hover .seal{ transform: rotate(-1.5deg) !important; }
 :root[data-anim="off"] :is(.btn,.pill,.chip,.crumbs button,.avatar,.ctx button,.search-pop .sp-item):active{ scale: 1 !important; }
+</style>
+<style id="e125-motion-style">
+/* ============================================================
+   增强层 E125 · 状态连续性与可中断反馈（Emil motion pass 2）
+   独立覆盖层：保留 E124 与 E48/E55/E56/E57/E68/E83 的动画名/降级契约。
+   ============================================================ */
+
+/* ── 1. Toast：keyframes → 可中断 CSS 过渡（@starting-style 入场；同侧更短退出） ── */
+.toast{
+  animation: none !important;
+  opacity: 1;
+  transform: none;
+  transition: opacity 200ms var(--ease), transform 220ms var(--ease);
+}
+@starting-style{
+  .toast{ opacity: 0; transform: translateY(12px) scale(.97); }
+}
+.toast.is-out{
+  opacity: 0;
+  transform: translateY(8px) scale(.98);
+  transition-duration: 160ms;
+}
+
+/* ── 2. 侧栏激活标记：切换视图时位置连续，不再瞬现瞬灭 ── */
+.nav-item::before{
+  content: "";
+  position: absolute; left: -.25rem; top: 50%; translate: 0 -50%;
+  width: 3px; height: 18px; border-radius: 2px; background: var(--seal);
+  opacity: 0; transform: scaleY(.35); transform-origin: center;
+  transition: transform 180ms var(--ease), opacity 160ms var(--ease);
+  pointer-events: none;
+}
+.nav-item.is-active::before{ opacity: 1; transform: scaleY(1); }
+
+/* ── 2b. 修正 E124 rowIn 的 forwards 填充：动画结束后释放 transform，恢复卡片 hover/active 抬升 ── */
+#list:not(.no-anim) .row,
+#list:not(.no-anim) .tile,
+#list .row.e124-item-enter,
+#list .tile.e124-item-enter{
+  animation-fill-mode: backwards;
+}
+
+/* ── 3. 列表行 / 网格卡片触屏按压反馈（粗指针不保留 hover 位移） ── */
+#list .row{ transition: background-color 140ms var(--ease); }
+@media (hover: none), (pointer: coarse){
+  #list .row:active{ background: var(--paper-3); }
+  #list .tile:active{ transform: scale(.985); transition-duration: 100ms; }
+}
+
+/* ── 4. 顶层视图切换：按侧栏上下顺序的纵向方向过渡（130ms / 220ms） ── */
+@keyframes e125VtIn{ from{ opacity: 0; transform: translateY(8px); } to{ opacity: 1; transform: none; } }
+@keyframes e125VtOut{ to{ opacity: 0; transform: translateY(-6px); } }
+@keyframes e125VtInDown{ from{ opacity: 0; transform: translateY(12px); } to{ opacity: 1; transform: none; } }
+@keyframes e125VtOutDown{ to{ opacity: 0; transform: translateY(-8px); } }
+@keyframes e125VtInUp{ from{ opacity: 0; transform: translateY(-12px); } to{ opacity: 1; transform: none; } }
+@keyframes e125VtOutUp{ to{ opacity: 0; transform: translateY(8px); } }
+
+::view-transition-old(ledger-list){ animation: e125VtOut 130ms var(--ease) both; }
+::view-transition-new(ledger-list){ animation: e125VtIn 220ms var(--ease) both; }
+html.e125-view-down::view-transition-old(ledger-list){ animation: e125VtOutDown 130ms var(--ease) both; }
+html.e125-view-down::view-transition-new(ledger-list){ animation: e125VtInDown 220ms var(--ease) both; }
+html.e125-view-up::view-transition-old(ledger-list){ animation: e125VtOutUp 130ms var(--ease) both; }
+html.e125-view-up::view-transition-new(ledger-list){ animation: e125VtInUp 220ms var(--ease) both; }
+
+/* ── 5. 降级：reduced-motion 与 data-anim=off ── */
+@media (prefers-reduced-motion: reduce){
+  .toast{
+    transition: opacity 160ms linear !important;
+    transform: none !important;
+  }
+  @starting-style{ .toast{ opacity: 0; transform: none; } }
+  .toast.is-out{ opacity: 0; transform: none !important; transition-duration: 160ms !important; }
+  .nav-item::before{ transition: none !important; }
+  #list .row{ transition-duration: .01ms !important; }
+  #list .tile:active{ transform: none !important; }
+  ::view-transition-old(ledger-list),
+  ::view-transition-new(ledger-list),
+  html.e125-view-down::view-transition-old(ledger-list),
+  html.e125-view-down::view-transition-new(ledger-list),
+  html.e125-view-up::view-transition-old(ledger-list),
+  html.e125-view-up::view-transition-new(ledger-list){ animation: none !important; }
+}
+:root[data-anim="off"] .toast{ transition: none !important; transform: none !important; opacity: 1; }
+:root[data-anim="off"] .toast.is-out{ opacity: 0; transform: none !important; }
+:root[data-anim="off"] .nav-item::before{ transition: none !important; }
+:root[data-anim="off"] #list .row{ transition-duration: .01ms !important; }
+:root[data-anim="off"] #list .tile:active{ transform: none !important; }
+:root[data-anim="off"]::view-transition-group(ledger-list),
+:root[data-anim="off"]::view-transition-old(ledger-list),
+:root[data-anim="off"]::view-transition-new(ledger-list),
+:root[data-anim="off"].e125-view-down::view-transition-old(ledger-list),
+:root[data-anim="off"].e125-view-down::view-transition-new(ledger-list),
+:root[data-anim="off"].e125-view-up::view-transition-old(ledger-list),
+:root[data-anim="off"].e125-view-up::view-transition-new(ledger-list){ animation: none !important; }
 </style>
 <script id="ys-i18n-engine">
 /* ==== E60 bilingual engine: runtime DOM translator (zh <-> en) ==== */

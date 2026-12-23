@@ -674,6 +674,67 @@ root[data-anim="off"] .nav-links a::after,
 :root[data-anim="off"] .f-card:hover .f-ico,
 :root[data-anim="off"] .closing-card:hover{ transform: none !important; }
 </style>
+<style id="e125-landing-style">
+/* ============================================================
+   E125 · 官网节奏收紧与状态连续性
+   保留 e57ItemIn / e57FaqIn / barIn 名称与 E124 触感层，仅收紧时长、
+   去掉流层面板位移并补 FAQ 按压/降级。
+   ============================================================ */
+
+@keyframes e57ItemIn{ from{ opacity: 0; transform: translateY(6px); } to{ opacity: 1; transform: none; } }
+@keyframes e57FaqIn{ from{ opacity: 0; transform: translateY(4px); } to{ opacity: 1; transform: none; } }
+
+/* 工作流：标签切换只做 140ms 交叉淡入 + 子项 240ms 非均匀错峰（总时长 < 320ms） */
+.flow-panel{
+  transform: none !important;
+  transition: opacity 140ms var(--ease), visibility 0s linear 140ms !important;
+}
+.flow-panel.is-on{
+  transition: opacity 140ms var(--ease), visibility 0s !important;
+}
+.flow-panel.is-on > *{
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease);
+  animation-fill-mode: both;
+}
+.flow-panel.is-on > *:nth-child(1){ animation-delay: 0ms; }
+.flow-panel.is-on > *:nth-child(2){ animation-delay: 20ms; }
+.flow-panel.is-on > *:nth-child(3){ animation-delay: 40ms; }
+.flow-panel.is-on > *:nth-child(4){ animation-delay: 55ms; }
+.flow-panel.is-on > *:nth-child(5){ animation-delay: 68ms; }
+.flow-panel.is-on > *:nth-child(6){ animation-delay: 78ms; }
+.flow-panel.is-on .fp-bar i{ animation-duration: 620ms; animation-delay: 60ms; }
+
+/* FAQ：问题色变/加号按压 + 答案 240ms 淡入，折叠高度 300ms */
+.faq-q{ transition: color 180ms var(--ease); }
+.faq-q .plus{ transition: scale 160ms var(--ease); }
+.faq-q .plus::before, .faq-q .plus::after{ transition: transform 220ms var(--ease); }
+.faq-q:active .plus{ scale: .92; transition-duration: 100ms; }
+.faq-a{ transition: grid-template-rows 300ms var(--ease); }
+.faq-item.is-open .faq-a p{ animation: e57FaqIn 240ms 40ms var(--ease) both; }
+
+@media (prefers-reduced-motion: reduce){
+  .flow-panel, .flow-panel.is-on{ transform: none !important; transition-duration: .01ms !important; }
+  .flow-panel.is-on > *, .faq-item.is-open .faq-a p,
+  .flow-panel.is-on .fp-bar i{ animation: none !important; }
+  .flow-panel.is-on .fp-bar i{ transform: none !important; }
+  .faq-a{ transition-duration: .01ms !important; }
+  .faq-q, .faq-q .plus, .faq-q .plus::before, .faq-q .plus::after{ transition-duration: .01ms !important; }
+  .faq-q:active .plus{ scale: 1 !important; }
+}
+:root[data-anim="off"] .flow-panel,
+:root[data-anim="off"] .flow-panel.is-on{ transform: none !important; transition-duration: .01ms !important; }
+:root[data-anim="off"] .flow-panel.is-on > *,
+:root[data-anim="off"] .faq-item.is-open .faq-a p,
+:root[data-anim="off"] .flow-panel.is-on .fp-bar i{ animation: none !important; }
+:root[data-anim="off"] .flow-panel.is-on .fp-bar i{ transform: none !important; }
+:root[data-anim="off"] .faq-a{ transition-duration: .01ms !important; }
+:root[data-anim="off"] .faq-q,
+:root[data-anim="off"] .faq-q .plus,
+:root[data-anim="off"] .faq-q .plus::before,
+:root[data-anim="off"] .faq-q .plus::after{ transition-duration: .01ms !important; }
+:root[data-anim="off"] .faq-q:active .plus{ scale: 1 !important; }
+</style>
 </head>
 <body>
 <a class="skip-link" href="#main">跳到主要内容</a>

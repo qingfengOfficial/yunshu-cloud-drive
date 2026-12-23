@@ -39,3 +39,14 @@
 见 [001-motion-choreography-and-tactility.md](001-motion-choreography-and-tactility.md)。所有改动集中于新增 E124 样式/脚本层，不触碰后端与既有 E48/E55/E56/E57/E68/E83 的契约。
 
 **状态（2026-12-23）**：8 项发现全部落地并在 `001` 文末附 `review-animations` Before/After 审查表与 Verdict（Approve）；实现中额外发现并修复官网 `.js .reveal.is-in` 压掉 `.f-card:hover` 的既有问题。
+
+## 计划索引
+
+| # | 标题 | 严重度 | 状态 | 说明 |
+|---|---|---|---|---|
+| 001 | 动效编排与触感（E124） | MEDIUM/LOW | DONE | 列表 240ms 错峰、搜索/右键原点、抽屉曲线、按压与官网指针门控 |
+| 002 | 状态连续性与可中断反馈（E125） | HIGH/MEDIUM | DONE | Toast 过渡化、修正 E124 rowIn backwards、视图方向 VT、侧栏标记连续性、触屏按压、官网工作流/FAQ 收紧 |
+
+### E125（2026-12-24，基线 5e444bd）
+
+见 [002-state-continuity-and-interruptible-feedback.md](002-state-continuity-and-interruptible-feedback.md)：把 Toast 从 keyframes 改为可中断 CSS transition（`@starting-style` + 同侧更短退出）；修正 E124 `rowIn` 的 forwards 终态锁死 `.tile:hover`/`:active` 的问题；顶层视图切换按侧栏顺序补 130/220ms 方向过渡并清理残留 E124 方向类；侧栏激活标记连续过渡；粗指针卡片/行按压反馈；官网工作流切换收紧到 140ms 容器淡入 + 240ms/0–78ms 子项错峰，FAQ 240ms/40ms + 300ms 高度。`review-animations` Verdict: Approve。
