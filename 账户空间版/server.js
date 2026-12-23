@@ -1481,6 +1481,20 @@ function collectTree(rootId, prefix, outList, budget, ownerId='admin'){
   walk(rootId, prefix);
   return budget;
 }
+/* E121：ZIP 打包（/zip、/files/:id/download 文件夹）不得静默跳过隔离文件，命中即返回 409 FILE_QUARANTINED。 */
+function treeHasQuarantine(rootId, ownerId='admin', seen=null){
+  const mark = seen || new Set();
+  const walk = pid => {
+    if(!validId(pid) || mark.has(pid)) return false;
+    mark.add(pid);
+    const it = db.items[pid];
+    if(!it || !itemOwnedBy(it, ownerId) || trashBlocked(it, ownerId)) return false;
+    if(it.quarantine) return true;
+    if(it.kind === 'folder') for(const c of Object.values(db.items)) if(c.parent === pid && walk(c.id)) return true;
+    return false;
+  };
+  return walk(rootId);
+}
 
 /* ── 分享 ─────────────────────────────────────────────── */
 const newSlug = () => { let slug=''; do{ slug=crypto.randomBytes(5).toString('hex'); }while(db.shares[slug]); return slug; };
@@ -7839,6 +7853,7 @@ async function handleRequest(req, res) {
       const r = JSON.parse(await body(req)) || {};
       const ids = Array.isArray(r.ids) ? [...new Set(r.ids.filter(validId).filter(id => itemOwnedBy(db.items[id], ownerId) && !trashBlocked(db.items[id], ownerId))) ] : [];
       if (!ids.length) return send(res, 400, { error: 'bad ids' });
+      if (ids.some(id => treeHasQuarantine(id, ownerId))) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
       const zipId = newSlug() + '-' + Date.now().toString(36);
       zipJobs.set(zipId, { ids, ownerId, created: Date.now(), expires:Date.now()+30*60*1000, name: r.name ? String(r.name).slice(0, 80) : '' });
       persistZipJobs();
@@ -7848,11 +7863,15 @@ async function handleRequest(req, res) {
       if(!validId(p[1])) return send(res,404,{error:'zip expired or not found'});
       const job = zipJobs.get(p[1]);
       if (!job || String(job.ownerId || 'admin') !== ownerId || Number(job.expires || 0) < Date.now()) return send(res, 404, { error: 'zip expired or not found' });
+      if (job.ids.some(id => treeHasQuarantine(id, ownerId))){
+        zipJobs.delete(p[1]); try{ persistZipJobs(); }catch(e){}
+        return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
+      }
       const entries = [];
       const budget = { total: 0 };
       for (const id of job.ids){
         const it = db.items[id];
-        if (!it || trashBlocked(it, ownerId)) continue;
+        if (!it || !itemOwnedBy(it, ownerId) || trashBlocked(it, ownerId)) continue;
         if (it.kind === 'folder'){
           entries.push({ name: zipName(it.name), isDir: true, mtime: new Date(it.modified || Date.now()) });
           collectTree(id, zipName(it.name) + '/', entries, budget, ownerId);
@@ -8706,6 +8725,7 @@ async function handleRequest(req, res) {
       if (p[2] === 'download' && (req.method === 'GET' || req.method === 'HEAD')){
         if (!rec || trashBlocked(rec, ownerId)) return send(res, 404, { error: 'not found' });
         if (rec.kind !== 'folder') return serveBlob(req, res, id, true);
+        if (treeHasQuarantine(id, ownerId)) return send(res, 409, { error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED' });
         if (req.method === 'HEAD'){ res.writeHead(200, { 'Content-Type': 'application/zip' }); return res.end(); }
         const entries = [];
         const budget = { total: 0 };

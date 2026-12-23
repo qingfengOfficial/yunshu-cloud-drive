@@ -1,8 +1,18 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E120 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E121 维护）
 
-> 本文件合并 E20 至 E120 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E121 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E121 · 文件夹与批量 ZIP 打包下载隔离文件拦截：/zip 与 /files/:id/download 返回 409 FILE_QUARANTINED（2026-12-23）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E121。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **问题与根因：** ① `POST /zip` 只过滤属主与回收站，未检查隔离文件；`GET /zip/:zipId` 与 `/files/:id/download` 文件夹直链使用 `collectTree`，隔离文件 blob 已被改名为 `.corrupt-*`，`fs.existsSync` 不成立而被静默跳过。结果是选中隔离文件得到 201 后 404“没有可打包内容”，或含隔离子文件的文件夹输出缺少该文件的 ZIP，与 E120 下载队列统一返回 409 `FILE_QUARANTINED` 的语义不一致。② `POST /zip` 创建任务后、GET 输出前子文件被隔离时没有 live 复核。
+- **修复：** ① 新增 `treeHasQuarantine(rootId, ownerId)` 递归检查文件夹子树（带 seen 防环，跳过无属主/回收站/不存在项）。② `POST /zip` 对过滤后的 ids 逐项调用 `treeHasQuarantine`，命中返回 409 `FILE_QUARANTINED`，不写入 zipJobs。③ `GET /zip/:zipId` 在构建 entries 前复核，命中时删除该 zipJob 并持久化后返回 409 `FILE_QUARANTINED`，不输出 ZIP 字节；遍历 jobs ids 时补充 `itemOwnedBy` 过滤。④ `/files/:id/download` 在文件夹打包（含 HEAD）前调用 `treeHasQuarantine`，命中返回 409 `FILE_QUARANTINED`。
+- **新增 E121 自测：** `tests/e121-zip-quarantine-check.py`（4/4 组）：① 隔离文件、隔离+健康混合选择、含隔离子文件的文件夹 POST /zip 均返回 409 `FILE_QUARANTINED`；② 创建 ZIP 任务后隔离子文件，GET 返回 409 `FILE_QUARANTINED`、响应非 ZIP 且不含文件名/内容，再次 GET 返回 404 任务已失效；③ 含隔离子文件的文件夹 `/files/:id/download`（含 Range 请求）返回 409；④ 健康文件夹与健康批量选择 `/zip`（含 POST→GET）与 `/files/:id/download` 返回完整 ZIP 条目和字节，单文件健康下载正常。改前 **1/4**，改后连续 3 次 **4/4**；E120 4/4、E114 4/4、E116 5/5、E110 5/5、E118 3/3、E86 4/4 回归通过。
+- **CI：** 新脚本成为 `tests/` 第 76 个脚本，自动进入 4 分片 `full-regression` 矩阵；本阶段修改 `server.js` 的 `treeHasQuarantine` 与 `/zip`、`/files/:id/download` 隔离检查。
+- **自测与边界：** 使用隔离临时目录、随机端口与真实 `node server.js` 进程；仅覆盖账号空间 `/zip` 与 `/files/:id/download`，未改变分享访客 ZIP 的隐藏语义（分享仍不会输出隔离文件内容）、正常 ZIP 输出格式与回收站行为。仍为作者自测，不构成第三方审计或生产级保证。
 
 ## E120 · 隔离文件下载快照失效与新建下载拦截：隔离后旧快照取消删 payload，新建下载 409 FILE_QUARANTINED（2026-12-23）
 
