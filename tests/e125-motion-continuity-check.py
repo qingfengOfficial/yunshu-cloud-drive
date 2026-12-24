@@ -176,7 +176,8 @@ def main():
                 ok('opacity' in t0['tp'] and 'transform' in t0['tp'], f'toast transition props {t0}')
                 ok('0.2s' in t0['td'] and '0.22s' in t0['td'], f'toast transition durations {t0}')
                 ok(len(t0['running']) >= 1 and any('opacity' in x['prop'] or 'transform' in x['prop'] for x in t0['running']), f'toast transitions running at creation {t0}')
-                page.wait_for_timeout(260)
+                # 等 220ms transform 过渡真正结束，避免在负载下把尾帧 matrix(…, 5e-06) 误判为未归零
+                page.wait_for_function("() => { const el=document.querySelector('.toast'); if(!el) return false; const cs=getComputedStyle(el); return cs.opacity === '1' && cs.transform === 'none'; }", timeout=2000)
                 t1 = page.evaluate("""() => { const el=document.querySelector('.toast'); const cs=getComputedStyle(el); return {op:cs.opacity, tf:cs.transform, dur:cs.transitionDuration}; }""")
                 eq(t1['op'], '1', f'toast settled opacity {t1}'); eq(t1['tf'], 'none', f'toast settled transform {t1}')
                 page.screenshot(path=str(SHOTS / 'desktop-toast.png'))

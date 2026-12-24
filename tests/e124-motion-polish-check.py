@@ -209,7 +209,8 @@ def main():
                 # 双击进入文件夹：方向类 + View Transition 动画；面包屑返回反向
                 folder = page.locator('#list .row.is-folder').first; fb = folder.bounding_box(); ok(fb, 'folder row exists')
                 page.mouse.dblclick(fb['x'] + 180, fb['y'] + fb['height']/2)
-                page.wait_for_timeout(30)
+                # 等 View Transition 伪元素动画真正启动（startViewTransition 的旧快照捕获在负载下可能 >30ms），再断言
+                page.wait_for_function("() => (document.getAnimations ? document.getAnimations() : []).some(a => (a.animationName || '') === 'e124VtInFwd')", timeout=2500)
                 nav_fwd = page.evaluate("""() => ({st:window.__E124.state(), anims:(document.getAnimations?document.getAnimations():[]).map(a=>({name:a.animationName||'', pseudo:a.effect&&a.effect.pseudoElement||''}))})""")
                 eq(nav_fwd['st']['navDir'], 'fwd', f'forward nav class {nav_fwd["st"]}')
                 ok(any(a['name'] == 'e124VtInFwd' for a in nav_fwd['anims']), f'forward VT animation running {nav_fwd["anims"][:8]}')
@@ -329,8 +330,10 @@ def main():
                 if tf.startswith('matrix('): ty = float(tf.split(',')[-1].strip(' )'))
                 ok(ty < -2.5 and ty > -3.5, f'fine pointer card hover lift {tf}')
                 btn = page.locator('.hero-ctas .btn').first; btn.scroll_into_view_if_needed(); page.wait_for_timeout(250); bb = btn.bounding_box(); ok(bb, 'landing btn box')
-                page.mouse.move(bb['x'] + 30, bb['y'] + bb['height']/2); page.wait_for_timeout(80); page.mouse.down(); page.wait_for_timeout(160)
-                eq(page.evaluate("() => getComputedStyle(document.querySelector('.hero-ctas .btn')).scale"), '0.97', 'landing button press scale')
+                page.mouse.move(bb['x'] + 30, bb['y'] + bb['height']/2); page.wait_for_timeout(80); page.mouse.down()
+                # 等 100ms 按压过渡真正落定，避免把 0.970253 这类收尾帧误判为失败
+                page.wait_for_function("() => Math.abs(parseFloat(getComputedStyle(document.querySelector('.hero-ctas .btn')).scale) - 0.97) < 0.0005", timeout=1500)
+                ok(abs(float(page.evaluate("() => getComputedStyle(document.querySelector('.hero-ctas .btn')).scale")) - 0.97) < 0.0005, 'landing button press scale .97')
                 page.mouse.move(5, 5); page.mouse.up()
                 page.screenshot(path=str(SHOTS / 'landing-desktop.png'))
                 ctx.close()
