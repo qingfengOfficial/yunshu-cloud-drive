@@ -6912,6 +6912,40 @@ const E10 = (function(){
   return { base:(c.base || '').replace(/\/+$/, ''), token:c.token || '' };
 })();
 
+/* E129：WorkBuddy 托管域名用 ?sharecode= 放行入口；分享链接必须保留并在同源复用它。 */
+const YS_SHARECODE_KEY = 'yunshu.sharecode';
+function ysValidShareCode(v){ return /^[A-Za-z0-9_-]{4,64}$/.test(String(v || '').trim()); }
+function ysRememberShareCode(){
+  try{
+    const q = String(new URLSearchParams(location.search).get('sharecode') || '').trim();
+    if (ysValidShareCode(q)){ localStorage.setItem(YS_SHARECODE_KEY, q); return q; }
+  }catch(_){}
+  return '';
+}
+function ysShareCodeParam(){
+  const fresh = ysRememberShareCode(); if (fresh) return fresh;
+  try{ const saved = String(localStorage.getItem(YS_SHARECODE_KEY) || '').trim(); if (ysValidShareCode(saved)) return saved; }catch(_){}
+  return '';
+}
+function ysShareUrl(slug){
+  let pageBase = '';
+  try{ if (/^https?:$/.test(location.protocol) && location.origin && location.origin !== 'null') pageBase = location.origin; }catch(_){}
+  if (!pageBase){ try{ pageBase = String((typeof E10 !== 'undefined' && E10 && E10.base) || '').replace(/\/+$/, ''); }catch(_){} }
+  const entry = ysShareCodeParam();
+  return pageBase + '/?share=' + encodeURIComponent(slug) + (entry ? '&sharecode=' + encodeURIComponent(entry) : '');
+}
+ysRememberShareCode();
+function ysIsWorkBuddyHost(host){ return /(^|\.)app\.workbuddy\.host$/i.test(String(host || '').trim()); }
+function ysWorkBuddyNeedsSharecode(){ try{ return ysIsWorkBuddyHost(location.hostname) && !ysShareCodeParam(); }catch(_){ return false; } }
+function ysShareCopyWarn(){
+  if (!ysWorkBuddyNeedsSharecode()) return '';
+  let en = false;
+  try{ en = document.documentElement.getAttribute('data-ys-lang') === 'en' || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en'); }catch(_){}
+  return en
+    ? ' Tip: reopen via the full WorkBuddy app link (with ?sharecode=) before sharing; new visitors may be blocked.'
+    : ' 提示：请用带 ?sharecode= 的完整 WorkBuddy 应用链接重新打开一次再分享，否则新访客可能被网关拦截。';
+}
+
 async function e10Fetch(path, opt = {}){
   const headers = { ...(opt.json !== undefined ? { 'Content-Type':'application/json' } : {}),
                     ...(E10.token ? { Authorization:'Bearer ' + E10.token } : {}), ...(opt.headers || {}) };
@@ -7261,7 +7295,13 @@ if (E10.base){
 'use strict';
 
 const e12Q = new URLSearchParams(location.search);
-const e12ShareSlug = e12Q.get('share');
+/* E128：兼容从聊天/旧剪贴板带入的尾随“提取码 …”文本，只取合法的 slug 前缀。 */
+const e12ShareSlug = (() => {
+  const raw = String(e12Q.get('share') || '').trim();
+  if (!raw) return '';
+  const m = raw.match(/^([a-z0-9_-]{4,32})(?=$|[^a-z0-9_-])/i);
+  return m ? m[1] : raw;
+})();
 
 /* ── 1. 零配置自动连接 ─────────────────────────────── */
 async function e12AutoConnect(){
@@ -7442,7 +7482,7 @@ function e79BindDropInputs(){
     else { el.addEventListener('input', () => { window.__e79DropDirty = true; window.__e79DropSynced = true; }); el.addEventListener('change', schedule); el.addEventListener('blur', schedule); }
   });
 }
-const e12ShareLink = slug => E10.base + '/?share=' + slug;
+const e12ShareLink = slug => ysShareUrl(slug);
 
 const _renderSharePanel12 = renderSharePanel;
 renderSharePanel = function(){
@@ -7469,9 +7509,9 @@ renderSharePanel = function(){
     const note = $('#e12AccessNote');
     if (note){
       const used = Number(sh.accessCount) || 0, max = Number(sh.maxAccess) || 0;
-      note.textContent = max > 0
+      note.textContent = (max > 0
         ? '已访问 ' + used + ' / ' + max + ' 次；达到上限后链接立即失效。'
-        : '已访问 ' + used + ' 次；当前不限制访问次数。';
+        : '已访问 ' + used + ' 次；当前不限制访问次数。') + (typeof ysShareCopyWarn === 'function' ? ysShareCopyWarn() : '');
     }
   }).catch(e => {
     const inp = $('#shareLink');
@@ -8287,16 +8327,19 @@ dismissQueueItem = function(el, q, total){
   setTimeout(tryRemove, 900);
 };
 
-/* ── 4. 分享复制：链接 + 提取码 一起带走 ─────────────── */
+/* ── 4. 分享复制：只写入可直接打开的纯链接，避免尾随提取码文本污染 URL ── */
 const _handlePanel13 = handlePanel;
 handlePanel = function(act, el){
   if (act === 'copy' && E10.base){
-    const v = $('#shareLink') && $('#shareLink').value;
-    if (v && /^https?:/.test(v)){
-      copyText('云枢分享：' + v + ' 提取码 ' + state.shareCode)
-        .then(ok => toast(ok ? '链接与提取码已复制到剪贴板' : '复制失败，请手动全选链接后复制'));
-      return;
+    const input = $('#shareLink');
+    const v = input ? String(input.value || '').trim() : '';
+    if (v && /^https?:\/\/\S+$/.test(v)){
+      copyText(v)
+        .then(ok => toast(ok ? ('分享链接已复制到剪贴板' + (typeof ysShareCopyWarn === 'function' ? ysShareCopyWarn() : '')) : '复制失败，请手动全选链接后复制'));
+    } else {
+      toast(v.indexOf('失败') >= 0 ? v : '正在生成分享链接…');
     }
+    return;
   }
   return _handlePanel13(act, el);
 };
@@ -16746,7 +16789,7 @@ body.ys-readonly #ctx [data-act="upload"],body.ys-readonly #ctx [data-act="paste
     const permText = { view:'仅查看', download:'可下载', edit:'在线编辑', drop:'投递' };
     const statusText = { paused:'已暂停', expired:'已过期', exhausted:'已用尽' };
     list.innerHTML = arr.map(sh => {
-      const link = (E10.base || location.origin).replace(/\/+$/, '') + '/?share=' + e61Enc(sh.slug);
+      const link = ysShareUrl(sh.slug);
       const used = Number(sh.accessCount) || 0, max = Number(sh.maxAccess) || 0;
       const access = max > 0 ? ('访问 ' + used + ' / ' + max) : ('访问 ' + used);
       const exp = sh.expires ? new Date(sh.expires).toLocaleDateString() : '永久有效';
@@ -16899,8 +16942,8 @@ body.ys-readonly #ctx [data-act="upload"],body.ys-readonly #ctx [data-act="paste
       } else if (act === 'reload'){
         E61_SHARE_CACHE.delete(id); loadShares(id, true);
       } else if (act === 'copy'){
-        const link = sact.dataset.link || '', code = sact.dataset.code || '';
-        copyText('云枢分享：' + link + (code ? ' 提取码 ' + code : '')).then(ok => toast(ok ? '链接与提取码已复制到剪贴板' : '复制失败，请手动复制'));
+        const link = sact.dataset.link || '';
+        copyText(link).then(ok => toast(ok ? ('分享链接已复制到剪贴板' + (typeof ysShareCopyWarn === 'function' ? ysShareCopyWarn() : '')) : '复制失败，请手动复制'));
       } else if (act === 'open'){
         const link = sact.dataset.link || '';
         if (/^https?:/.test(link)) window.open(link, '_blank');
@@ -23769,7 +23812,7 @@ function summaryHTML(sm){
     <div class="e79c-stat"><b>${esc(fmtSize(sm.bytes || 0))}</b><span>${esc(T('累计收件体积', 'Total received'))}</span></div>`;
 }
 function cardHTML(c){
-  const slug = c.slug, link = location.origin + '/?share=' + encodeURIComponent(slug);
+  const slug = c.slug, link = ysShareUrl(slug);
   const closed = !!c.dropClosed;
   const statusCls = closed ? 'off' : 'on';
   const statusTxt = closed ? (c.dropClosedReason === 'deadline' ? T('已截止', 'Deadline passed') : c.dropClosedReason === 'full' ? T('份数已满', 'Full') : T('已暂停', 'Paused')) : T('接收中', 'Accepting');
@@ -23861,12 +23904,12 @@ async function onClick(ev){
   const act = btn.dataset.e79cAct, slug = btn.dataset.e79cSlug || '';
   if (act === 'close'){ close(); return; }
   if (act === 'copy'){
-    const link = location.origin + '/?share=' + encodeURIComponent(slug);
+    const link = ysShareUrl(slug);
     try{ await navigator.clipboard.writeText(link); btn.textContent = T('已复制', 'Copied'); setTimeout(() => { try{ btn.textContent = T('复制链接', 'Copy link'); }catch(_){} }, 1200); }
     catch(_){ state.err = T('复制失败，请手动复制链接：', 'Copy failed, copy manually: ') + link; paint(); }
     return;
   }
-  if (act === 'open-link'){ window.open(location.origin + '/?share=' + encodeURIComponent(slug), '_blank', 'noopener'); return; }
+  if (act === 'open-link'){ window.open(ysShareUrl(slug), '_blank', 'noopener'); return; }
   if (act === 'save'){
     const card = cardOf(btn); if (!card) return;
     state.busy = slug; state.err = ''; btn.disabled = true;
@@ -24768,7 +24811,7 @@ function statusOf(sh){
   if (max > 0 && cnt >= max) return 'exhausted';
   return 'active';
 }
-function shareLink(slug){ return location.origin + '/?share=' + encodeURIComponent(slug); }
+function shareLink(slug){ return ysShareUrl(slug); }
 function copyText(text){
   try{
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(() => true, () => legacyCopy(text));
@@ -25066,9 +25109,8 @@ async function onHubClick(ev){
   }
   if (act === 'copy'){
     ev.preventDefault();
-    const sh = hubState.shares.find(x => x.slug === slug);
-    const txt = T('云枢分享：', 'Yunshu share: ') + shareLink(slug) + (sh && sh.code ? T(' 提取码 ', ' Code ') + sh.code : '');
-    copyText(txt).then(ok => flashHub(ok ? T('链接与提取码已复制到剪贴板', 'Share link and code copied') : T('复制失败，请手动复制链接：', 'Copy failed; copy manually: ') + shareLink(slug), !ok));
+    const url = shareLink(slug);
+    copyText(url).then(ok => flashHub(ok ? (T('分享链接已复制到剪贴板', 'Share link copied to clipboard') + (typeof ysShareCopyWarn === 'function' ? ysShareCopyWarn() : '')) : T('复制失败，请手动复制链接：', 'Copy failed; copy manually: ') + url, !ok));
     return;
   }
   if (act === 'open-share' || act === 'open-new-share'){
