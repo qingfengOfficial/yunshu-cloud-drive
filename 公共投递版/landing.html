@@ -735,6 +735,26 @@ root[data-anim="off"] .nav-links a::after,
 :root[data-anim="off"] .faq-q .plus::after{ transition-duration: .01ms !important; }
 :root[data-anim="off"] .faq-q:active .plus{ scale: 1 !important; }
 </style>
+<style id="e126-landing-style">
+/* ============================================================
+   E126 · 官网无障碍收口：减少透明 / 增强对比 / reduced-motion
+   ============================================================ */
+@media (prefers-reduced-transparency: reduce){
+  .site-header{
+    background: var(--paper) !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+}
+@media (prefers-contrast: more){
+  .site-header{ border-bottom-color: var(--ink-2); }
+  .site-header.is-scrolled{ background: var(--paper); }
+  .f-card:not(.ink){ border-color: var(--ink-2); }
+  .f-card.ink{ border-color: rgba(245,236,220,.55); }
+}
+@media (prefers-reduced-motion: reduce){
+  .site-header{ transition: none !important; }
+}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#main">跳到主要内容</a>

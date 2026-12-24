@@ -46,7 +46,11 @@
 |---|---|---|---|---|
 | 001 | 动效编排与触感（E124） | MEDIUM/LOW | DONE | 列表 240ms 错峰、搜索/右键原点、抽屉曲线、按压与官网指针门控 |
 | 002 | 状态连续性与可中断反馈（E125） | HIGH/MEDIUM | DONE | Toast 过渡化、修正 E124 rowIn backwards、视图方向 VT、侧栏标记连续性、触屏按压、官网工作流/FAQ 收紧 |
+| 003 | 可打断手势与性能/无障碍收口（E126） | HIGH/MEDIUM | DONE | 移动抽屉保留 baseX + 关闭中重抓、快捷面板过渡化/1:1 下拉/速度关闭/scrim 穿透、reduced transparency/contrast、性能审计 |
 
 ### E125（2026-12-24，基线 5e444bd）
 
 见 [002-state-continuity-and-interruptible-feedback.md](002-state-continuity-and-interruptible-feedback.md)：把 Toast 从 keyframes 改为可中断 CSS transition（`@starting-style` + 同侧更短退出）；修正 E124 `rowIn` 的 forwards 终态锁死 `.tile:hover`/`:active` 的问题；顶层视图切换按侧栏顺序补 130/220ms 方向过渡并清理残留 E124 方向类；侧栏激活标记连续过渡；粗指针卡片/行按压反馈；官网工作流切换收紧到 140ms 容器淡入 + 240ms/0–78ms 子项错峰，FAQ 240ms/40ms + 300ms 高度。`review-animations` Verdict: Approve。
+### E126（2026-12-24，基线 975faef）
+
+见 [003-interruptible-gestures-and-performance.md](003-interruptible-gestures-and-performance.md)：按 `interrupt-ui` / `gestures` / `animation-performance` / `apple-design` / `animate` 修补 E48 移动详情抽屉丢失水平居中基准（拖动/收起 195px 跳动）与关闭中重抓不取消旧 settle 定时器的问题；E62 快捷面板从 keyframe 改为可打断 transition，加入 1:1 下拉跟手、scrim 进度联动、速度/距离关闭、关闭中 scrim 穿透与重新抓住、按钮 `.97` 按压；补齐 `prefers-reduced-transparency`、`prefers-contrast: more`、`data-anim=off` 覆盖。`animate-expo` 为 RN 专用未套用。`review-animations` Verdict: Approve。

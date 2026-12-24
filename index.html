@@ -12799,11 +12799,55 @@ paint();
   const motionOff = () => mqReduce.matches || document.documentElement.dataset.anim === 'off';
   const isInteractive = el => !!(el && el.closest && el.closest('button,a,input,textarea,select,label,[role="button"],[contenteditable="true"]'));
   let drag = null;
+  let settle = null;
 
   function cleanInline(){
     drawer.style.transition = '';
     drawer.style.transform = '';
     drawer.classList.remove('is-e48-dragging');
+  }
+  function cancelSettle(){
+    if (!settle) return;
+    const s = settle; settle = null;
+    clearTimeout(s.timer);
+    drawer.removeEventListener('transitionend', s.onTransition);
+  }
+  function startSettle(dur, target, transition, after){
+    cancelSettle();
+    drawer.style.transition = transition;
+    void drawer.offsetHeight;
+    drawer.style.transform = target;
+    const s = { timer: 0, onTransition: null };
+    const finish = () => {
+      if (settle !== s) return;
+      settle = null;
+      clearTimeout(s.timer);
+      drawer.removeEventListener('transitionend', s.onTransition);
+      cleanInline();
+      if (after) after();
+    };
+    s.onTransition = ev => {
+      if (ev.target === drawer && ev.propertyName === 'transform') finish();
+    };
+    drawer.addEventListener('transitionend', s.onTransition);
+    s.timer = setTimeout(finish, dur + 80);
+    settle = s;
+  }
+  /* E126：读取屏幕上真实的 presentation 位移（含 translate(-50%) 的水平基准），不从 0 重来 */
+  function currentPos(){
+    const cs = getComputedStyle(drawer).transform;
+    if (!cs || cs === 'none') return { x: 0, y: 0 };
+    try{
+      const m = new DOMMatrixReadOnly(cs);
+      return { x: Number.isFinite(m.m41) ? m.m41 : 0, y: Number.isFinite(m.m42) ? m.m42 : 0 };
+    }catch(_){
+      const mt = /matrix\(([^)]+)\)/.exec(cs);
+      if (mt){
+        const p = mt[1].split(',').map(Number);
+        return { x: Number.isFinite(p[4]) ? p[4] : 0, y: Number.isFinite(p[5]) ? p[5] : 0 };
+      }
+      return { x: 0, y: 0 };
+    }
   }
   function detach(){
     document.removeEventListener('pointermove', onMove);
@@ -12820,11 +12864,15 @@ paint();
     if (!fromGrip && !fromHead) return;
     if (isInteractive(t)) return;
     e.preventDefault();
-    drag = { id: e.pointerId, startY: e.clientY, lastY: e.clientY, lastT: performance.now(), dy: 0, vy: 0 };
+    const live = currentPos();
+    const height = drawer.getBoundingClientRect().height || window.innerHeight;
+    const baseY = Math.max(0, Math.min(height, live.y));
+    cancelSettle();
+    drag = { id: e.pointerId, startY: e.clientY, lastY: e.clientY, lastT: performance.now(), baseX: live.x, baseY, dy: baseY, vy: 0 };
     try{ drawer.setPointerCapture(e.pointerId); }catch(err){}
     drawer.classList.add('is-e48-dragging');
     drawer.style.transition = 'none';
-    drawer.style.transform = 'translate3d(0,0,0)';
+    drawer.style.transform = 'translate3d(' + live.x.toFixed(2) + 'px,' + baseY.toFixed(2) + 'px,0)';
     document.addEventListener('pointermove', onMove, { passive: false });
     document.addEventListener('pointerup', onEnd);
     document.addEventListener('pointercancel', onEnd);
@@ -12833,7 +12881,7 @@ paint();
     if (!drag || e.pointerId !== drag.id) return;
     e.preventDefault();
     const now = performance.now();
-    const raw = e.clientY - drag.startY;
+    const raw = drag.baseY + (e.clientY - drag.startY);
     const dt = now - drag.lastT;
     if (dt > 0){
       const inst = (e.clientY - drag.lastY) / dt;
@@ -12843,7 +12891,7 @@ paint();
     }
     const y = raw >= 0 ? raw : Math.max(-14, raw * .16);
     drag.dy = Math.max(0, y);
-    drawer.style.transform = 'translate3d(0,' + y.toFixed(2) + 'px,0)';
+    drawer.style.transform = 'translate3d(' + drag.baseX.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0)';
   }
   function onEnd(e){
     if (!drag || e.pointerId !== drag.id) return;
@@ -12863,43 +12911,15 @@ paint();
 
     if (shouldClose){
       const dur = Math.round(Math.max(140, Math.min(220, 210 - velocity * 60)));
-      drawer.style.transition = 'transform ' + dur + 'ms var(--ease)';
-      void drawer.offsetHeight;
-      drawer.style.transform = 'translate3d(0,105%,0)';
-      let finished = false;
-      const finish = () => {
-        if (finished) return;
-        finished = true;
-        drawer.removeEventListener('transitionend', onTransition);
-        clearTimeout(timer);
-        cleanInline();
+      const target = 'translate3d(' + d.baseX.toFixed(2) + 'px,' + (height * 1.05).toFixed(1) + 'px,0)';
+      startSettle(dur, target, 'transform ' + dur + 'ms var(--ease)', () => {
         if (typeof closeDetail === 'function') closeDetail();
         else content.classList.remove('with-drawer');
-      };
-      const onTransition = ev => {
-        if (ev.target === drawer && ev.propertyName === 'transform') finish();
-      };
-      drawer.addEventListener('transitionend', onTransition);
-      const timer = setTimeout(finish, dur + 80);
+      });
       return;
     }
 
-    drawer.style.transition = 'transform var(--dur-sheet) var(--ease-drawer)';
-    void drawer.offsetHeight;
-    drawer.style.transform = 'translate3d(0,0,0)';
-    let finished = false;
-    const finishSnap = () => {
-      if (finished) return;
-      finished = true;
-      drawer.removeEventListener('transitionend', onTransition);
-      clearTimeout(timer);
-      cleanInline();
-    };
-    const onTransition = ev => {
-      if (ev.target === drawer && ev.propertyName === 'transform') finishSnap();
-    };
-    drawer.addEventListener('transitionend', onTransition);
-    const timer = setTimeout(finishSnap, 420);
+    startSettle(360, 'translate3d(' + d.baseX.toFixed(2) + 'px,0px,0)', 'transform var(--dur-sheet) var(--ease-drawer)', null);
   }
 
   drawer.addEventListener('pointerdown', onDown);
@@ -17110,9 +17130,9 @@ body.ys-readonly #ctx [data-act="upload"],body.ys-readonly #ctx [data-act="paste
   const E62 = {
     tags: [], tagFilter: new Set(), pickIds: [], pickSel: new Set(),
     verState: { id:null, data:null, loading:false, mutating:false, timer:0, noteVid:null },
-    swipeId:null, sheetOpen:false, storageOpen:false, storageData:null, swipeSuppress:0,
+    swipeId:null, sheetOpen:false, storageOpen:false, storageData:null, swipeSuppress:0, sheetTimer:0,
   };
-  window.__E62 = { version:'E62', active:true }; window.__E62.openSwipe = id => openSwipe(id); window.__E62.openStorage = () => openE62Storage();
+  window.__E62 = { version:'E62', active:true }; window.__E62.openSwipe = id => openSwipe(id); window.__E62.closeSwipe = fromDrag => closeSwipe(fromDrag); window.__E62.resumeSwipe = () => resumeSwipe(); window.__E62.openStorage = () => openE62Storage();
 
   function absUrl(u){
     if (!u) return '';
@@ -17608,15 +17628,58 @@ body.ys-readonly #ctx [data-act="upload"],body.ys-readonly #ctx [data-act="paste
     }
     return el;
   }
+  /* E126：面板开合改由可打断 CSS transition 驱动；hidden 延迟到退场结束，关闭中可重新抓住 */
+  function clearSwipeTimer(){ if (E62.sheetTimer){ clearTimeout(E62.sheetTimer); E62.sheetTimer = 0; } }
+  function sheetMotionOff(){
+    return document.documentElement.dataset.anim === 'off' ||
+      !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
   function openSwipe(id){
     const it = byId(id); if (!it) return;
-    const el = ensureSwipeSheet(); el.hidden = false; E62.sheetOpen = true; E62.swipeId = id;
+    const el = ensureSwipeSheet(); clearSwipeTimer();
+    const sh = $e('.e62-sheet', el);
+    el.classList.remove('is-closing');
+    el.style.pointerEvents = ''; el.style.opacity = ''; el.style.transition = '';
+    if (sh){ sh.classList.remove('is-e126-dragging'); sh.style.transition = ''; sh.style.transform = ''; sh.style.opacity = ''; }
+    el.hidden = false; E62.sheetOpen = true; E62.swipeId = id;
     const nm = $e('#e62SwipeName', el); if (nm) nm.textContent = it.name;
     const star = $e('[data-e62-sheet-act="star"]', el); if (star) star.textContent = it.star ? '取消收藏' : '收藏';
     const share = $e('[data-e62-sheet-act="share"]', el); if (share) share.hidden = it.trashed || isRO();
     const trash = $e('[data-e62-sheet-act="trash"]', el); if (trash) trash.hidden = it.trashed;
   }
-  function closeSwipe(){ E62.sheetOpen = false; E62.swipeId = null; const el = $e('#e62SwipeSheet'); if (el) el.hidden = true; }
+  function closeSwipe(fromDrag){
+    E62.sheetOpen = false;
+    const el = $e('#e62SwipeSheet');
+    if (!el || el.hidden){ E62.swipeId = null; return; }
+    clearSwipeTimer();
+    const sh = $e('.e62-sheet', el);
+    if (sheetMotionOff()){
+      el.hidden = true; el.classList.remove('is-closing');
+      el.style.pointerEvents = ''; el.style.opacity = ''; el.style.transition = '';
+      if (sh){ sh.classList.remove('is-e126-dragging'); sh.style.transition = ''; sh.style.transform = ''; sh.style.opacity = ''; }
+      E62.swipeId = null; return;
+    }
+    if (!fromDrag && sh){ sh.classList.remove('is-e126-dragging'); sh.style.transition = ''; sh.style.transform = ''; sh.style.opacity = ''; }
+    el.classList.add('is-closing');
+    el.style.pointerEvents = 'none';
+    E62.sheetTimer = setTimeout(() => {
+      E62.sheetTimer = 0;
+      if (E62.sheetOpen) return;
+      el.hidden = true; el.classList.remove('is-closing');
+      el.style.pointerEvents = ''; el.style.opacity = ''; el.style.transition = '';
+      if (sh){ sh.classList.remove('is-e126-dragging'); sh.style.transition = ''; sh.style.transform = ''; sh.style.opacity = ''; }
+      E62.swipeId = null;
+    }, 220);
+  }
+  function resumeSwipe(){
+    const el = $e('#e62SwipeSheet');
+    if (!el || el.hidden || !E62.swipeId || E62.sheetOpen) return false;
+    clearSwipeTimer();
+    E62.sheetOpen = true;
+    el.classList.remove('is-closing');
+    el.style.pointerEvents = ''; el.style.opacity = ''; el.style.transition = '';
+    return true;
+  }
   async function swipeAction(act){
     const id = E62.swipeId, it = id && byId(id); if (!it) return;
     if (isRO()){ toast('只读成员不能执行此操作'); return; }
@@ -27128,6 +27191,161 @@ window.__E125 = {
   })
 };
 })();
+/* ============================================================
+   E126 · 可打断手势脚本（同 E83 内联 script，保持 inline script 数量契约）
+   移动端快捷面板 1:1 下拉 / 速度与距离关闭 / 关闭中重新抓住 / scrim 进度联动
+   ============================================================ */
+(function(){
+'use strict';
+if (window.__E126) return;
+
+const root = document.documentElement;
+const SHEET_CLASS = 'is-e126-dragging';
+const mqReduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+let drag = null;
+let snapTimer = 0;
+
+function motionOff(){
+  return root.dataset.anim === 'off' || !!mqReduce.matches;
+}
+function sheetEls(){
+  const scrim = document.getElementById('e62SwipeSheet');
+  const sheet = scrim && scrim.querySelector('.e62-sheet');
+  return { scrim, sheet };
+}
+function readTransform(el){
+  const cs = el ? getComputedStyle(el).transform : '';
+  if (!cs || cs === 'none') return { x: 0, y: 0 };
+  try{
+    const m = new DOMMatrixReadOnly(cs);
+    return { x: Number.isFinite(m.m41) ? m.m41 : 0, y: Number.isFinite(m.m42) ? m.m42 : 0 };
+  }catch(_){
+    const mt = /matrix\(([^)]+)\)/.exec(cs);
+    if (mt){
+      const p = mt[1].split(',').map(Number);
+      return { x: Number.isFinite(p[4]) ? p[4] : 0, y: Number.isFinite(p[5]) ? p[5] : 0 };
+    }
+    return { x: 0, y: 0 };
+  }
+}
+function detach(){
+  document.removeEventListener('pointermove', onMove);
+  document.removeEventListener('pointerup', onEnd);
+  document.removeEventListener('pointercancel', onEnd);
+}
+function onDown(e){
+  if (drag || motionOff()) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const { scrim, sheet } = sheetEls();
+  if (!scrim || !sheet || scrim.hidden) return;
+  const t = e.target;
+  if (t && t.closest && t.closest('#e62SwipeSheet button, #e62SwipeSheet a, #e62SwipeSheet input, #e62SwipeSheet select, #e62SwipeSheet textarea')) return;
+  if (!(t === sheet || (t && t.closest && t.closest('#e62SwipeSheet .e62-sheet')))) return;
+  e.preventDefault();
+
+  /* 从当前屏幕上的 presentation value 继续：关闭动画中重新抓住也不跳回 0 */
+  const live = readTransform(sheet);
+  const height = sheet.getBoundingClientRect().height || 240;
+  const baseY = Math.max(0, Math.min(height, live.y));
+  if (window.__E62 && window.__E62.resumeSwipe) window.__E62.resumeSwipe();
+  if (snapTimer){ clearTimeout(snapTimer); snapTimer = 0; }
+  try{ sheet.setPointerCapture(e.pointerId); }catch(_){}
+
+  scrim.classList.remove('is-closing');
+  scrim.style.pointerEvents = '';
+  scrim.classList.add(SHEET_CLASS);
+  sheet.classList.add(SHEET_CLASS);
+  sheet.style.transition = 'none';
+  sheet.style.transform = 'translate3d(' + live.x.toFixed(2) + 'px,' + baseY.toFixed(2) + 'px,0)';
+  scrim.style.opacity = String(Math.max(0, 1 - baseY / height));
+
+  drag = {
+    id: e.pointerId, scrim, sheet, height, baseX: live.x, baseY,
+    startY: e.clientY, lastY: e.clientY, lastT: performance.now(), vy: 0, dy: baseY
+  };
+  document.addEventListener('pointermove', onMove, { passive: false });
+  document.addEventListener('pointerup', onEnd);
+  document.addEventListener('pointercancel', onEnd);
+}
+function onMove(e){
+  if (!drag || e.pointerId !== drag.id) return;
+  e.preventDefault();
+  const now = performance.now();
+  const dt = now - drag.lastT;
+  if (dt > 0){
+    const inst = (e.clientY - drag.lastY) / dt;
+    drag.vy = drag.vy * .7 + inst * .3;
+    drag.lastY = e.clientY;
+    drag.lastT = now;
+  }
+  const raw = drag.baseY + (e.clientY - drag.startY);
+  const y = raw >= 0 ? raw : Math.max(-14, raw * .16);
+  drag.dy = Math.max(0, y);
+  drag.sheet.style.transform = 'translate3d(' + drag.baseX.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0)';
+  drag.scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, y) / drag.height));
+}
+function onEnd(e){
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  detach();
+  try{ d.sheet.releasePointerCapture(d.id); }catch(_){}
+  const now = performance.now();
+  const idle = now - d.lastT;
+  const velocity = idle > 90 ? 0 : Math.max(0, d.vy);
+  const threshold = Math.max(64, Math.min(140, d.height * .28));
+  const shouldClose = e.type !== 'pointercancel' && (d.dy > threshold || (velocity > .55 && d.dy > 22));
+
+  d.scrim.classList.remove(SHEET_CLASS);
+  d.sheet.classList.remove(SHEET_CLASS);
+  if (shouldClose){
+    const dur = Math.round(Math.max(140, Math.min(200, 195 - Math.min(.8, velocity) * 60)));
+    d.sheet.style.transition = 'transform ' + dur + 'ms var(--ease-drawer), opacity 160ms var(--ease)';
+    void d.sheet.offsetHeight;
+    d.sheet.style.transform = 'translate3d(' + d.baseX.toFixed(2) + 'px,100%,0)';
+    d.sheet.style.opacity = '0';
+    d.scrim.style.transition = 'opacity ' + dur + 'ms var(--ease)';
+    d.scrim.style.opacity = '0';
+    if (window.__E62 && window.__E62.closeSwipe) window.__E62.closeSwipe(true);
+    return;
+  }
+  /* 未达阈值：从当前位移快速回弹，同时 scrim 回到全不透明 */
+  d.sheet.style.transition = 'transform 260ms var(--ease-drawer), opacity 180ms var(--ease)';
+  d.scrim.style.transition = 'opacity 220ms var(--ease)';
+  void d.sheet.offsetHeight;
+  d.sheet.style.transform = 'translate3d(' + d.baseX.toFixed(2) + 'px,0px,0)';
+  d.sheet.style.opacity = '1';
+  d.scrim.style.opacity = '1';
+  snapTimer = setTimeout(() => {
+    snapTimer = 0;
+    const { scrim, sheet } = sheetEls();
+    if (!scrim || !sheet || scrim.classList.contains('is-closing')) return;
+    sheet.style.transition = ''; sheet.style.transform = ''; sheet.style.opacity = '';
+    scrim.style.transition = ''; scrim.style.opacity = '';
+  }, 300);
+}
+document.addEventListener('pointerdown', onDown, { passive: false });
+
+window.__E126 = {
+  version: 'E126',
+  motionOff,
+  state: () => {
+    const { scrim, sheet } = sheetEls();
+    const live = sheet ? readTransform(sheet) : { x: 0, y: 0 };
+    return {
+      version: 'E126',
+      motionOff: motionOff(),
+      reducedTransparency: !!(window.matchMedia && window.matchMedia('(prefers-reduced-transparency: reduce)').matches),
+      sheet: {
+        present: !!scrim && !scrim.hidden,
+        closing: !!(scrim && scrim.classList.contains('is-closing')),
+        dragging: !!drag || !!(scrim && scrim.classList.contains(SHEET_CLASS)),
+        x: live.x, y: live.y
+      },
+      drawer: { dragging: !!(document.querySelector('#drawer.is-e48-dragging')) }
+    };
+  }
+};
+})();
 </script>
 <style id="e86-transfer-style">
 /* E86 · 传输中心 3.0：统一任务、实时吞吐、账户级策略与近 7 日统计 */
@@ -28975,6 +29193,89 @@ html.e125-view-up::view-transition-new(ledger-list){ animation: e125VtInUp 220ms
 :root[data-anim="off"].e125-view-down::view-transition-new(ledger-list),
 :root[data-anim="off"].e125-view-up::view-transition-old(ledger-list),
 :root[data-anim="off"].e125-view-up::view-transition-new(ledger-list){ animation: none !important; }
+</style>
+<style id="e126-motion-style">
+/* ============================================================
+   增强层 E126 · 可打断手势与性能收口（Emil / Apple fluid interfaces pass 3）
+   独立覆盖层：保留 E48/E62/E124/E125 的既有动画名与降级契约。
+   ============================================================ */
+
+/* ── 1. E62 快捷面板：keyframes → 可打断 transition；关闭时可穿透背景、可重新抓住 ── */
+#e62SwipeSheet{
+  opacity: 1;
+  transition: opacity 180ms var(--ease);
+}
+#e62SwipeSheet .e62-sheet{
+  animation: none !important;
+  transform: translate3d(0,0,0);
+  opacity: 1;
+  transition: transform 260ms var(--ease-drawer), opacity 180ms var(--ease);
+  touch-action: none;
+}
+@starting-style{
+  #e62SwipeSheet:not(.is-closing){ opacity: 0; }
+  #e62SwipeSheet:not(.is-closing) .e62-sheet{ transform: translate3d(0,28px,0); opacity: 0; }
+}
+#e62SwipeSheet.is-closing{ opacity: 0; pointer-events: none; }
+#e62SwipeSheet.is-closing .e62-sheet{
+  transform: translate3d(0,36px,0); opacity: 0;
+  pointer-events: auto;
+  transition-duration: 180ms, 140ms;
+}
+#e62SwipeSheet.is-closing .e62-sheet-acts{ pointer-events: none; }
+
+/* 拖动期间禁用 CSS transition，位移由 JS 直接写 transform；scrim 透明度由同一进度派生 */
+#e62SwipeSheet.is-e126-dragging,
+#e62SwipeSheet.is-e126-dragging .e62-sheet{ transition: none !important; }
+
+/* ── 2. 手势抓取区与按压反馈（pointer-down 即响应，100ms 按下 / 160ms 松开） ── */
+#e62SwipeSheet .e62-sheet-grip,
+#e62SwipeSheet .e62-sheet-name{ touch-action: none; cursor: grab; }
+#e62SwipeSheet.is-e126-dragging .e62-sheet-grip{ cursor: grabbing; }
+#e62SwipeSheet .e62-sheet-acts button{
+  transition: transform 160ms var(--ease), background-color 160ms var(--ease),
+              border-color 160ms var(--ease), color 160ms var(--ease), scale 160ms var(--ease);
+}
+#e62SwipeSheet .e62-sheet-acts button:active:not(:disabled){
+  transform: scale(.97);
+  transition-duration: 100ms;
+}
+
+/* ── 3. 降级：reduced-motion 只留短透明度过渡；data-anim=off 即时切换 ── */
+@media (prefers-reduced-motion: reduce){
+  #e62SwipeSheet, #e62SwipeSheet .e62-sheet{
+    transition: opacity 160ms linear !important;
+    transform: none !important;
+  }
+  @starting-style{
+    #e62SwipeSheet:not(.is-closing){ opacity: 0; }
+    #e62SwipeSheet:not(.is-closing) .e62-sheet{ opacity: 0; transform: none; }
+  }
+  #e62SwipeSheet.is-closing{ opacity: 0 !important; transform: none !important; }
+  #e62SwipeSheet.is-closing .e62-sheet{ opacity: 0 !important; transform: none !important; }
+  #e62SwipeSheet .e62-sheet-acts button:active{ transform: none !important; scale: 1 !important; }
+}
+:root[data-anim="off"] #e62SwipeSheet,
+:root[data-anim="off"] #e62SwipeSheet .e62-sheet{ transition: none !important; transform: none !important; }
+:root[data-anim="off"] #e62SwipeSheet.is-closing,
+:root[data-anim="off"] #e62SwipeSheet.is-closing .e62-sheet{ opacity: 0 !important; }
+:root[data-anim="off"] #e62SwipeSheet .e62-sheet-acts button{ transition: none !important; }
+:root[data-anim="off"] #e62SwipeSheet .e62-sheet-acts button:active{ transform: none !important; }
+
+/* ── 4. Apple 无障碍：减少透明/增强对比 ── */
+@media (prefers-reduced-transparency: reduce){
+  #e62SwipeSheet{
+    background: rgba(15, 13, 10, .76);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  #e62SwipeSheet .e62-sheet{
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more){
+  #e62SwipeSheet .e62-sheet{ border-color: var(--ink-2); box-shadow: none; }
+  #e62SwipeSheet .e62-sheet-acts button{ border-color: var(--ink-2); color: var(--ink); }
+}
 </style>
 <script id="ys-i18n-engine">
 /* ==== E60 bilingual engine: runtime DOM translator (zh <-> en) ==== */

@@ -1,12 +1,23 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E125 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E126 维护）
 
-> 本文件合并 E20 至 E125 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E126 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E126 · 可打断手势与性能/无障碍收口：抽屉居中基准、面板 1:1 下拉与关闭中重抓（2026-12-24）
+
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E126。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+
+- **背景与审计：** 用户勾选 `interrupt-ui` / `gestures` / `animate-expo` / `animation-performance` / `apple-design` / `animate` 六个技能；先读技能并审计 `index.html` / `landing.html`，`animate-expo` 为 React Native/Expo 专用、本项目为原生单文件 Web 不套用，其余五个落地。输出 `animation-plans/003-interruptible-gestures-and-performance.md`（interrupt-ui Where/Interrupted/Fix 表、手势状态机、animation-performance Finding 表、Before/After 审查表，Verdict: Approve）。
+- **E48 移动详情抽屉：** 修复拖动直接写 `translate3d(0,0,0)` 覆盖 CSS `translate(-50%,0)` 导致抽屉水平跳 195px 的根因；`currentPos()` 用 `DOMMatrixReadOnly` 读 presentation x/y，拖/回弹/关闭全程保留 `baseX`；引入 `settle` 会话 + `cancelSettle()` / `startSettle()`，关闭中再次抓住会取消旧 timer/listener、从当前 y 继续、回拉保持打开；结束清理 inline 后与 CSS 居中目标一致无跳动。
+- **E62 快捷面板：** `animation:none!important` + transition 260/180ms 入场（`@starting-style`）+ `is-closing` 退场，220ms 后 hidden 并清 inline；`window.__E62.resumeSwipe()` 可中断关闭；E126 IIFE 实现 1:1 下拉跟手（直接写 `transform`，不读布局属性）、scrim opacity 进度联动、上拉 rubber-band `-14px`（×.16）、90ms 速度窗口（`vy=.7*prev+.3*inst`）、关闭阈值 `max(64,min(140,h*.28))` 或 `vy>.55 && dy>22`（140–200ms 按速度）；关闭中 scrim `pointer-events:none` 背景可穿透，`.e62-sheet` 保持 `pointer-events:auto` 可重抓；按钮 `:active scale(.97)` 100ms 按下/160ms 松开；`touch-action:none`。
+- **降级与无障碍：** E62 reduced-motion 仅 160ms 线性 opacity 且关闭即时 hidden，`data-anim=off` 0s/无 transform/即时关闭；官网新增 `prefers-reduced-transparency: reduce`（header 实色纸面、去 backdrop）、`prefers-contrast: more`（header 底边、`.f-card:not(.ink)` 加强、`.f-card.ink` 保留亮边）、reduced-motion header 无过渡；E126 覆盖层无 `transition: all`、无新增外链或库。
+- **新增 E126 自测：** `tests/e126-interruptible-motion-check.py`（5/5 组）：A 静态契约（样式零外链、inline script 仍 52 且可编译、无 `transition: all`、无障碍规则）；B 移动抽屉（1:1 跟手/无 x 跳动、关闭中 25ms 重抓不跳 0、420ms 旧 timer 不抢关、回拉恢复）；C 快捷面板（transition 驱动、1:1 40px+scrim 联动、按钮 .97、快甩关闭 closing 穿透、关闭中重抓、220ms hidden 清 inline）；D reduced-motion/data-anim=off 与官网 CDP 模拟 reduced transparency + contrast + reduced-motion；E 零 console error/pageerror/外部请求。连续 **5/5**；回归 E48 **15/15**、E125 **4/4**、E124 **4/4**。
+- **验证边界：** 本地 headless Chromium 与计算样式/内联脚本编译为实测；中端手机 120Hz 真机帧时序与触控手感未录屏，属【不确定】可选差距；不改后端、不改 DOM 结构。
 
 ## E125 · 动效连续性增强：Toast 过渡化、视图方向过渡、侧栏标记与官网节奏收紧（2026-12-24）
 
-> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E125。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E126。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
 
 - **背景与审计：** 在 E124 基础上按 `ask-emil` → `improve-animations` / `find-animation-opportunities` / `choreograph` / `review-animations` 做第二轮打磨，输出 `animation-plans/002-state-continuity-and-interruptible-feedback.md`（6 项发现、5 条拒绝项，Verdict: Approve），不改 E124 已拒绝项。
 - **主应用 E125：** Toast 从 `toastIn/toastOut` keyframes 改为 CSS `transition` + `@starting-style`（200ms/220ms 入场，`is-out` 160ms 同侧缩短退出，可中断重定向；reduced-motion 仅保留 160ms opacity）；修正 E124 `rowIn` 的 `animation-fill-mode: both` 在动画结束后以 `transform:none` 压住 `.tile:hover`/`:active` 的问题（改 `backwards`，恢复卡片 hover 抬升）；包装 `goView` 按侧栏顺序设置 `e125-view-down/up`，旧视图 130ms、新视图 220ms 纵向方向 View Transition，并清除残留 `e124-nav-*`；通用列表过渡收紧为 130/220ms；侧栏激活标记改常驻 `::before` 并做 180ms/160ms 连续过渡；粗指针网格 `:active` `scale(.985)`/100ms、行按下背景 `--paper-3`；`prefers-reduced-motion` 与 `data-anim=off` 关闭位移与 View Transition。
@@ -16,7 +27,7 @@
 
 ## E124 · UI 动效全面升级：Emil 动效审计、编排、触感与无障碍门控（2026-12-23）
 
-> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E125。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E126。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
 
 - **背景与审计：** 按 `ask-emil` 路由到 `improve-animations` / `find-animation-opportunities` / `choreograph` / `review-animations`，对主应用 `index.html` 与官网 `landing.html` 做只读审计，输出 `animation-plans/README.md`（8 项发现、4 条采纳机会、4 条拒绝项）与 `animation-plans/001-motion-choreography-and-tactility.md`（自包含计划 + Before/After 审查表与 Verdict: Approve）。采用独立覆盖层，不改既有 E48/E55/E56/E57/E68/E83 动画名与降级契约，不新增依赖或外链，不改后端。
 - **主应用 E124 动效层：** 列表/网格 `rowIn` 保持名称、时长由 500ms 收紧到 `240ms var(--ease)`；首屏首波（1500ms 窗口）由 JS 给条目加 `e124-item-enter` 并覆写模板 inline `animation-delay`，前 8 项按 `0/30/55/75/90/105/120/130ms` 非均匀错峰、其余 130ms；搜索浮层 `e124PopIn` `180ms var(--ease)` 从 `top right` 以 `scale(.96)+translateY(-4px)` 展开；右键菜单 `transform-origin` 按钳制后的 `left/top` 计算点击点相对坐标；桌面抽屉改为 `transform var(--dur-sheet) var(--ease-drawer), opacity 200ms var(--ease)`，≤940px 侧栏同曲线、遮罩常驻 `opacity 200ms` 收放；`.btn/.pill/.chip/.avatar/.crumbs button/.ctx button/.search-pop .sp-item` 等统一 `scale:.97` 按压，按下 100ms / 松开 160ms（不覆盖既有定位 transform）；目录 View Transition 区分 `html.e124-nav-fwd/back`，新视图分别从右/左 `14px` 进入、旧视图 `8px` 退出，旧 `140ms` 新 `240ms var(--ease)`，方向类保留 1600ms 覆盖异步加载；`@media (hover:none),(pointer:coarse)` 清零所有 hover 位移/旋转/扫光，reduced-motion 与 `data-anim=off` 禁用新动效并保留可用性。
@@ -26,7 +37,7 @@
 
 ## E123 · 隔离文件缩略图写入、搜索与新建分享拦截：thumb PUT、search 与 POST /shares 统一 409 FILE_QUARANTINED（2026-12-23）
 
-> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E125。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E126。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
 
 - **问题与根因：** ① `PUT /files/:id/thumb` 只检查属主与回收站，文件隔离后仍可写入 `.thumb`、改 `hasThumb` 并 bump `_rev`（E100 写入保护与 E117 隔离清缩略图遗漏的写路径）。② `GET /search` 只过滤属主与回收站，隔离文件仍可按名称/路径/正文命中返回；`/search/stats` 的 `eligibleTextFiles` 仍计入隔离文件，搜索索引同步 `doSyncSearchIndex` 对隔离文件仍尝试读取 blob（改名失败残留在原路径时会把隔离内容重新写入索引）。③ `POST /shares` 只过滤属主与回收站，隔离文件或含隔离子项的文件夹仍可新建/更新进分享，访客侧只能得到 409 或静默跳过，创建侧应直接拒绝。
 - **修复：** ① thumb PUT 在回收站检查后增加 `rec.quarantine` 检查返回 409 `FILE_QUARANTINED`。② `/search` 结果循环跳过 `it.quarantine`（含 `includeTrashed=1`）；`doSyncSearchIndex` 对隔离文件跳过并删除已有索引条目；`/search/stats` 的 eligible 计数排除隔离文件；诊断隔离成功后若属主已有搜索索引文件，立即 `syncSearchIndex(o)` 清理。③ `POST /shares` 在 ids 过滤后用 `treeHasQuarantine(id, ownerId)` 检查选中项，命中返回 409 `FILE_QUARANTINED`，不创建也不更新已有分享。
@@ -36,7 +47,7 @@
 
 ## E122 · 隔离文件预览与历史版本内容拦截：preview、versions content 与 versions diff 返回 409 FILE_QUARANTINED（2026-12-23）
 
-> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E125。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
+> 版本说明：`v2.0.0 最终版` 仍是 E88 发布打包名，并不意味着功能冻结；当前源码维护到 E126。以下测试均为项目自测，**不是第三方审计、渗透测试报告或生产认证**。
 
 - **问题与根因：** ① `/files/:id/preview` 只检查属主与回收站，未检查 `quarantine`，隔离后返回 200 空文本或指向 409 内容的 `contentUrl`，而不是明确的 409 `FILE_QUARANTINED`。② `/files/:id/versions/:vid/content` 只检查属主/回收站与版本文件存在性，文件被隔离后仍可直接下载隔离前的历史版本字节（GET/HEAD 均 200）。③ `/files/:id/versions/diff` 同样未检查隔离，两个历史版本之间仍可返回 diff 文本；隔离本应阻断文件内容的所有读取路径，与 E120/E121 下载、ZIP 隔离语义不一致。
 - **修复：** 在 `/files/:id/preview`、`/files/:id/versions/diff`、`/files/:id/versions/:vid/content`（GET/HEAD）入口统一检查 `quarantine`，命中返回 409 `{error:'文件已被隔离，请从备份恢复后再使用', code:'FILE_QUARANTINED'}`；版本列表元数据接口保持可读但只返回元数据，版本恢复保持既有 409，不删除历史版本数据，便于备份恢复后继续查阅。
