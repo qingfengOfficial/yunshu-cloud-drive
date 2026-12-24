@@ -4,6 +4,8 @@
 |---|---|
 | [配置指南](配置指南.md) | **配置项总表**、配置文件位置、双版本推荐配置、环境变量覆盖、反向代理/Passkey/邮件注意事项 |
 | [部署指南](部署指南.md) | 源码包目录速览、本机启动、systemd/supervisor、Nginx HTTPS、备份与排障 |
+| [Configuration Guide (English)](en/CONFIGURATION.md) | English configuration reference |
+| [Deployment Guide (English)](en/DEPLOYMENT.md) | English deployment guide |
 | [部署样例（docs/deploy）](deploy/README.md) | Nginx、systemd、supervisor 占位示例 |
 | [双版本说明](../双版本说明.md)（[English](../双版本说明.en.md)） | 账户空间版与公共投递版的边界、启动与数据守护 |
 | [双版本部署（README-双版本）](../README-双版本.md)（[English](../README-双版本.en.md)） | 双版本部署与功能差异 |

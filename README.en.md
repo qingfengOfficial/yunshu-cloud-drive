@@ -90,7 +90,7 @@ Default URLs:
 - Account Workspace Edition: `http://127.0.0.1:8088/` (landing page at `/landing.html`)
 - Public Delivery Edition: `http://127.0.0.1:8089/` (landing page at `/landing.html`)
 
-The admin username is `admin`; the access token is generated on first start and written into the config file. After first login, configure members/quotas, email verification codes, Turnstile, announcements, diagnostics, and trash retention in the admin console. The GitHub repository also keeps `一键部署.sh` / `一键部署-手机.sh` and the `账户空间版/` / `公共投递版/` per-edition directories; the current final source package includes the root `start-*.sh` / `ensure-up.sh` scripts only.
+The admin username is `admin`; the access token is generated on first start and written into the config file. After first login, configure members/quotas, email verification codes, Turnstile, announcements, diagnostics, and trash retention in the admin console. The GitHub repository also keeps `一键部署.sh` / `一键部署-手机.sh` and the `账户空间版/` / `公共投递版/` per-edition directories; both the repository and the final source package include the one-click scripts and per-edition directories alongside the root `start-*.sh` / `ensure-up.sh` scripts.
 
 ## Device Platforms
 
@@ -157,9 +157,9 @@ The admin username is `admin`; the access token is generated on first start and 
 
 ## Documentation
 
-- [Configuration Guide (Chinese)](docs/配置指南.md)
-- [Deployment Guide (Chinese)](docs/部署指南.md)
-- [Documentation Index (Chinese)](docs/README.md)
+- [Configuration Guide](docs/en/CONFIGURATION.md)（[中文](docs/配置指南.md)）
+- [Deployment Guide](docs/en/DEPLOYMENT.md)（[中文](docs/部署指南.md)）
+- [Documentation Index (Chinese/English)](docs/README.md)
 - [Dual-Edition Deployment](README-双版本.en.md)
 - [Dual-Edition Notes](双版本说明.en.md)
 - [Final Release Notes (PDF)](docs/云枢网盘-v2.0.0-最终版发布说明.pdf)
