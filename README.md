@@ -69,6 +69,8 @@
 
 ### 从仓库根目录直接运行（当前源码推荐）
 
+> 从源码包首次运行时，先把 `config.example.account.json` 复制为 `config.json`、`config.example.public.json` 复制为 `config.public.json`（仓库根目录已带脱敏后的同名配置，可跳过）。完整字段见 [配置指南](docs/配置指南.md)，systemd/supervisor/Nginx 示例见 [部署指南](docs/部署指南.md)。
+
 ```bash
 # 账户空间版（默认 8088，配置文件 config.json，数据目录 ./data）
 bash start-account.sh
@@ -155,6 +157,9 @@ bash ensure-up.sh
 
 ## 文档
 
+- [配置指南](docs/配置指南.md)
+- [部署指南](docs/部署指南.md)
+- [文档索引](docs/README.md)
 - [双版本部署说明](README-双版本.md)
 - [最终版发布说明（PDF）](docs/云枢网盘-v2.0.0-最终版发布说明.pdf)
 - [v2.0.0 发布说明](docs/RELEASE_v2.0.0.md)

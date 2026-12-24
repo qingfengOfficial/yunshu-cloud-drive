@@ -1,0 +1,21 @@
+[Unit]
+Description=Yunshu Drive - Account Edition (port 8088)
+After=network.target
+
+[Service]
+Type=simple
+User=yunshu
+Group=yunshu
+WorkingDirectory=/opt/yunshu
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/env bash /opt/yunshu/start-account.sh
+Restart=on-failure
+RestartSec=3
+# 如用非 root 端口可去掉这些限制；持久目录按实际路径修改
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/yunshu/data /opt/yunshu/logs
+
+[Install]
+WantedBy=multi-user.target

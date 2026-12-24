@@ -1,0 +1,20 @@
+[Unit]
+Description=Yunshu Drive - Public Edition (port 8089)
+After=network.target
+
+[Service]
+Type=simple
+User=yunshu
+Group=yunshu
+WorkingDirectory=/opt/yunshu
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/env bash /opt/yunshu/start-public.sh
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/yunshu/data-public /opt/yunshu/logs
+
+[Install]
+WantedBy=multi-user.target

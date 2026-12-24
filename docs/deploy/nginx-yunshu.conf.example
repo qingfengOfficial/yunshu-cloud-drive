@@ -1,0 +1,84 @@
+# 云枢网盘 Nginx HTTPS 反向代理样例（占位符，请替换域名、证书路径与端口）
+# 账户版 8088 → https://drive.example.com
+# 公共版 8089 → https://share.example.com
+# 使用前确认 config.json / config.public.json 中 host 为 127.0.0.1、injectToken 为 false。
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name drive.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name drive.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/drive.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/drive.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+
+    # 大文件上传/下载：关闭请求体大小限制与代理缓冲
+    client_max_body_size 0;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_connect_timeout 30s;
+
+    location / {
+        proxy_pass http://127.0.0.1:8088;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name share.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name share.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/share.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/share.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+
+    client_max_body_size 0;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_connect_timeout 30s;
+
+    location / {
+        proxy_pass http://127.0.0.1:8089;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+}
+
+# 提示：
+# 1. 若代理保留内部 Host 转发（未设置 Host $host），请在对应版本的 config.json 设置：
+#      "trustedOrigins": ["https://drive.example.com"]
+# 2. Passkey 需要 HTTPS，并在 config.json 设置：
+#      "webauthnRpId": "drive.example.com",
+#      "webauthnOrigins": ["https://drive.example.com"]
+# 3. 公网部署务必设置 "injectToken": false，并把 "origin" 设为页面公网来源。
+# 4. 不要将 8088/8089 直接暴露公网；仅监听 127.0.0.1 并由 Nginx 反代。

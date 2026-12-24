@@ -1,0 +1,17 @@
+# 云枢网盘文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [配置指南](配置指南.md) | **配置项总表**、配置文件位置、双版本推荐配置、环境变量覆盖、反向代理/Passkey/邮件注意事项 |
+| [部署指南](部署指南.md) | 源码包目录速览、本机启动、systemd/supervisor、Nginx HTTPS、备份与排障 |
+| [部署样例（docs/deploy）](deploy/README.md) | Nginx、systemd、supervisor 占位示例 |
+| [双版本说明](../双版本说明.md)（[English](../双版本说明.en.md)） | 账户空间版与公共投递版的边界、启动与数据守护 |
+| [双版本部署（README-双版本）](../README-双版本.md)（[English](../README-双版本.en.md)） | 双版本部署与功能差异 |
+| [邮件验证码配置](../邮件验证码配置.md)（[English](../邮件验证码配置.en.md)） | Resend、Turnstile 与管理员后台配置说明 |
+| [v2.0.0 最终版发布说明](RELEASE_v2.0.0.md)（[English](en/RELEASE_v2.0.0.md)） | 最终版范围、验收边界 |
+| [最终版发布说明 PDF](云枢网盘-v2.0.0-最终版发布说明.pdf) | 可直接分发的发布说明 |
+| [结构治理评估](REFACTOR_ASSESSMENT.md) | 架构与治理评估 |
+| [动效审计计划](../animation-plans/README.md) | E124–E126 动效/手势审计与审查记录（开发参考） |
+| [项目自测目录](../tests/) | 验收与回归脚本（部署可忽略；测试数字为项目自测，非第三方审计） |
+
+源码包首次运行：把根目录 `config.example.account.json` 复制为 `config.json`、`config.example.public.json` 复制为 `config.public.json`，然后运行 `start-account.sh` / `start-public.sh`；详见 [部署指南](部署指南.md) 与 [配置指南](配置指南.md)。

@@ -69,6 +69,8 @@ The two editions must use different `dataDir` values.
 
 ### Run Directly from the Repository Root (recommended for current source)
 
+> When starting from the source package for the first time, copy `config.example.account.json` to `config.json` and `config.example.public.json` to `config.public.json` (the repository root already ships sanitized files with these names, so you can skip this step). See the [Configuration Guide](docs/配置指南.md) for all fields and the [Deployment Guide](docs/部署指南.md) for systemd/supervisor/Nginx examples.
+
 ```bash
 # Account Workspace Edition (default 8088, config.json, data directory ./data)
 bash start-account.sh
@@ -155,6 +157,9 @@ The admin username is `admin`; the access token is generated on first start and 
 
 ## Documentation
 
+- [Configuration Guide (Chinese)](docs/配置指南.md)
+- [Deployment Guide (Chinese)](docs/部署指南.md)
+- [Documentation Index (Chinese)](docs/README.md)
 - [Dual-Edition Deployment](README-双版本.en.md)
 - [Dual-Edition Notes](双版本说明.en.md)
 - [Final Release Notes (PDF)](docs/云枢网盘-v2.0.0-最终版发布说明.pdf)
