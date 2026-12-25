@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E131 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E132 maintenance)
 
-> This file combines stage announcements from E20 through E131. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E132. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E132 · MCP enhancements: external resource/prompt browsing and recent call history (2026-12-26)
+
+> A maintenance enhancement on **v2.1.0 Star Bridge** (feature baseline remains E130; RELEASE metadata unchanged). All tests below are author self-tests, **not a third-party security audit**.
+
+- **Call history:** every external MCP tool call (ok, tool `isError`, upstream failure, allowlist block `MCP_TOOL_NOT_ALLOWED`, disabled block `MCP_SERVER_DISABLED`) writes a summary into the server's `recentCalls`, keeping the latest 20 entries (`at`, `tool`, `ok`, `ms`, `code`, `error`) newest-first; call arguments and result bodies are never stored, and editing/toggling a server preserves the history.
+- **APIs:** each `GET /mcp-servers` item includes `recentCalls`; `POST /mcp-servers/:id/call` parses the tool name first, records disabled/allowlist blocks, then executes and records an ok/failure summary before replying.
+- **MCP Access panel:** server cards add Resource / Prompt / Recent calls buttons; the resource panel fetches live `resources/list` and reads one resource (text or binary placeholder), the prompt panel fetches live `prompts/list` and gets messages with JSON arguments, and the recent-calls panel shows tool/ok/ms/error summary; the server list refreshes after a tool call; `window.__E130.version` becomes `E132`.
+- **Tests:** adds `tests/e132-mcp-browse-check.py` 4/4 and `tests/e132-mcp-ui-check.py` 6/6; regressions E130 10/10 + 6/6, E131 5/5 + 5/5, E96 5/5 and E88 4/4.
+- **Limits:** history stores summaries only, not full arguments or results; external resource/prompt content is still not persisted in Yunshu storage; `recentCalls` is capped at 20 entries with older ones dropped.
 
 ## E131 · MCP enhancements: resource templates / completion / external resources & prompts / allowlist / disable & edit (2026-12-26)
 

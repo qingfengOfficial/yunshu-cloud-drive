@@ -1,11 +1,11 @@
-# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 增强）
+# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 增强）
 
 - 发布日期：2026-12-26
-- 功能基线：E130（E131 为同版本维护增强）
+- 功能基线：E130（E131、E132 为同版本维护增强）
 - 源码包：`yunshu-drive-v2.1.0-<sha8>.zip`（构建后生成，见 `docs/releases/`）
 - 发布元数据（`/health` → `release`）：`{"name":"Yunshu Drive","edition":"Final","version":"2.1.0","baseline":"E130","codename":"星桥","releasedAt":"2026-12-26"}`
 
-## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131）
+## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132）
 
 **云枢作为 MCP 服务端**
 
@@ -31,11 +31,18 @@
 - **测试：** 新增 `tests/e131-mcp-enhance-check.py` 5/5、`tests/e131-mcp-ui-check.py` 5/5；回归 E130 10/10、E130 UI 6/6、E96 5/5、E88 4/4。
 - **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E131。
 
+### E132 维护增强（同日）
+
+- **调用历史：** 外部工具调用（成功/工具 `isError`/上游异常/白名单拦截/停用拦截）在服务器记录 `recentCalls` 中保留最近 20 条摘要（时间、工具名、`ok`、`ms`、错误码/摘要，最新在前，不保存参数与结果正文）；编辑/停用保留历史。
+- **网页「MCP 接入」：** 卡片新增「资源 N」「提示词 N」「最近调用 N」；可浏览并读取外部资源、浏览提示词并带 JSON 参数获取消息、查看最近调用表格；调用工具后自动刷新服务器列表。
+- **测试：** 新增 `tests/e132-mcp-browse-check.py` 4/4、`tests/e132-mcp-ui-check.py` 6/6；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E96 5/5、E88 4/4。
+- **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E132。
+
 ## 同时包含的既有维护
 
 - E128：分享复制只写入纯链接，兼容旧剪贴板尾随“提取码”文本。
 - E129：WorkBuddy 托管域名入口 `?sharecode=` 保留与缺失提示。
-- E130/E131 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
+- E130/E131/E132 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
 
 ## 升级与兼容
 

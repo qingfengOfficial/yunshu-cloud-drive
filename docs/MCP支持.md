@@ -1,6 +1,6 @@
-# 云枢网盘 MCP 支持指南（E130 + E131 增强）
+# 云枢网盘 MCP 支持指南（E130 + E131 + E132 增强）
 
-> 适用版本：v2.1.0 星桥版（源码维护到 E131）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
+> 适用版本：v2.1.0 星桥版（源码维护到 E132）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
 
 ## 一、两种方向
 
@@ -112,6 +112,7 @@ node mcp.js --config /path/to/config.json
 - 管理外部 MCP 服务器（`/mcp-servers`、`/mcp-tools` 及资源/提示词接口）仅管理员可用；stdio 配置可以启动本机命令，请只配置可信服务器。
 - E131：每台外部服务器可配置 `allowedTools` 白名单（空数组=全部）；`/mcp-tools`、`/mcp-tools/resources`、`/mcp-tools/prompts` 只聚合启用中的服务器；调用不在白名单内的工具返回 `403 MCP_TOOL_NOT_ALLOWED`，停用服务器调用返回 `409 MCP_SERVER_DISABLED`。
 - 外部 MCP 配置保存在 `data/db.json` 的 `mcpServers` 字段（按账户归属存储），HTTP 请求头与 stdio 环境变量可能包含令牌，请注意备份文件权限（默认 `0600`）。
+- E132：每次外部工具调用（成功、工具返回 `isError`、上游异常、白名单拦截、停用拦截）都会在该服务器记录的 `recentCalls` 中保留最近 20 条摘要（时间、工具名、是否成功、耗时 ms、错误码/错误摘要）；**不保存调用参数与结果正文**，编辑/停用服务器不会清空记录。
 - 公共投递版不开放 MCP 端点与面板。
 
 ### 5. 限制与说明
@@ -121,10 +122,11 @@ node mcp.js --config /path/to/config.json
 - HTTP 端点不提供独立 SSE 推送流（`GET /mcp` 返回 405），但接受并返回标准 JSON-RPC；只支持 Streamable HTTP（旧版 SSE 传输的 `/sse` + message URL 模式不支持）。
 - stdout MCP 桥接按行 JSON-RPC 通信；每次外部 MCP 测试/调用使用一次性连接，不常驻子进程。
 - E131 资源/提示词代理仅转发列出与读取，不把外部资源缓存进云枢数据库；`resources/subscribe`、sampling、elicitation 等扩展未实现。
+- E132 外部资源/提示词默认从实时接口读取（`GET /mcp-servers/:id/resources|prompts`），读取内容只在网页临时展示，不写入数据库；最近调用历史仅保存摘要且上限 20 条。
 
 ## 三、云枢作为 MCP 客户端（接入外部 MCP 工具）
 
-入口：登录后左侧导航 **「MCP 接入」**（E130，E131 增强）。管理员可见完整功能。
+入口：登录后左侧导航 **「MCP 接入」**（E130，E131/E132 增强）。管理员可见完整功能。
 
 ### 1. 网页面板
 
@@ -134,6 +136,7 @@ node mcp.js --config /path/to/config.json
 4. 点击「调用工具」，下拉只列出白名单允许的工具（服务器停用时按钮不可用），填写 JSON 参数并执行。
 5. 每台服务器支持「编辑」（回填表单、保存后自动重测，不产生重复项）与「停用/启用」（E131）。
 6. 也可以通过「导入 mcpServers JSON」粘贴 Claude/Cursor 风格配置批量导入（同名跳过、非法条目计数，保留 `allowedTools`）。
+7. E132：服务器卡片在资源/提示词计数非零时显示「资源 N」「提示词 N」按钮，点击即可浏览外部资源并「读取」内容（展示文本或二进制占位），或浏览外部提示词、填写 JSON 参数「获取提示词」并查看返回消息；有调用记录时显示「最近调用 N」，可展开查看最近 20 次工具调用的工具名、成功/失败、耗时与错误摘要。
 
 ### 2. 支持的外部传输
 
@@ -147,7 +150,7 @@ node mcp.js --config /path/to/config.json
 | `GET /mcp/info` | 服务端端点信息、协议版本、工具清单与 stdio 提示（需登录） |
 | `POST /mcp` | MCP JSON-RPC Streamable HTTP 端点（需令牌/应用密码/会话） |
 | `DELETE /mcp` | 结束会话（返回 204） |
-| `GET /mcp-servers` | 列出已配置的外部 MCP 服务器（管理员） |
+| `GET /mcp-servers` | 列出已配置的外部 MCP 服务器（管理员；E132 起每项包含 `recentCalls` 最近调用摘要） |
 | `POST /mcp-servers` | 新增或更新（带 `id`）外部 MCP 服务器（管理员；支持 `allowedTools` 白名单） |
 | `PATCH /mcp-servers/:id` | `{enabled:true|false}` 停用/启用外部 MCP 服务器（管理员，E131） |
 | `POST /mcp-servers/import` | 导入 `mcpServers` 风格 JSON（管理员） |
@@ -156,7 +159,7 @@ node mcp.js --config /path/to/config.json
 | `GET /mcp-servers/:id/tools` | 实时拉取工具列表（管理员） |
 | `GET /mcp-servers/:id/resources` / `POST /mcp-servers/:id/resources/read` | 列出/读取外部 MCP 资源（管理员，E131） |
 | `GET /mcp-servers/:id/prompts` / `POST /mcp-servers/:id/prompts/get` | 列出/获取外部 MCP 提示词（管理员，E131） |
-| `POST /mcp-servers/:id/call` | `{tool, arguments}` 调用外部工具（管理员） |
+| `POST /mcp-servers/:id/call` | `{tool, arguments}` 调用外部工具（管理员；E132 记录 `recentCalls`，成功/失败/拦截均记录） |
 | `GET /mcp-tools` | 聚合所有启用服务器中白名单允许的工具清单（管理员） |
 | `GET /mcp-tools/resources` / `GET /mcp-tools/prompts` | 聚合所有启用服务器的资源/提示词（可用 `?server_id=` 过滤，管理员，E131） |
 
@@ -167,6 +170,7 @@ node mcp.js --config /path/to/config.json
 - **外部 MCP 测试失败**：先看面板上的错误信息；HTTP 检查 URL、网络可达性与请求头（如 Authorization）；stdio 检查 `command` 是否在服务进程 PATH 中、参数与环境变量是否正确、子进程是否输出日志到 stderr。
 - **工具调用提示「工具未在允许列表中」**：编辑该服务器清空白名单，或把工具名加入「允许调用的工具」后保存重测；停用状态需先启用。
 - **资源/提示词计数为 0**：外部服务器 `initialize` 时未声明 `resources`/`prompts` 能力，或对应方法返回错误；工具不受影响。
+- **最近调用里出现失败但工具本身正常**：卡片会区分「失败」行与错误摘要；`MCP_TOOL_NOT_ALLOWED` 表示白名单拦截，`MCP_SERVER_DISABLED` 表示服务器已停用，`MCP_TOOL_ERROR` 表示外部工具返回了 `isError`，`MCP_CALL_FAILED` 表示网络/协议错误。
 - **管理工具调用返回 403**：使用了应用专用密码或普通成员会话；改用管理员访问令牌或管理员会话。
 - **写入超限**：单次写入 ≤ 16 MiB；大文件使用网页/REST 分片上传。
 
@@ -177,4 +181,6 @@ node mcp.js --config /path/to/config.json
 - `python3 tests/e130-mcp-ui-check.py`：Playwright 验证导航入口、弹窗渲染与复制、添加/测试/调用/导入/删除外部 MCP、390×844 移动端布局与 0 控制台报错。
 - `python3 tests/e131-mcp-enhance-check.py`（E131）：5/5 组，覆盖版本 2.1.0/33 工具、资源模板/folder/completion、分页工具与注解、外部资源/提示词读取与聚合、MCP 代理工具、白名单/停用/编辑、viewer 403。
 - `python3 tests/e131-mcp-ui-check.py`（E131）：Playwright 5/5 组，覆盖白名单与能力计数、编辑回填/改名不重复、停用/启用、调用下拉过滤与移动端布局。
+- `python3 tests/e132-mcp-browse-check.py`（E132）：4/4 组，覆盖资源/提示词实时列表与读取、调用历史（成功/工具错误/白名单拦截/停用拦截、编辑保留、20 条上限且最新在前）。
+- `python3 tests/e132-mcp-ui-check.py`（E132）：Playwright 6/6 组，覆盖卡片「最近调用」、浏览资源并读取、提示词带 JSON 参数获取、调用历史面板、390×844 移动端与 0 控制台报错。
 - 以上均为**项目自测**，不是第三方安全审计或生产认证；外部 MCP 服务器的兼容性取决于对方实现（仅覆盖 Streamable HTTP 与按行 JSON-RPC 的 stdio）。

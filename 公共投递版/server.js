@@ -4827,6 +4827,7 @@ function mcpServerView(rec){
     toolCount: Array.isArray(rec.tools) ? rec.tools.length : 0, tools: Array.isArray(rec.tools) ? rec.tools : [],
     capabilities: rec.capabilities || {}, resources: Array.isArray(rec.resources) ? rec.resources : [], prompts: Array.isArray(rec.prompts) ? rec.prompts : [],
     resourceCount: Array.isArray(rec.resources) ? rec.resources.length : 0, promptCount: Array.isArray(rec.prompts) ? rec.prompts.length : 0,
+    recentCalls: Array.isArray(rec.recentCalls) ? rec.recentCalls : [],
     protocolVersion: rec.protocolVersion || '', serverInfo: rec.serverInfo || {},
   };
 }
@@ -4841,6 +4842,11 @@ function makeMcpLoopbackApi(req){
   if (req.headers.authorization) headers.Authorization = req.headers.authorization;
   if (req.headers.cookie) headers.Cookie = req.headers.cookie;
   return mcpCore.createFetchApi({ baseUrl: base, headers, token: '' });
+}
+function mcpRecordCall(rec, entry){
+  if (!Array.isArray(rec.recentCalls)) rec.recentCalls = [];
+  rec.recentCalls.unshift(Object.assign({ at: new Date().toISOString() }, entry));
+  if (rec.recentCalls.length > 20) rec.recentCalls.length = 20;
 }
 async function handleMcpClientRoutes(req, res, p, u, ownerId){
   if (req._principal.role !== 'admin') return send(res, 403, { error:'administrator role required' });
@@ -4888,11 +4894,11 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     if (!rec){
       if (list.some(x => x && x.name === norm.name)) return send(res, 409, { error: '已存在同名 MCP 服务器：' + norm.name });
       rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now }, norm, {
-        updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [],
+        updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], recentCalls: [],
       });
       list.push(rec);
     } else {
-      Object.assign(rec, norm, { updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [] });
+      Object.assign(rec, norm, { updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], recentCalls: rec.recentCalls || [] });
     }
     save();
     auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_SAVE', path: '/mcp-servers', status: 200, target: rec.name, transport: rec.transport });
@@ -4907,7 +4913,7 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     for (const it of items){
       if (it.error){ errors.push({ name: it.name, error: it.error }); continue; }
       if (list.some(x => x && x.name === it.name)){ skipped.push(it.name); continue; }
-      const rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now, updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [] }, it);
+      const rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now, updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], recentCalls: [] }, it);
       list.push(rec); added.push(it.name);
     }
     if (added.length){ save(); auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_IMPORT', path: '/mcp-servers/import', status: 200, target: added.join(',') }); }
@@ -4982,25 +4988,38 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
   }
   if (p[0] === 'mcp-servers' && p[1] && p.length === 3 && p[2] === 'call' && req.method === 'POST'){
     const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });
-    if (rec.enabled === false) return send(res, 409, { error: 'MCP 服务器已停用：' + rec.name, code: 'MCP_SERVER_DISABLED' });
     let r; try { r = JSON.parse((await body(req, 256 * 1024)).toString('utf8')) || {}; } catch (e) { return send(res, e && e.code === 413 ? 413 : 400, { error: '请求格式无效' }); }
     if (!r.tool || typeof r.tool !== 'string') return send(res, 400, { error: '缺少 tool 名称' });
-    if (!mcpClient.toolAllowed(rec, r.tool)) {
-      auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 403, target: rec.name + ':' + r.tool, error: 'tool not allowed' });
-      return send(res, 403, { error: '工具未在允许列表中：' + r.tool, code: 'MCP_TOOL_NOT_ALLOWED' });
+    const toolName = r.tool;
+    if (rec.enabled === false) {
+      mcpRecordCall(rec, { tool: toolName, ok: false, ms: 0, code: 'MCP_SERVER_DISABLED', error: '服务器已停用' });
+      save();
+      auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 409, target: rec.name + ':' + toolName, error: 'server disabled' });
+      return send(res, 409, { error: 'MCP 服务器已停用：' + rec.name, code: 'MCP_SERVER_DISABLED' });
+    }
+    if (!mcpClient.toolAllowed(rec, toolName)) {
+      mcpRecordCall(rec, { tool: toolName, ok: false, ms: 0, code: 'MCP_TOOL_NOT_ALLOWED', error: '工具未在允许列表中' });
+      save();
+      auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 403, target: rec.name + ':' + toolName, error: 'tool not allowed' });
+      return send(res, 403, { error: '工具未在允许列表中：' + toolName, code: 'MCP_TOOL_NOT_ALLOWED' });
     }
     const args = (r.arguments && typeof r.arguments === 'object' && !Array.isArray(r.arguments)) ? r.arguments : {};
+    const started = Date.now();
     try {
-      const out = await mcpClient.callServerTool(mcpConnConfig(rec), r.tool, args);
+      const out = await mcpClient.callServerTool(mcpConnConfig(rec), toolName, args);
+      const ms = Date.now() - started;
       rec.lastStatus = out.ok ? 'ok' : 'error'; rec.lastError = out.ok ? '' : '工具返回 isError'; rec.lastCheckedAt = new Date().toISOString();
+      mcpRecordCall(rec, Object.assign({ tool: toolName, ok: !!out.ok, ms }, out.ok ? {} : { code: 'MCP_TOOL_ERROR', error: '工具返回 isError' }));
       save();
-      auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 200, target: rec.name + ':' + r.tool });
+      auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 200, target: rec.name + ':' + toolName });
       return send(res, 200, { ok: out.ok, result: out.result });
     } catch (e) {
       const msg = String((e && e.message) || e);
+      const ms = Date.now() - started;
       rec.lastStatus = 'error'; rec.lastError = msg; rec.lastCheckedAt = new Date().toISOString();
+      mcpRecordCall(rec, { tool: toolName, ok: false, ms, code: 'MCP_CALL_FAILED', error: msg.slice(0, 200) });
       save();
-      auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 502, target: rec.name + ':' + r.tool, error: msg.slice(0, 200) });
+      auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 502, target: rec.name + ':' + toolName, error: msg.slice(0, 200) });
       return send(res, 502, { error: msg });
     }
   }

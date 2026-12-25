@@ -1,11 +1,11 @@
-# Yunshu Drive MCP Support (E130 + E131 enhancements)
+# Yunshu Drive MCP Support (E130 + E131 + E132 enhancements)
 
-> Applies to v2.1.0 Star Bridge source maintenance through E131. Zero new dependencies: Node.js ≥ 18 only. Implementation lives in `mcp.js` and `mcp-client.js`.
+> Applies to v2.1.0 Star Bridge source maintenance through E132. Zero new dependencies: Node.js ≥ 18 only. Implementation lives in `mcp.js` and `mcp-client.js`.
 
 ## Two directions
 
 - **Yunshu as an MCP server**: external AI clients connect over **Streamable HTTP** (`POST /mcp`) or the **stdio bridge** (`node mcp.js --url <url> --token <token>`). Tools cover files (list/get/search/read/write/versions/move/rename/star/trash/restore/delete), shares (create/list/get/delete), local AI search/ask/summary, admin stats/users/audit, downloads, and proxying to external MCP tools, resources and prompts (33 tools total). Resources `yunshu://file/<id>`, `yunshu://folder/<id>` (E131, `root` for the root folder), resource templates, prompts `summarize_file` / `find_file` / `share_file`, and `completion/complete` (file ids by id/name prefix, `days` for `share_file`) are also exposed.
-- **Yunshu as an MCP client**: administrators configure external HTTP or stdio MCP servers under **MCP Access** in the sidebar (or `/mcp-servers` APIs), test them, cache tool/resource/prompt lists, call tools, edit or enable/disable servers, set an `allowedTools` allowlist (empty = all), and import Claude/Cursor-style `mcpServers` JSON.
+- **Yunshu as an MCP client**: administrators configure external HTTP or stdio MCP servers under **MCP Access** in the sidebar (or `/mcp-servers` APIs), test them, cache tool/resource/prompt lists, call tools, edit or enable/disable servers, set an `allowedTools` allowlist (empty = all), and import Claude/Cursor-style `mcpServers` JSON. Since E132 the panel can also browse and read external resources, browse prompts and fetch them with JSON arguments, and inspect the latest 20 tool calls (tool, ok/failed, ms, error summary; arguments and result bodies are not stored).
 
 ## HTTP MCP endpoint
 
@@ -51,7 +51,7 @@ Environment variables `YUNSHU_URL`, `YUNSHU_TOKEN`, `YUNSHU_CONFIG` are supporte
 | Method & path | Purpose |
 |---|---|
 | `GET /mcp/info` | Server endpoint, protocol versions, tool descriptors, stdio hint |
-| `GET/POST /mcp-servers` | List or create/update external MCP servers (supports `allowedTools`) |
+| `GET/POST /mcp-servers` | List or create/update external MCP servers (supports `allowedTools`; list items include `recentCalls` since E132) |
 | `PATCH /mcp-servers/:id` | `{enabled:true|false}` to enable/disable a server (E131) |
 | `POST /mcp-servers/import` | Import `mcpServers` JSON |
 | `DELETE /mcp-servers/:id` | Remove a server |
@@ -59,7 +59,7 @@ Environment variables `YUNSHU_URL`, `YUNSHU_TOKEN`, `YUNSHU_CONFIG` are supporte
 | `GET /mcp-servers/:id/tools` | Fetch tools without saving |
 | `GET /mcp-servers/:id/resources`, `POST /mcp-servers/:id/resources/read` | List/read external resources (E131) |
 | `GET /mcp-servers/:id/prompts`, `POST /mcp-servers/:id/prompts/get` | List/get external prompts (E131) |
-| `POST /mcp-servers/:id/call` | Call `{tool, arguments}` |
+| `POST /mcp-servers/:id/call` | Call `{tool, arguments}`; records `recentCalls` for ok/error/blocked/disabled attempts (E132) |
 | `GET /mcp-tools` | Aggregate allowlisted tools from enabled servers |
 | `GET /mcp-tools/resources`, `GET /mcp-tools/prompts` | Aggregate resources/prompts from enabled servers (optional `server_id`, E131) |
 
@@ -70,4 +70,5 @@ Calling a tool outside `allowedTools` returns `403 MCP_TOOL_NOT_ALLOWED`; callin
 - `yunshu_write_file`: up to ~16 MiB per call; larger files should use the regular chunked upload API/UI.
 - `yunshu_read_file`: default 256 KiB, adjustable up to 4 MiB; binary content returned as base64.
 - `GET /mcp` does not offer a standalone SSE stream; legacy SSE-only MCP transport is not supported.
-- Tests: `python3 tests/e130-mcp-check.py`, `python3 tests/e130-mcp-ui-check.py`, `python3 tests/e131-mcp-enhance-check.py`, `python3 tests/e131-mcp-ui-check.py` (author self-tests, not a third-party audit). See the Chinese guide `docs/MCP支持.md` for the full tool table and security notes.
+- Tests: `python3 tests/e130-mcp-check.py`, `python3 tests/e130-mcp-ui-check.py`, `python3 tests/e131-mcp-enhance-check.py`, `python3 tests/e131-mcp-ui-check.py`, `python3 tests/e132-mcp-browse-check.py`, `python3 tests/e132-mcp-ui-check.py` (author self-tests, not a third-party audit). See the Chinese guide `docs/MCP支持.md` for the full tool table and security notes.
+- E132 call history: `recentCalls` keeps at most 20 summaries per server (tool, ok, ms, code, error, at) in `data/db.json`; call arguments and result bodies are never stored, and editing/toggling a server preserves the history.
