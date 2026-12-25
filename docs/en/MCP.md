@@ -1,6 +1,6 @@
-# Yunshu Drive MCP Support (E130 + E131 + E132 + E133 enhancements)
+# Yunshu Drive MCP Support (E130 + E131 + E132 + E133 + E134 enhancements)
 
-> Applies to v2.1.0 Star Bridge source maintenance through E133. Zero new dependencies: Node.js ≥ 18 only. Implementation lives in `mcp.js` and `mcp-client.js`.
+> Applies to v2.1.0 Star Bridge source maintenance through E134. Zero new dependencies: Node.js ≥ 18 only. Implementation lives in `mcp.js` and `mcp-client.js`.
 
 ## Two directions
 
@@ -73,6 +73,7 @@ Calling a tool outside `allowedTools` returns `403 MCP_TOOL_NOT_ALLOWED`; callin
 - `yunshu_write_file`: up to ~16 MiB per call; larger files should use the regular chunked upload API/UI.
 - `yunshu_read_file`: default 256 KiB, adjustable up to 4 MiB; binary content returned as base64.
 - `GET /mcp` does not offer a standalone SSE stream; legacy SSE-only MCP transport is not supported.
-- Tests: `python3 tests/e130-mcp-check.py`, `python3 tests/e130-mcp-ui-check.py`, `python3 tests/e131-mcp-enhance-check.py`, `python3 tests/e131-mcp-ui-check.py`, `python3 tests/e132-mcp-browse-check.py`, `python3 tests/e132-mcp-ui-check.py`, `python3 tests/e133-mcp-allowlist-check.py`, `python3 tests/e133-mcp-ui-check.py` (author self-tests, not a third-party audit). See the Chinese guide `docs/MCP支持.md` for the full tool table and security notes.
+- Tests: `python3 tests/e130-mcp-check.py`, `python3 tests/e130-mcp-ui-check.py`, `python3 tests/e131-mcp-enhance-check.py`, `python3 tests/e131-mcp-ui-check.py`, `python3 tests/e132-mcp-browse-check.py`, `python3 tests/e132-mcp-ui-check.py`, `python3 tests/e133-mcp-allowlist-check.py`, `python3 tests/e133-mcp-ui-check.py`, `python3 tests/e134-mcp-ui-check.py` (author self-tests, not a third-party audit). See the Chinese guide `docs/MCP支持.md` for the full tool table and security notes.
 - E133 allowlists: `allowedResources` entries match an exact resource URI unless they end with `*` (prefix match); `allowedPrompts` matches exact prompt names; both are normalized to unique entries (max 200) and preserved on edit/import. Resource templates are structural hints only and do not grant read access; resource completion is not proxied.
+- E134 UI only: the MCP Access panel is polished following design skills (brand header, sticky section jump bar, card hierarchy, visible-labeled form, inset inspect/call panels, press/reduced-motion fallbacks, mobile bottom sheet). No MCP API, allowlist semantics or data format changed; `window.__E130.version` is `E134`.
 - E132 call history: `recentCalls` keeps at most 20 summaries per server (tool, ok, ms, code, error, at) in `data/db.json`; call arguments and result bodies are never stored, and editing/toggling a server preserves the history.

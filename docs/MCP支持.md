@@ -1,6 +1,6 @@
-# 云枢网盘 MCP 支持指南（E130 + E131 + E132 + E133 增强）
+# 云枢网盘 MCP 支持指南（E130 + E131 + E132 + E133 + E134 增强）
 
-> 适用版本：v2.1.0 星桥版（源码维护到 E133）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
+> 适用版本：v2.1.0 星桥版（源码维护到 E134）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
 
 ## 一、两种方向
 
@@ -125,10 +125,11 @@ node mcp.js --config /path/to/config.json
 - E131 资源/提示词代理仅转发列出与读取，不把外部资源缓存进云枢数据库；`resources/subscribe`、sampling、elicitation 等扩展未实现。
 - E132 外部资源/提示词默认从实时接口读取（`GET /mcp-servers/:id/resources|prompts`），读取内容只在网页临时展示，不写入数据库；最近调用历史仅保存摘要且上限 20 条。
 - E133 外部资源模板通过 `resources/templates/list` 读取，仅作为结构提示，不展开模板读取任意资源；提示词参数补全通过 `completion/complete` 代理（`ref/prompt` + 单个 `argument`），不代理资源补全；白名单只匹配名称/URI 字符串，不做内容级检查。
+- E134 仅增强「MCP 接入」面板的视觉与交互（品牌头、粘性分区跳转、卡片层级、可见标签表单、内嵌检查/调用面板、按压与 reduced-motion 降级、移动端底部弹层），不改变任何 MCP 接口、白名单语义或数据格式；`window.__E130.version` 为 `E134`。
 
 ## 三、云枢作为 MCP 客户端（接入外部 MCP 工具）
 
-入口：登录后左侧导航 **「MCP 接入」**（E130，E131/E132/E133 增强）。管理员可见完整功能。
+入口：登录后左侧导航 **「MCP 接入」**（E130，E131/E132/E133 功能增强，E134 UI 设计增强）。管理员可见完整功能。
 
 ### 1. 网页面板
 
@@ -140,6 +141,7 @@ node mcp.js --config /path/to/config.json
 6. 也可以通过「导入 mcpServers JSON」粘贴 Claude/Cursor 风格配置批量导入（同名跳过、非法条目计数，保留 `allowedTools`）。
 7. E132：服务器卡片在资源/提示词计数非零时显示「资源 N」「提示词 N」按钮，点击即可浏览外部资源并「读取」内容（展示文本或二进制占位），或浏览外部提示词、填写 JSON 参数「获取提示词」并查看返回消息；有调用记录时显示「最近调用 N」，可展开查看最近 20 次工具调用的工具名、成功/失败、耗时与错误摘要。
 8. E133：资源浏览面板同时展示外部服务器声明的「资源模板」（`uriTemplate`、名称、说明、MIME）；服务器卡片附加显示「资源白名单 N」「提示词白名单 N」；表单支持编辑回填资源/提示词白名单，保存重测后列表过滤结果同步更新。
+9. E134：弹窗顶部新增粘性分区跳转条（「云枢服务端 / 外部工具」计数、已连接/已停用概览，随滚动联动），服务器卡片按「头像 + 名称/状态 + 统计胶囊 + 操作分组」组织，表单每个输入框带可见标签并分组权限白名单，资源/提示词/调用历史/工具调用面板为内嵌卡片；移动端为带拖拽把手的底部弹层。面板正文支持内部滚动（长表单不再被裁剪），「添加服务器」会自动滚动到表单并聚焦名称输入框。
 
 ### 2. 支持的外部传输
 
@@ -193,4 +195,5 @@ node mcp.js --config /path/to/config.json
 - `python3 tests/e132-mcp-ui-check.py`（E132）：Playwright 6/6 组，覆盖卡片「最近调用」、浏览资源并读取、提示词带 JSON 参数获取、调用历史面板、390×844 移动端与 0 控制台报错。
 - `python3 tests/e133-mcp-allowlist-check.py`（E133）：5/5 组，覆盖资源模板缓存、资源/提示词白名单过滤与 403、提示词参数补全、聚合 blocked、编辑/导入规范化、停用 409。
 - `python3 tests/e133-mcp-ui-check.py`（E133）：Playwright 6/6 组，覆盖资源/提示词白名单表单与计数、资源模板展示、过滤后的浏览/读取/获取、编辑回填切换、390×844 与 0 console/page error。
+- `python3 tests/e134-mcp-ui-check.py`（E134）：Playwright 8/8 组，覆盖设计 Token（按压、hover 媒体查询、reduced-motion、focus-visible、无 transition:all）、品牌头与粘性分区跳转/键盘顺序、可见标签表单与卡片统计、检查面板、调用与最近调用、reduced-motion 上下文、390×844 移动端、0 console/page error；截图输出到 `.tasks/e134-mcp/`。
 - 以上均为**项目自测**，不是第三方安全审计或生产认证；外部 MCP 服务器的兼容性取决于对方实现（仅覆盖 Streamable HTTP 与按行 JSON-RPC 的 stdio）。

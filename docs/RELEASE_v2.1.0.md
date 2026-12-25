@@ -1,11 +1,11 @@
-# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 增强）
+# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 + E134 增强）
 
 - 发布日期：2026-12-26
-- 功能基线：E130（E131、E132、E133 为同版本维护增强）
+- 功能基线：E130（E131、E132、E133、E134 为同版本维护增强）
 - 源码包：`yunshu-drive-v2.1.0-<sha8>.zip`（构建后生成，见 `docs/releases/`）
 - 发布元数据（`/health` → `release`）：`{"name":"Yunshu Drive","edition":"Final","version":"2.1.0","baseline":"E130","codename":"星桥","releasedAt":"2026-12-26"}`
 
-## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133）
+## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133/E134）
 
 **云枢作为 MCP 服务端**
 
@@ -45,11 +45,18 @@
 - **测试：** 新增 `tests/e133-mcp-allowlist-check.py` 5/5、`tests/e133-mcp-ui-check.py` 6/6；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E132 4/4 + 6/6、E96 5/5、E88 4/4。
 - **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E133。
 
+### E134 维护增强（同日）
+
+- **UI 设计增强：** 按 `doubao-ui-design` / `frontend-design` / `emil-design-eng` 技能重构「MCP 接入」面板视觉与交互：品牌标与宋体标题层级、粘性分区跳转条（计数/已连接概览/滚动联动）、服务器卡片头像与统计胶囊、主操作/查看分组、可见标签表单与白名单分组、内嵌检查/调用面板、状态提示条、按钮 `scale(.97)` 按压与 `ease-out`、仅 hover 设备 hover、`:focus-visible`、`prefers-reduced-motion`、移动端底部弹层拖拽把手与触控高度。
+- **修复：** `.e130-body` 网格子项 `overflow:hidden` 导致长表单裁剪无法滚动；改为 `min-height:0` + `align-content:start` + `grid-auto-rows:max-content` 并移除分区 `overflow:hidden`，面板恢复内部滚动；「添加服务器」滚动避让粘性条并聚焦名称输入框。
+- **测试：** 新增 `tests/e134-mcp-ui-check.py` 8/8；E131/E132/E133 UI 版本断言接受 E134；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E132 4/4 + 6/6、E133 5/5 + 6/6、E96 5/5、E88 4/4。
+- **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E134。
+
 ## 同时包含的既有维护
 
 - E128：分享复制只写入纯链接，兼容旧剪贴板尾随“提取码”文本。
 - E129：WorkBuddy 托管域名入口 `?sharecode=` 保留与缺失提示。
-- E130–E133 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
+- E130–E134 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
 
 ## 升级与兼容
 
@@ -62,6 +69,7 @@
 - `node --check server.js && node --check mcp.js && node --check mcp-client.js`
 - `python3 tests/e130-mcp-check.py`：10/10 组通过（HTTP MCP 协议、文件/分享/回收站、管理员与逃生舱边界、会话 CSRF、只读应用令牌、stdio 桥接、外部 HTTP/stdio 客户端、鉴权）。
 - `python3 tests/e130-mcp-ui-check.py`：6/6 组通过（面板渲染/复制、外部 HTTP MCP 添加测试调用、导入删除、390×844 布局、0 console/page error）。
+- `python3 tests/e134-mcp-ui-check.py`：8/8 组通过（设计 Token、分区跳转、表单标签/卡片、资源与提示词检查、调用与历史、reduced-motion、390×844 布局、0 console/page error）。
 - 回归：E128 5/5、E129 5/5；完整套件见 CI 与 `tests/`。
 
 ## 边界与已知限制

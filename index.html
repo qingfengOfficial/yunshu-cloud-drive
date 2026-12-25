@@ -29587,6 +29587,165 @@ html.e125-view-up::view-transition-new(ledger-list){ animation: e125VtInUp 220ms
 @media (prefers-reduced-motion: reduce){ .e130-card{ animation:none; } }
 :root[data-anim="off"] .e130-card{ animation:none; }
 </style>
+<style id="e134-mcp-style">
+.e130-card{ --ease-out:cubic-bezier(.23,1,.32,1); width:min(940px,96vw); max-height:min(90vh,900px); border-radius:18px; box-shadow:0 30px 90px -30px rgba(20,14,8,.72), 0 1px 0 rgba(255,255,255,.5) inset; animation:e134CardIn .24s var(--ease-out); }
+.e130-scrim{ animation:e134ScrimIn .18s ease-out; }
+@keyframes e134ScrimIn{ from{ opacity:0; } }
+@keyframes e134CardIn{ from{ opacity:0; transform:translateY(12px) scale(.975); } }
+.e130-head{ padding:15px 22px 13px; align-items:center; background:color-mix(in oklab, var(--paper) 88%, var(--paper-3)); }
+.e134-brand{ display:flex; align-items:center; gap:11px; min-width:0; }
+.e134-brandmark{ width:38px; height:38px; flex:none; border-radius:11px; display:grid; place-items:center; color:var(--paper); background:var(--seal); box-shadow:0 8px 18px -10px color-mix(in oklab, var(--seal) 80%, transparent); }
+.e134-brandmark svg{ width:20px; height:20px; }
+.e134-headtext{ min-width:0; }
+.e130-head small{ font-size:10.5px; letter-spacing:.08em; }
+.e130-head h2{ font-size:23px; line-height:1.15; margin-top:3px; }
+.e130-headacts{ gap:7px; }
+.e130-close{ width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center; background:var(--paper); transition:background-color 160ms ease, border-color 160ms ease, transform 160ms var(--ease-out); }
+.e134-refresh{ display:inline-flex; align-items:center; gap:5px; min-height:34px; background:var(--paper); }
+.e130-body{ padding:14px 24px 20px; gap:16px; min-height:0; flex:1 1 auto; overscroll-behavior:contain; align-content:start; grid-auto-rows:max-content; }
+.e134-jumpbar{ position:sticky; top:-14px; z-index:6; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; margin:-14px 0 -2px; background:color-mix(in oklab, var(--paper) 92%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border-bottom:1px solid var(--rule); }
+.e134-jumps{ display:inline-flex; gap:3px; padding:3px; border:1px solid var(--rule); border-radius:11px; background:var(--paper-2); }
+.e134-jump{ appearance:none; border:0; background:transparent; color:var(--ink-2); height:28px; padding:0 11px; border-radius:8px; display:inline-flex; align-items:center; gap:6px; font:inherit; font-size:12px; cursor:pointer; transition:background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms var(--ease-out); }
+.e134-jump em{ font-style:normal; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:10px; line-height:1; padding:3px 6px; border-radius:999px; background:color-mix(in oklab, var(--paper-3) 80%, var(--paper)); color:var(--ink-3); }
+.e134-jump.on{ background:var(--paper); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(20,14,8,.08), 0 0 0 1px var(--rule); }
+.e134-jump.on em{ background:color-mix(in oklab, var(--seal) 12%, var(--paper)); color:var(--seal-deep); }
+.e134-jumpmeta{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.e134-pill{ font-size:10.5px; color:var(--ink-3); padding:2px 8px; border-radius:999px; border:1px solid var(--rule); background:var(--paper-2); white-space:nowrap; }
+.e134-pill.ok{ color:#2f6646; border-color:color-mix(in oklab, #3c7a57 24%, var(--rule)); background:color-mix(in oklab, #3c7a57 8%, var(--paper)); }
+.e134-section{ padding:0; overflow:visible; border-radius:14px; gap:0; border-color:var(--rule-2); box-shadow:0 1px 2px rgba(20,14,8,.03); }
+.e134-sectionhead{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 15px 12px; border-bottom:1px solid var(--rule); border-radius:13px 13px 0 0; background:color-mix(in oklab, var(--paper) 58%, var(--paper-2)); }
+.e134-secheadmain{ display:flex; align-items:center; gap:10px; min-width:0; }
+.e134-sectile{ width:32px; height:32px; flex:none; display:grid; place-items:center; border-radius:9px; color:var(--seal-deep); background:var(--paper); border:1px solid var(--rule); box-shadow:0 1px 2px rgba(20,14,8,.04); }
+.e134-sectile svg{ width:17px; height:17px; }
+.e134-sectionhead h3{ margin:0; font-family:var(--serif, "Songti SC", serif); font-size:16px; font-weight:600; letter-spacing:.01em; display:block; }
+.e134-secsub{ margin:2px 0 0; font-size:11.5px; color:var(--ink-3); line-height:1.35; }
+.e134-secbody{ padding:12px 15px 15px; display:grid; gap:10px; }
+.e134-endpoint{ display:grid; gap:8px; padding:10px 11px; border:1px solid var(--rule); border-radius:11px; background:var(--paper); }
+.e134-endpoint .e130-code{ border:0; background:var(--paper-2); padding:6px 8px; font-size:12px; }
+.e134-copyrow{ gap:6px; }
+.e134-section .e130-details{ border:1px dashed var(--rule-2); border-radius:10px; padding:9px 10px; }
+.e130-details summary{ display:flex; align-items:center; gap:6px; list-style:none; font-size:12px; color:var(--ink-2); }
+.e130-details summary::-webkit-details-marker{ display:none; }
+.e134-sumchev{ display:inline-flex; color:var(--ink-3); transition:transform 160ms var(--ease-out); }
+.e130-details[open] .e134-sumchev{ transform:rotate(90deg); }
+.e134-authnote{ padding:0 2px; font-size:11.5px; }
+#e130Notice{ margin:0; padding:8px 11px; display:flex; align-items:center; gap:7px; border-radius:10px; border:1px solid var(--rule); font-size:11.5px; line-height:1.4; background:var(--paper-2); color:var(--ink-2); }
+#e130Notice::before{ content:""; width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; opacity:.85; }
+#e130Notice.e130-ok{ color:#2f6646; background:color-mix(in oklab, #3c7a57 8%, var(--paper)); border-color:color-mix(in oklab, #3c7a57 24%, var(--rule)); }
+#e130Notice.e130-err{ color:#8a2f22; background:color-mix(in oklab, #9b3d2e 7%, var(--paper)); border-color:color-mix(in oklab, #9b3d2e 26%, var(--rule)); }
+.e130-toolgrid{ gap:7px; max-height:230px; padding-right:2px; }
+.e130-tool{ border-radius:9px; padding:7px 9px; transition:border-color 140ms ease, background-color 140ms ease; }
+.e130-btn{ height:30px; min-height:30px; padding:0 10px; display:inline-flex; align-items:center; justify-content:center; gap:5px; border-radius:9px; background:var(--paper); font-size:12px; line-height:1; transition:transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
+.e130-btn svg{ width:13px; height:13px; flex:none; opacity:.82; }
+.e130-btn.primary{ background:var(--seal); border-color:var(--seal); color:var(--paper); font-weight:600; box-shadow:0 5px 12px -7px color-mix(in oklab, var(--seal) 78%, transparent); }
+.e130-btn.danger{ color:#9b3d2e; border-color:color-mix(in oklab, #9b3d2e 24%, var(--rule-2)); background:color-mix(in oklab, #9b3d2e 4%, var(--paper)); }
+.e130-btn:active:not(:disabled){ transform:scale(.97); }
+.e130-btn:focus-visible,.e134-jump:focus-visible,.e130-close:focus-visible,.e130-details summary:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.e130-input,.e130-select,.e130-textarea{ min-height:34px; border-radius:9px; padding:7px 10px; transition:border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease; }
+.e130-input:focus-visible,.e130-select:focus-visible,.e130-textarea:focus-visible{ outline:none; border-color:var(--seal); box-shadow:0 0 0 3px color-mix(in oklab, var(--seal) 14%, transparent); }
+.e130-textarea{ font-size:11.5px; }
+.e134-server{ padding:13px 14px; gap:10px; border-radius:13px; border-color:var(--rule-2); box-shadow:0 1px 0 rgba(20,14,8,.03); transition:border-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease; }
+.e134-server.is-off{ background:color-mix(in oklab, var(--paper-2) 55%, var(--paper)); opacity:.86; }
+.e134-shead{ display:flex; align-items:flex-start; gap:10px; }
+.e134-avatar{ width:34px; height:34px; flex:none; border-radius:10px; display:grid; place-items:center; background:var(--paper-2); border:1px solid var(--rule); color:var(--seal-deep); font-family:var(--serif, "Songti SC", serif); font-size:15px; font-weight:600; }
+.e134-sidentity{ flex:1; min-width:0; display:grid; gap:4px; }
+.e134-sidentity .e130-serverhead{ gap:6px; }
+.e134-sidentity .e130-serverhead b{ font-size:14px; line-height:1.25; overflow-wrap:anywhere; }
+.e134-stats{ display:flex; flex-wrap:wrap; gap:5px; }
+.e134-stat{ font-size:10.5px; line-height:1.4; color:var(--ink-3); padding:2px 7px; border:1px solid var(--rule); border-radius:999px; background:var(--paper-2); white-space:nowrap; }
+.e134-stat.allow{ color:var(--seal-deep); border-color:color-mix(in oklab, var(--seal) 24%, var(--rule)); background:color-mix(in oklab, var(--seal) 4%, var(--paper)); }
+.e134-server .e130-servermeta code{ padding:6px 8px; border-radius:7px; font-size:11px; }
+.e134-actions{ display:grid; gap:8px; padding-top:9px; border-top:1px dashed var(--rule-2); }
+.e134-actions-main{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.e134-actions-inspect{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding-top:1px; }
+.e134-actionlabel{ font-size:10.5px; color:var(--ink-3); margin-right:1px; }
+.e134-inspectbtn{ height:28px; min-height:28px; font-size:11.5px; background:transparent; border-color:var(--rule); }
+.e134-inspectbtn.on{ background:color-mix(in oklab, var(--seal) 7%, var(--paper)); border-color:color-mix(in oklab, var(--seal) 38%, var(--rule)); color:var(--seal-deep); font-weight:600; }
+.e132-inspect,.e130-call{ border:1px solid var(--rule); border-top:1px solid var(--rule); border-radius:11px; background:var(--paper-2); padding:11px 12px; gap:9px; }
+.e134-insethead{ padding-bottom:2px; }
+.e134-insethead h3{ font-size:12.5px; font-weight:600; gap:6px; }
+.e134-insethead h3 svg{ color:var(--seal-deep); }
+.e134-insetclose{ height:26px; min-height:26px; padding:0 8px; font-size:11px; background:transparent; border-color:transparent; color:var(--ink-3); }
+.e132-item{ padding:9px 10px; border-radius:10px; background:var(--paper); align-items:center; }
+.e132-item code{ font-size:10.5px; color:var(--ink-2); }
+.e132-item .e130-btn{ height:28px; min-height:28px; font-size:11.5px; }
+.e130-result{ background:var(--paper); border-radius:9px; max-height:220px; }
+.e132-calls{ font-size:11.5px; }
+.e132-calls th{ font-size:10.5px; font-weight:500; color:var(--ink-3); padding:6px 7px; }
+.e132-calls td{ padding:6px 7px; }
+.e132-calls tbody tr:hover{ background:color-mix(in oklab, var(--paper) 55%, transparent); }
+.e132-ok,.e132-err{ font-weight:600; }
+.e134-formwrap{ margin-top:2px; }
+.e134-form{ border-top:1px solid var(--rule); padding-top:13px; gap:10px; }
+.e134-formhead{ display:flex; align-items:flex-end; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.e134-formhead h3{ margin:0; font-family:var(--serif, "Songti SC", serif); font-size:15px; font-weight:600; }
+.e134-formsub{ margin:3px 0 0; font-size:11.5px; color:var(--ink-3); line-height:1.45; }
+.e134-field{ display:grid; gap:4px; min-width:0; }
+.e134-field > span{ font-size:11px; color:var(--ink-3); line-height:1.35; }
+.e134-field .e130-input,.e134-field .e130-select,.e134-field .e130-textarea{ width:100%; }
+.e134-formrow{ display:grid; grid-template-columns:minmax(0,1.7fr) minmax(110px,.72fr) minmax(106px,.6fr); gap:8px; }
+.e134-formgrid{ display:grid; gap:8px; }
+.e134-allowgrid{ display:grid; gap:8px; padding:10px 11px; border:1px solid var(--rule); border-radius:11px; background:color-mix(in oklab, var(--paper-2) 55%, var(--paper)); }
+.e134-subhead{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.e134-subhead b{ font-size:11.5px; font-weight:600; color:var(--ink-2); }
+.e134-subhead span{ font-size:10.5px; color:var(--ink-3); }
+.e134-formactions{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.e130-foot{ text-align:center; padding:9px 22px; background:color-mix(in oklab, var(--paper) 86%, var(--paper-2)); }
+@media (hover:hover) and (pointer:fine){
+  .e130-btn:hover:not(:disabled){ background:var(--paper-3); border-color:color-mix(in oklab, var(--ink-2) 18%, var(--rule-2)); }
+  .e130-btn.primary:hover:not(:disabled){ background:var(--seal-deep); border-color:var(--seal-deep); }
+  .e130-btn.danger:hover:not(:disabled){ background:color-mix(in oklab, #9b3d2e 9%, var(--paper)); border-color:color-mix(in oklab, #9b3d2e 40%, var(--rule-2)); }
+  .e134-jump:hover:not(.on){ color:var(--ink); background:color-mix(in oklab, var(--paper) 55%, transparent); }
+  .e134-server:not(.is-off):hover{ border-color:color-mix(in oklab, var(--seal) 30%, var(--rule-2)); box-shadow:0 12px 26px -20px rgba(20,14,8,.55); }
+  .e130-tool:hover{ border-color:color-mix(in oklab, var(--seal) 28%, var(--rule)); background:var(--paper-2); }
+  .e130-close:hover{ background:var(--paper-3); border-color:var(--rule-2); }
+  .e134-inspectbtn:hover:not(:disabled),.e134-insetclose:hover:not(:disabled){ background:var(--paper-2); border-color:var(--rule); }
+}
+@media (max-width:640px){
+  .e130-scrim{ padding:0; align-items:flex-end; }
+  .e130-card{ width:100vw; max-height:92dvh; border-radius:20px 20px 0 0; animation-name:e134SheetIn; }
+  @keyframes e134SheetIn{ from{ opacity:.55; transform:translateY(30px); } }
+  .e130-head{ position:relative; padding:18px 16px 11px; }
+  .e130-head::before{ content:""; position:absolute; top:7px; left:50%; transform:translateX(-50%); width:36px; height:4px; border-radius:999px; background:var(--rule-2); }
+  .e134-brandmark{ width:33px; height:33px; border-radius:9px; }
+  .e130-head h2{ font-size:20px; }
+  .e130-close,.e134-refresh{ min-height:36px; }
+  .e130-body{ padding:10px 14px 16px; gap:13px; }
+  .e134-jumpbar{ top:-10px; margin:-10px -2px -2px; padding:8px 2px; gap:6px; }
+  .e134-jumps{ width:100%; }
+  .e134-jump{ flex:1; justify-content:center; height:34px; }
+  .e134-jumpmeta{ display:none; }
+  .e134-sectionhead{ padding:11px 12px 10px; }
+  .e134-secbody{ padding:11px 12px 13px; }
+  .e134-sectile{ width:29px; height:29px; }
+  .e134-sectionhead h3{ font-size:15px; }
+  .e134-secsub{ font-size:11px; }
+  .e134-shead{ gap:8px; }
+  .e134-avatar{ width:30px; height:30px; border-radius:9px; font-size:14px; }
+  .e134-server{ padding:11px 12px; }
+  .e130-btn{ min-height:34px; height:34px; }
+  .e134-inspectbtn,.e132-item .e130-btn,.e134-insetclose{ min-height:32px; height:32px; }
+  .e134-actions-main .e130-btn{ flex:1 1 auto; }
+  .e134-formrow{ grid-template-columns:1fr; }
+  .e134-allowgrid{ padding:9px 10px; }
+  .e132-item{ flex-direction:column; align-items:stretch; }
+  .e132-item > .e130-btn{ align-self:flex-start; }
+  .e134-tablewrap{ overflow-x:auto; margin:0 -2px; }
+  .e132-calls{ min-width:360px; }
+  .e130-foot{ padding:7px 16px 9px; }
+}
+@media (prefers-reduced-motion: reduce){
+  .e130-card,.e130-scrim{ animation:none; }
+  .e130-btn,.e134-jump,.e130-close,.e130-tool,.e134-server,.e134-sumchev{ transition:none; }
+  .e130-btn:active:not(:disabled){ transform:none; }
+}
+:root[data-anim="off"] .e130-card,:root[data-anim="off"] .e130-scrim{ animation:none; }
+:root[data-anim="off"] .e130-btn,:root[data-anim="off"] .e134-jump{ transition:none; }
+.e130-close .e134-ico{ width:15px; height:15px; }
+.e134-sectiontools{ display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+.e134-addbtn{ height:28px; min-height:28px; font-size:11.5px; }
+@media (max-width:640px){ .e134-sectionhead{ flex-wrap:wrap; gap:8px; } .e134-sectiontools{ width:100%; justify-content:space-between; } .e134-addbtn{ min-height:32px; height:32px; } }
+</style>
 <script id="e130-mcp-script">
 (function(){
 'use strict';
@@ -29621,16 +29780,43 @@ const T = {
   allowedPromptsLabel:['允许获取的提示词名称（逗号分隔；留空=全部）','Allowed prompt names (comma separated; empty = all)'],
   resAllowShort:['资源白名单 @0','Resource allowlist @0'], promptAllowShort:['提示词白名单 @0','Prompt allowlist @0'],
   templatesTitle:['资源模板','Resource templates'],
+  jumpServer:['云枢服务端','Yunshu server'], jumpClient:['外部工具','External tools'], jumpNav:['面板分区','Panel sections'],
+  connectedN:['@0 已连接','@0 connected'], disabledN:['@0 已停用','@0 disabled'],
+  serverSub:['Streamable HTTP · stdio 桥接','Streamable HTTP · stdio bridge'], clientSubhead:['连接、调用与资源浏览','Connections, calls & resources'],
+  addBtn:['添加服务器','Add server'], inspectLabel:['查看','Inspect'], callDetail:['详情','Details'],
+  allowGroup:['权限白名单（可选）','Optional allowlists'], allowGroupHint:['留空表示全部允许；多个值用逗号或换行分隔。','Empty allows all; separate values with commas or newlines.'],
+  formSub:['填写连接信息并测试可用性；白名单留空表示全部允许。','Fill in connection details and test; empty allowlists allow all.'],
+  fieldUrl:['端点 URL','Endpoint URL'], fieldHeaders:['请求头 JSON','Headers JSON'], fieldCommand:['启动命令','Command'], fieldArgs:['参数','Arguments'], fieldEnv:['环境变量 JSON','Environment JSON'],
   resShort:['资源 @0','Resources @0'], promptShort:['提示词 @0','Prompts @0'], noToolsAllowed:['没有允许调用的工具','No allowed tools'],
   inspectRes:['资源 @0','Resources @0'], inspectPrompts:['提示词 @0','Prompts @0'], recentCalls:['最近调用 @0','Recent calls @0'],
   callsTitle:['最近工具调用','Recent tool calls'], noCalls:['还没有调用记录','No calls yet'], callSuccess:['成功','ok'], callFailed2:['失败','failed'], closed:['收起','Close'],
   loadRes:['正在读取资源清单…','Loading resources…'], loadPrompts:['正在读取提示词清单…','Loading prompts…'], resEmpty:['服务器没有暴露资源','No resources exposed'], promptEmpty:['服务器没有暴露提示词','No prompts exposed'],
   readRes:['读取','Read'], readResBusy:['读取中…','Reading…'], promptArgs:['提示词参数 JSON','Prompt arguments JSON'], getPrompt:['获取提示词','Get prompt'], getPromptBusy:['获取中…','Fetching…'],
   resResult:['资源内容','Resource content'], promptResult:['提示词消息','Prompt messages'], promptArgsBad:['提示词参数必须是 JSON 对象','Prompt arguments must be a JSON object'], promptArgsParse:['提示词参数 JSON 解析失败：@0','Invalid prompt arguments JSON: @0'],
-  foot:['E133 · 云枢 MCP 服务端 + 外部工具/资源/提示词接入','E133 · Yunshu MCP server + external tools/resources/prompts'],
+  foot:['E134 · 云枢 MCP 服务端 + 外部工具/资源/提示词接入','E134 · Yunshu MCP server + external tools/resources/prompts'],
 };
 function t(k){ const v=T[k]; if(!v) return k; let s=isEn()?v[1]:v[0]; for(let i=1;i<arguments.length;i++) s=s.split('@'+(i-1)).join(String(arguments[i]==null?'':arguments[i])); return s; }
 function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+const ICONS = {
+  bridge:'<path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0V8ZM12 17v5"/>',
+  server:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  refresh:'<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>',
+  close:'<path d="M6 6l12 12M18 6 6 18"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  wrench:'<path d="M14.7 6.3a4 4 0 0 0-5 5L4 17l3 3 5.7-5.7a4 4 0 0 0 5-5l-2.3 2.3-2.4-2.4 2.3-2.3Z"/>',
+  edit:'<path d="M4 20h4l10-10-4-4L4 16v4ZM13.5 6.5l4 4"/>',
+  power:'<path d="M12 3v9M7.5 6.5a7 7 0 1 0 9 0"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+  resource:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  prompt:'<path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  chevron:'<path d="M9 6l6 6-6 6"/>',
+  import:'<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>',
+  list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+};
+function ico(name){ const p=ICONS[name]||''; return '<svg class="e134-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'; }
 function toastSafe(m){ try{ if (typeof toast==='function') toast(m); }catch(_){} }
 function publicMode(){ try{ if (document.documentElement.getAttribute('data-yunshu-public')==='1') return true; if (window.YUNSHU_BOOT && window.YUNSHU_BOOT.publicMode) return true; }catch(_){} return false; }
 async function call(path, opt={}){
@@ -29643,15 +29829,15 @@ async function call(path, opt={}){
   return d;
 }
 function getToken(){ try{ if (typeof E10!=='undefined' && E10.token) return E10.token; }catch(_){} return ''; }
-const S = { open:false, loading:false, error:'', info:null, servers:[], testing:'', notice:'', noticeKind:'', formErr:'', importErr:'', call:null, editing:'', inspect:null };
+const S = { open:false, loading:false, error:'', info:null, servers:[], testing:'', notice:'', noticeKind:'', formErr:'', importErr:'', call:null, editing:'', inspect:null, jump:'e130ServerBox' };
 let modal=null, lastFocus=null;
 
 function ensure(){
   if (modal) return;
   modal=document.createElement('div'); modal.id='e130Mcp'; modal.className='e130-scrim'; modal.hidden=true; modal.dataset.ysNoI18n='';
   modal.innerHTML='<section class="e130-card" role="dialog" aria-modal="true" aria-labelledby="e130Title">' +
-    '<header class="e130-head"><div><small id="e130Eyebrow"></small><h2 id="e130Title"></h2></div>' +
-      '<div class="e130-headacts"><button type="button" class="e130-btn" id="e130Refresh"></button><button type="button" class="e130-close" id="e130Close" aria-label="关闭">×</button></div></header>' +
+    '<header class="e130-head"><div class="e134-brand"><span class="e134-brandmark" aria-hidden="true">'+ico('bridge')+'</span><div class="e134-headtext"><small id="e130Eyebrow"></small><h2 id="e130Title"></h2></div></div>' +
+      '<div class="e130-headacts"><button type="button" class="e130-btn e134-refresh" id="e130Refresh">'+ico('refresh')+'<span id="e130RefreshLabel"></span></button><button type="button" class="e130-close" id="e130Close" aria-label="关闭">'+ico('close')+'</button></div></header>' +
     '<div class="e130-body" id="e130Body"></div>' +
     '<footer class="e130-foot" id="e130Foot"></footer></section>';
   document.body.appendChild(modal);
@@ -29659,6 +29845,16 @@ function ensure(){
   modal.addEventListener('submit', onSubmit);
   modal.addEventListener('change', onChange);
   modal.addEventListener('input', onInput);
+  const bodyEl=modal.querySelector('#e130Body');
+  let spyTick=0;
+  bodyEl.addEventListener('scroll', ()=>{
+    if (spyTick) return;
+    spyTick=requestAnimationFrame(()=>{ spyTick=0; if (!S.open) return;
+      const bt=bodyEl.getBoundingClientRect().top+86; let cur='e130ServerBox';
+      ['e130ServerBox','e130ClientBox'].forEach(id=>{ const el=bodyEl.querySelector('#'+id); if (el && el.getBoundingClientRect().top<=bt) cur=id; });
+      if (cur!==S.jump){ S.jump=cur; bodyEl.querySelectorAll('.e134-jump').forEach(b=>{ const on=b.dataset.e134jump===cur; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); }); }
+    });
+  }, {passive:true});
   document.addEventListener('keydown', e=>{ if (S.open && e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); close(); } });
 }
 function copyText(text){
@@ -29670,19 +29866,32 @@ function copyText(text){
 function fallbackCopy(text){
   try{ const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.focus(); ta.select(); const ok=document.execCommand('copy'); ta.remove(); return ok; }catch(_){ return false; }
 }
+function jumpBar(){
+  const list=S.servers||[];
+  const ok=list.filter(x=>x.enabled!==false && x.lastStatus==='ok').length;
+  const off=list.filter(x=>x.enabled===false).length;
+  const toolN=S.info && S.info.toolCount!=null ? S.info.toolCount : '-';
+  const active=S.jump||'e130ServerBox';
+  const jb=(id,icon,label,count)=>'<button type="button" class="e134-jump'+(active===id?' on':'')+'" data-e134jump="'+id+'" aria-pressed="'+(active===id?'true':'false')+'">'+ico(icon)+'<span>'+esc(label)+'</span><em>'+esc(count)+'</em></button>';
+  return '<nav class="e134-jumpbar" aria-label="'+esc(t('jumpNav'))+'"><div class="e134-jumps">'+jb('e130ServerBox','server',t('jumpServer'),toolN)+jb('e130ClientBox','bridge',t('jumpClient'),list.length)+'</div>' +
+    '<div class="e134-jumpmeta"><span class="e134-pill'+(ok?' ok':'')+'">'+esc(t('connectedN', ok))+'</span>'+(off?'<span class="e134-pill">'+esc(t('disabledN', off))+'</span>':'')+'</div></nav>';
+}
 function serverSection(){
   const info=S.info || {}; const origin=location.origin; const endpoint=origin+(info.endpoint||'/mcp');
   const tools=Array.isArray(info.tools)?info.tools:[];
-  return '<section class="e130-box" id="e130ServerBox"><div class="e130-boxhead"><h3>'+esc(t('serverTitle'))+'</h3><span class="e130-status on">'+esc(t('serverBadge', info.toolCount==null?'-':info.toolCount))+'</span></div>' +
-    '<p class="e130-note">'+esc(t('serverDesc'))+'</p>' +
-    '<div class="e130-kv"><span class="e130-k">'+esc(t('endpoint'))+'</span><code class="e130-code" id="e130Endpoint">'+esc(endpoint)+'</code></div>' +
-    '<div class="e130-row"><button type="button" class="e130-btn" data-e130copy="endpoint">'+esc(t('copyEndpoint'))+'</button>' +
-      '<button type="button" class="e130-btn" data-e130copy="http">'+esc(t('copyHttp'))+'</button>' +
-      '<button type="button" class="e130-btn" data-e130copy="stdio">'+esc(t('copyStdio'))+'</button></div>' +
-    '<details class="e130-details"><summary>'+esc(t('toolList', tools.length))+'</summary><div class="e130-toolgrid">' +
-      tools.map(x=>'<div class="e130-tool"><b>'+esc(x.name)+'</b><span>'+esc(x.description||'')+'</span></div>').join('') +
-    '</div></details>' +
-    '<p class="e130-note">'+esc(t('authNote'))+'</p></section>';
+  return '<section class="e130-box e134-section" id="e130ServerBox">' +
+    '<div class="e134-sectionhead"><div class="e134-secheadmain"><span class="e134-sectile" aria-hidden="true">'+ico('server')+'</span><div><h3>'+esc(t('serverTitle'))+'</h3><p class="e134-secsub">'+esc(t('serverSub'))+'</p></div></div>' +
+      '<span class="e130-status on">'+esc(t('serverBadge', info.toolCount==null?'-':info.toolCount))+'</span></div>' +
+    '<div class="e134-secbody">' +
+      '<p class="e130-note">'+esc(t('serverDesc'))+'</p>' +
+      '<div class="e134-endpoint"><div class="e130-kv"><span class="e130-k">'+esc(t('endpoint'))+'</span><code class="e130-code" id="e130Endpoint">'+esc(endpoint)+'</code></div>' +
+        '<div class="e130-row e134-copyrow"><button type="button" class="e130-btn" data-e130copy="endpoint">'+ico('copy')+'<span>'+esc(t('copyEndpoint'))+'</span></button>' +
+          '<button type="button" class="e130-btn" data-e130copy="http">'+ico('copy')+'<span>'+esc(t('copyHttp'))+'</span></button>' +
+          '<button type="button" class="e130-btn" data-e130copy="stdio">'+ico('copy')+'<span>'+esc(t('copyStdio'))+'</span></button></div></div>' +
+      '<details class="e130-details"><summary>'+ico('list')+'<span>'+esc(t('toolList', tools.length))+'</span><span class="e134-sumchev" aria-hidden="true">'+ico('chevron')+'</span></summary><div class="e130-toolgrid">' +
+        tools.map(x=>'<div class="e130-tool"><b>'+esc(x.name)+'</b><span>'+esc(x.description||'')+'</span></div>').join('') +
+      '</div></details>' +
+      '<p class="e130-note e134-authnote">'+esc(t('authNote'))+'</p></div></section>';
 }
 function copyPayload(kind){
   const origin=location.origin, token=getToken()||t('tokenPlaceholder');
@@ -29697,13 +29906,14 @@ function statusBadge(rec){
 }
 function inspectBox(rec){
   const ins=S.inspect; if(!ins || ins.serverId!==rec.id) return '';
-  const head='<div class="e130-boxhead"><h3>'+esc(t(ins.kind==='resources'?'inspectRes':(ins.kind==='prompts'?'inspectPrompts':'callsTitle'), ins.kind==='calls'?(rec.recentCalls||[]).length:(ins.items||[]).length))+'</h3><button type="button" class="e130-btn" data-e132inspectclose="1">'+esc(t('closed'))+'</button></div>';
+  const insIcon = ins.kind==='resources'?'resource':(ins.kind==='prompts'?'prompt':'clock');
+  const head='<div class="e130-boxhead e134-insethead"><h3>'+ico(insIcon)+'<span>'+esc(t(ins.kind==='resources'?'inspectRes':(ins.kind==='prompts'?'inspectPrompts':'callsTitle'), ins.kind==='calls'?(rec.recentCalls||[]).length:(ins.items||[]).length))+'</span></h3><button type="button" class="e130-btn e134-insetclose" data-e132inspectclose="1">'+ico('close')+'<span>'+esc(t('closed'))+'</span></button></div>';
   if (ins.kind==='calls'){
     const calls=Array.isArray(rec.recentCalls)?rec.recentCalls:[];
     if (!calls.length) return '<div class="e132-inspect" id="e132InspectBox" data-kind="calls">'+head+'<p class="e130-note">'+esc(t('noCalls'))+'</p></div>';
-    return '<div class="e132-inspect" id="e132InspectBox" data-kind="calls">'+head+'<table class="e132-calls"><thead><tr><th style="width:92px">'+esc(t('callTool'))+'</th><th style="width:52px">'+esc(t('callResult'))+'</th><th style="width:64px">ms</th><th>'+esc(t('callResult'))+'</th></tr></thead><tbody>' +
+    return '<div class="e132-inspect" id="e132InspectBox" data-kind="calls">'+head+'<div class="e134-tablewrap"><table class="e132-calls"><thead><tr><th style="width:92px">'+esc(t('callTool'))+'</th><th style="width:58px">'+esc(t('callResult'))+'</th><th style="width:56px">ms</th><th>'+esc(t('callDetail'))+'</th></tr></thead><tbody>' +
       calls.map(c=>'<tr><td><code>'+esc(c.tool||'-')+'</code></td><td class="'+(c.ok?'e132-ok':'e132-err')+'">'+esc(c.ok?t('callSuccess'):t('callFailed2'))+'</td><td>'+esc(c.ms==null?'-':c.ms)+'</td><td>'+esc(c.error||c.code||'')+'</td></tr>').join('') +
-      '</tbody></table></div>';
+      '</tbody></table></div></div>';
   }
   const busy=ins.busy;
   let body='';
@@ -29713,11 +29923,11 @@ function inspectBox(rec){
     const tpls=(Array.isArray(ins.templates)?ins.templates:[]);
     const tplBlock=tpls.length ? '<div class="e132-sub">'+esc(t('templatesTitle'))+'</div><div style="display:grid;gap:6px">'+tpls.map(tp=>'<div class="e132-item"><div><b>'+esc(tp.name||tp.title||tp.uriTemplate||'')+'</b><code>'+esc(tp.uriTemplate||'')+'</code>'+(tp.mimeType?'<span class="e132-sub">'+esc(tp.mimeType)+'</span>':'')+(tp.description?'<p>'+esc(tp.description)+'</p>':'')+'</div></div>').join('')+'</div>' : '';
     const items=(Array.isArray(ins.items)?ins.items:[]);
-    body=tplBlock + (items.length ? '<div style="display:grid;gap:6px">'+items.map((r,i)=>'<div class="e132-item"><div><b>'+esc(r.name||r.title||r.uri)+'</b><code>'+esc(r.uri)+'</code>'+(r.mimeType?'<span class="e132-sub">'+esc(r.mimeType)+'</span>':'')+(r.description?'<p>'+esc(r.description)+'</p>':'')+'</div><button type="button" class="e130-btn" data-e132read="'+i+'">'+esc(t('readRes'))+'</button></div>').join('')+'</div>' : '<p class="e130-note">'+esc(t('resEmpty'))+'</p>');
+    body=tplBlock + (items.length ? '<div style="display:grid;gap:6px">'+items.map((r,i)=>'<div class="e132-item"><div><b>'+esc(r.name||r.title||r.uri)+'</b><code>'+esc(r.uri)+'</code>'+(r.mimeType?'<span class="e132-sub">'+esc(r.mimeType)+'</span>':'')+(r.description?'<p>'+esc(r.description)+'</p>':'')+'</div><button type="button" class="e130-btn" data-e132read="'+i+'">'+ico('arrow')+'<span>'+esc(t('readRes'))+'</span></button></div>').join('')+'</div>' : '<p class="e130-note">'+esc(t('resEmpty'))+'</p>');
   } else if (!ins.items || !ins.items.length) body='<p class="e130-note">'+esc(t('promptEmpty'))+'</p>';
   else {
-    body='<div style="display:grid;gap:6px">'+ins.items.map((pr,i)=>'<div class="e132-item"><div><b>'+esc(pr.name||'')+'</b>'+(pr.description?'<p>'+esc(pr.description)+'</p>':'')+((pr.arguments||[]).length?'<span class="e132-sub">'+esc((pr.arguments||[]).map(a=>a.name+(a.required?'*':'')).join(', '))+'</span>':'')+'</div><button type="button" class="e130-btn" data-e132promptget="'+i+'">'+esc(t('getPrompt'))+'</button></div>').join('')+'</div>' +
-      '<div class="e132-sub">'+esc(t('promptArgs'))+'</div><textarea class="e130-textarea" id="e132PromptArgs" placeholder="{}">'+esc(ins.args||'{}')+'</textarea>';
+    body='<div style="display:grid;gap:6px">'+ins.items.map((pr,i)=>'<div class="e132-item"><div><b>'+esc(pr.name||'')+'</b>'+(pr.description?'<p>'+esc(pr.description)+'</p>':'')+((pr.arguments||[]).length?'<span class="e132-sub">'+esc((pr.arguments||[]).map(a=>a.name+(a.required?'*':'')).join(', '))+'</span>':'')+'</div><button type="button" class="e130-btn" data-e132promptget="'+i+'">'+ico('arrow')+'<span>'+esc(t('getPrompt'))+'</span></button></div>').join('')+'</div>' +
+      '<label class="e134-field"><span>'+esc(t('promptArgs'))+'</span><textarea class="e130-textarea" id="e132PromptArgs" placeholder="{}">'+esc(ins.args||'{}')+'</textarea></label>';
   }
   return '<div class="e132-inspect" id="e132InspectBox" data-kind="'+esc(ins.kind)+'">'+head+body+
     (ins.result?'<div class="e132-sub">'+esc(t(ins.kind==='resources'?'resResult':'promptResult'))+'</div><pre class="e130-result" id="e132InspectResult">'+esc(ins.result)+'</pre>':'')+'</div>';
@@ -29726,13 +29936,14 @@ function callBox(rec){
   const c=S.call; if (!c || c.serverId!==rec.id) return '';
   const allow=Array.isArray(rec.allowedTools)?rec.allowedTools:[];
   const tools=(Array.isArray(rec.tools)?rec.tools:[]).filter(x=>!allow.length || allow.includes(x.name));
-  if (!tools.length) return '<div class="e130-call" id="e130CallBox"><p class="e130-muted">'+esc(t('noToolsAllowed'))+'</p></div>';
-  return '<div class="e130-call" id="e130CallBox" data-server="'+esc(rec.id)+'">' +
+  const chead='<div class="e130-boxhead e134-insethead"><h3>'+ico('wrench')+'<span>'+esc(t('callBtn'))+'</span></h3></div>';
+  if (!tools.length) return '<div class="e130-call" id="e130CallBox">'+chead+'<p class="e130-muted">'+esc(t('noToolsAllowed'))+'</p></div>';
+  return '<div class="e130-call" id="e130CallBox" data-server="'+esc(rec.id)+'">' + chead +
     '<div class="e130-callrow"><span class="e130-muted">'+esc(t('callTool'))+'</span>' +
       '<select class="e130-select" id="e130CallTool" style="min-width:160px">'+tools.map(x=>'<option value="'+esc(x.name)+'"'+(c.tool===x.name?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>' +
       '<span class="e130-muted">'+esc(t('callEmpty'))+'</span></div>' +
-    '<textarea class="e130-textarea" id="e130CallArgs" placeholder="{}">'+esc(c.args||'{}')+'</textarea>' +
-    '<div class="e130-callrow"><button type="button" class="e130-btn primary" data-e130callrun="'+esc(rec.id)+'"'+(c.busy?' disabled':'')+'>'+esc(c.busy?t('calling'):t('callRun'))+'</button>' +
+    '<label class="e134-field"><span>'+esc(t('callArgs'))+'</span><textarea class="e130-textarea" id="e130CallArgs" placeholder="{}">'+esc(c.args||'{}')+'</textarea></label>' +
+    '<div class="e130-callrow"><button type="button" class="e130-btn primary" data-e130callrun="'+esc(rec.id)+'"'+(c.busy?' disabled':'')+'>'+ico('wrench')+'<span>'+esc(c.busy?t('calling'):t('callRun'))+'</span></button>' +
       (c.error?'<span class="e130-err">'+esc(t('callFailed', c.error))+'</span>':'') +
       (c.result?'<span class="e130-ok">'+esc(c.resultOk?t('callDone'):t('callError'))+'</span>':'')+'</div>' +
     (c.result?'<pre class="e130-result" id="e130CallResult">'+esc(c.result)+'</pre>':'') +
@@ -29744,23 +29955,30 @@ function serverCard(rec){
   const allow=Array.isArray(rec.allowedTools)?rec.allowedTools:[];
   const usableTools=(Array.isArray(rec.tools)?rec.tools:[]).filter(x=>!allow.length || allow.includes(x.name));
   const meta=rec.transport==='stdio' ? [rec.command].concat(rec.args||[]).join(' ') : (rec.url||'');
-  const extra=[t('toolsN', rec.toolCount||0)];
-  if (allow.length) extra.push(t('allowedShort', allow.length));
-  if (Array.isArray(rec.allowedResources) && rec.allowedResources.length) extra.push(t('resAllowShort', rec.allowedResources.length));
-  if (Array.isArray(rec.allowedPrompts) && rec.allowedPrompts.length) extra.push(t('promptAllowShort', rec.allowedPrompts.length));
+  const stats=[{ text:t('toolsN', rec.toolCount||0), cls:'' }];
+  if (allow.length) stats.push({ text:t('allowedShort', allow.length), cls:' allow' });
+  if (Array.isArray(rec.allowedResources) && rec.allowedResources.length) stats.push({ text:t('resAllowShort', rec.allowedResources.length), cls:' allow' });
+  if (Array.isArray(rec.allowedPrompts) && rec.allowedPrompts.length) stats.push({ text:t('promptAllowShort', rec.allowedPrompts.length), cls:' allow' });
   const callCount=Array.isArray(rec.recentCalls)?rec.recentCalls.length:0;
-  const insp=(kind,label)=>'<button type="button" class="e130-btn" data-e132inspect="'+kind+'" data-e132sid="'+esc(rec.id)+'">'+esc(label)+'</button>';
-  const inspBtns=((rec.resourceCount||rec.resourceTemplateCount)?insp('resources',t('inspectRes',rec.resourceCount||0)):'')+(rec.promptCount?insp('prompts',t('inspectPrompts',rec.promptCount)):'')+(callCount?insp('calls',t('recentCalls',callCount)):'');
-  return '<article class="e130-server" data-e130server="'+esc(rec.id)+'">' +
-    '<div class="e130-serverhead"><b>'+esc(rec.name)+'</b><span class="e130-badge">'+esc(rec.transport==='stdio'?t('stdioLabel'):t('httpLabel'))+'</span>'+statusBadge(rec)+(off?'<span class="e130-status warn">'+esc(t('disabledTag'))+'</span>':'')+'<span class="e130-muted">'+esc(extra.join(' · '))+'</span></div>' +
+  const ins=S.inspect;
+  const inspOn = k => !!(ins && ins.serverId===rec.id && ins.kind===k);
+  const insp=(kind,ic,label)=>'<button type="button" class="e130-btn e134-inspectbtn'+(inspOn(kind)?' on':'')+'" data-e132inspect="'+kind+'" data-e132sid="'+esc(rec.id)+'" aria-expanded="'+(inspOn(kind)?'true':'false')+'">'+ico(ic)+'<span>'+esc(label)+'</span></button>';
+  const inspBtns=((rec.resourceCount||rec.resourceTemplateCount)?insp('resources','resource',t('inspectRes',rec.resourceCount||0)):'')+(rec.promptCount?insp('prompts','prompt',t('inspectPrompts',rec.promptCount)):'')+(callCount?insp('calls','clock',t('recentCalls',callCount)):'');
+  const initial=(String(rec.name||'?').trim().charAt(0)||'?').toUpperCase();
+  return '<article class="e130-server e134-server'+(off?' is-off':'')+'" data-e130server="'+esc(rec.id)+'">' +
+    '<div class="e134-shead"><span class="e134-avatar" aria-hidden="true">'+esc(initial)+'</span>' +
+      '<div class="e134-sidentity"><div class="e130-serverhead"><b>'+esc(rec.name)+'</b><span class="e130-badge">'+esc(rec.transport==='stdio'?t('stdioLabel'):t('httpLabel'))+'</span>'+statusBadge(rec)+(off?'<span class="e130-status warn">'+esc(t('disabledTag'))+'</span>':'')+'</div>' +
+        '<div class="e134-stats">'+stats.map(x=>'<span class="e134-stat'+x.cls+'">'+esc(x.text)+'</span>').join('')+'</div></div></div>' +
     '<div class="e130-servermeta"><code>'+esc(meta)+'</code></div>' +
     (rec.lastError?'<p class="e130-err">'+esc(rec.lastError)+'</p>':'') +
-    '<div class="e130-row"><button type="button" class="e130-btn" data-e130test="'+esc(rec.id)+'"'+(busy?' disabled':'')+'>'+esc(busy?t('testing'):t('testBtn'))+'</button>' +
-      '<button type="button" class="e130-btn" data-e130callopen="'+esc(rec.id)+'"'+(usableTools.length&&!off?'':' disabled')+'>'+esc(S.call && S.call.serverId===rec.id?t('hideCall'):t('callBtn'))+'</button>' +
-      '<button type="button" class="e130-btn" data-e130edit="'+esc(rec.id)+'">'+esc(t('editBtn'))+'</button>' +
-      '<button type="button" class="e130-btn" data-e130toggle="'+esc(rec.id)+'">'+esc(off?t('enableBtn'):t('disableBtn'))+'</button>' +
-      '<button type="button" class="e130-btn danger" data-e130del="'+esc(rec.id)+'">'+esc(t('deleteBtn'))+'</button>' +
-      inspBtns + '</div>' +
+    '<div class="e134-actions"><div class="e130-row e134-actions-main">' +
+      '<button type="button" class="e130-btn primary" data-e130callopen="'+esc(rec.id)+'"'+(usableTools.length&&!off?'':' disabled')+'>'+ico('wrench')+'<span>'+esc(S.call && S.call.serverId===rec.id?t('hideCall'):t('callBtn'))+'</span></button>' +
+      '<button type="button" class="e130-btn" data-e130test="'+esc(rec.id)+'"'+(busy?' disabled':'')+'>'+ico('refresh')+'<span>'+esc(busy?t('testing'):t('testBtn'))+'</span></button>' +
+      '<button type="button" class="e130-btn" data-e130edit="'+esc(rec.id)+'">'+ico('edit')+'<span>'+esc(t('editBtn'))+'</span></button>' +
+      '<button type="button" class="e130-btn" data-e130toggle="'+esc(rec.id)+'">'+ico('power')+'<span>'+esc(off?t('enableBtn'):t('disableBtn'))+'</span></button>' +
+      '<button type="button" class="e130-btn danger" data-e130del="'+esc(rec.id)+'">'+ico('trash')+'<span>'+esc(t('deleteBtn'))+'</span></button></div>' +
+      (inspBtns?'<div class="e134-actions-inspect"><span class="e134-actionlabel">'+esc(t('inspectLabel'))+'</span>'+inspBtns+'</div>':'')+
+    '</div>' +
     inspectBox(rec) + callBox(rec) + '</article>';
 }
 function renderForm(){
@@ -29772,42 +29990,55 @@ function renderForm(){
   const allowedStr = ed && Array.isArray(ed.allowedTools) ? ed.allowedTools.join(', ') : '';
   const allowedResStr = ed && Array.isArray(ed.allowedResources) ? ed.allowedResources.join(', ') : '';
   const allowedPromptStr = ed && Array.isArray(ed.allowedPrompts) ? ed.allowedPrompts.join(', ') : '';
-  return '<form class="e130-form" id="e130ServerForm"><div class="e130-boxhead" style="padding:0;border:0"><h3>'+esc(t(ed?'editTitle':'addTitle'))+'</h3></div>' +
-    '<div class="e130-row"><input class="e130-input e130-grow" id="e130Name" maxlength="60" autocomplete="off" placeholder="'+esc(t('namePh'))+'" value="'+jv(ed?ed.name:'')+'">' +
-      '<select class="e130-select" id="e130Transport"><option value="http"'+(ed&&ed.transport==='http'?' selected':'')+'>'+esc(t('httpLabel'))+'</option><option value="stdio"'+(ed&&ed.transport==='stdio'?' selected':'')+'>'+esc(t('stdioLabel'))+'</option></select>' +
-      '<input class="e130-input" id="e130Timeout" type="number" min="1000" max="60000" step="500" placeholder="15000" style="width:110px" value="'+jv(ed&&ed.timeoutMs?ed.timeoutMs:'')+'"></div>' +
-    '<div class="e130-formgrid" data-e130mode="http"><input class="e130-input" id="e130Url" autocomplete="off" placeholder="'+esc(t('urlPh'))+'" value="'+jv(ed?ed.url:'')+'">' +
-      '<textarea class="e130-textarea" id="e130Headers" placeholder="'+esc(t('headersPh'))+'">'+jv(headers)+'</textarea></div>' +
-    '<div class="e130-formgrid" data-e130mode="stdio" hidden><input class="e130-input" id="e130Command" autocomplete="off" placeholder="'+esc(t('commandPh'))+'" value="'+jv(ed?ed.command:'')+'">' +
-      '<input class="e130-input" id="e130Args" autocomplete="off" placeholder="'+esc(t('argsPh'))+'" value="'+jv(argsStr)+'">' +
-      '<textarea class="e130-textarea" id="e130Env" placeholder="'+esc(t('envPh'))+'">'+jv(env)+'</textarea></div>' +
-    '<input class="e130-input" id="e130Allowed" autocomplete="off" placeholder="'+esc(t('allowedLabel'))+'" value="'+jv(allowedStr)+'">' +
-    '<input class="e130-input" id="e130AllowedResources" autocomplete="off" placeholder="'+esc(t('allowedResLabel'))+'" value="'+jv(allowedResStr)+'">' +
-    '<input class="e130-input" id="e130AllowedPrompts" autocomplete="off" placeholder="'+esc(t('allowedPromptsLabel'))+'" value="'+jv(allowedPromptStr)+'">' +
-    '<div class="e130-row"><button type="submit" class="e130-btn primary">'+esc(t(ed?'saveEdit':'saveBtn'))+'</button>' +
+  const field = (label, inner) => '<label class="e134-field"><span>'+esc(label)+'</span>'+inner+'</label>';
+  return '<form class="e130-form e134-form" id="e130ServerForm">' +
+    '<div class="e134-formhead"><div><h3>'+esc(t(ed?'editTitle':'addTitle'))+'</h3><p class="e134-formsub">'+esc(t('formSub'))+'</p></div></div>' +
+    '<div class="e134-formrow">' +
+      field(t('name'), '<input class="e130-input" id="e130Name" maxlength="60" autocomplete="off" placeholder="'+esc(t('namePh'))+'" value="'+jv(ed?ed.name:'')+'">') +
+      field(t('transport'), '<select class="e130-select" id="e130Transport"><option value="http"'+(ed&&ed.transport==='http'?' selected':'')+'>'+esc(t('httpLabel'))+'</option><option value="stdio"'+(ed&&ed.transport==='stdio'?' selected':'')+'>'+esc(t('stdioLabel'))+'</option></select>') +
+      field(t('timeout'), '<input class="e130-input" id="e130Timeout" type="number" min="1000" max="60000" step="500" placeholder="15000" value="'+jv(ed&&ed.timeoutMs?ed.timeoutMs:'')+'">') +
+    '</div>' +
+    '<div class="e130-formgrid e134-formgrid" data-e130mode="http">' +
+      field(t('fieldUrl'), '<input class="e130-input" id="e130Url" autocomplete="off" placeholder="'+esc(t('urlPh'))+'" value="'+jv(ed?ed.url:'')+'">') +
+      field(t('fieldHeaders'), '<textarea class="e130-textarea" id="e130Headers" placeholder="'+esc(t('headersPh'))+'">'+jv(headers)+'</textarea>') +
+    '</div>' +
+    '<div class="e130-formgrid e134-formgrid" data-e130mode="stdio" hidden>' +
+      field(t('fieldCommand'), '<input class="e130-input" id="e130Command" autocomplete="off" placeholder="'+esc(t('commandPh'))+'" value="'+jv(ed?ed.command:'')+'">') +
+      field(t('fieldArgs'), '<input class="e130-input" id="e130Args" autocomplete="off" placeholder="'+esc(t('argsPh'))+'" value="'+jv(argsStr)+'">') +
+      field(t('fieldEnv'), '<textarea class="e130-textarea" id="e130Env" placeholder="'+esc(t('envPh'))+'">'+jv(env)+'</textarea>') +
+    '</div>' +
+    '<div class="e134-allowgrid"><div class="e134-subhead"><b>'+esc(t('allowGroup'))+'</b><span>'+esc(t('allowGroupHint'))+'</span></div>' +
+      field(t('allowedLabel'), '<input class="e130-input" id="e130Allowed" autocomplete="off" value="'+jv(allowedStr)+'">') +
+      field(t('allowedResLabel'), '<input class="e130-input" id="e130AllowedResources" autocomplete="off" value="'+jv(allowedResStr)+'">') +
+      field(t('allowedPromptsLabel'), '<input class="e130-input" id="e130AllowedPrompts" autocomplete="off" value="'+jv(allowedPromptStr)+'">') +
+    '</div>' +
+    '<div class="e134-formactions"><button type="submit" class="e130-btn primary">'+ico('wrench')+'<span>'+esc(t(ed?'saveEdit':'saveBtn'))+'</span></button>' +
       (ed?'<button type="button" class="e130-btn" data-e130canceledit="1">'+esc(t('cancelEdit'))+'</button>':'') +
-      '<span class="e130-muted">'+esc(t('timeout'))+'</span><span class="e130-err" id="e130FormErr">'+esc(S.formErr||'')+'</span></div>' +
-    '<details class="e130-details"><summary>'+esc(t('importSummary'))+'</summary><div class="e130-formgrid" style="margin-top:7px">' +
+      '<span class="e130-err" id="e130FormErr">'+esc(S.formErr||'')+'</span></div>' +
+    '<details class="e130-details"><summary>'+ico('import')+'<span>'+esc(t('importSummary'))+'</span><span class="e134-sumchev" aria-hidden="true">'+ico('chevron')+'</span></summary><div class="e134-formgrid" style="margin-top:7px">' +
       '<textarea class="e130-textarea" id="e130Import" placeholder="'+esc(t('importPh'))+'"></textarea>' +
-      '<div class="e130-row"><button type="button" class="e130-btn" data-e130import="1">'+esc(t('importBtn'))+'</button><span class="e130-err" id="e130ImportErr">'+esc(S.importErr||'')+'</span></div></div></details></form>';
+      '<div class="e134-formactions"><button type="button" class="e130-btn" data-e130import="1">'+esc(t('importBtn'))+'</button><span class="e130-err" id="e130ImportErr">'+esc(S.importErr||'')+'</span></div></div></details></form>';
 }
 function clientSection(){
   const list=S.servers||[];
-  return '<section class="e130-box" id="e130ClientBox"><div class="e130-boxhead"><h3>'+esc(t('clientTitle'))+'</h3><span class="e130-muted">'+esc(t('clientSub', list.length))+'</span></div>' +
-    (S.loading && !S.info ? '<p class="e130-note">'+esc(t('loading'))+'</p>' : '') +
-    (S.error ? '<p class="e130-err">'+esc(t('loadErr', S.error))+'</p>' : '') +
-    '<div class="e130-servers">'+(list.length?list.map(serverCard).join(''):'<p class="e130-note">'+esc(t('noServers'))+'</p>')+'</div>' +
-    renderForm() + '</section>';
+  return '<section class="e130-box e134-section" id="e130ClientBox">' +
+    '<div class="e134-sectionhead"><div class="e134-secheadmain"><span class="e134-sectile" aria-hidden="true">'+ico('bridge')+'</span><div><h3>'+esc(t('clientTitle'))+'</h3><p class="e134-secsub">'+esc(t('clientSubhead'))+'</p></div></div>' +
+      '<div class="e134-sectiontools"><span class="e130-muted">'+esc(t('clientSub', list.length))+'</span>'+(list.length?'<button type="button" class="e130-btn e134-addbtn" data-e134add="1">'+ico('plus')+'<span>'+esc(t('addBtn'))+'</span></button>':'')+'</div></div>' +
+    '<div class="e134-secbody">' +
+      (S.loading && !S.info ? '<p class="e130-note">'+esc(t('loading'))+'</p>' : '') +
+      (S.error ? '<p class="e130-err">'+esc(t('loadErr', S.error))+'</p>' : '') +
+      '<div class="e130-servers">'+(list.length?list.map(serverCard).join(''):'<p class="e130-note">'+esc(t('noServers'))+'</p>')+'</div>' +
+      '<div class="e134-formwrap">'+renderForm()+'</div></div></section>';
 }
 function render(){
   if (!modal) return;
   modal.querySelector('#e130Eyebrow').textContent=t('eyebrow');
   modal.querySelector('#e130Title').textContent=t('title');
-  modal.querySelector('#e130Refresh').textContent=t('refresh');
+  const rl=modal.querySelector('#e130RefreshLabel'); if (rl) rl.textContent=t('refresh');
   modal.querySelector('#e130Foot').textContent=t('foot');
   modal.querySelector('#e130Close').setAttribute('aria-label', t('close'));
   const body=modal.querySelector('#e130Body');
-  body.innerHTML = (S.notice ? '<p class="'+(S.noticeKind==='err'?'e130-err':'e130-ok')+'" id="e130Notice">'+esc(S.notice)+'</p>' : '') + serverSection() + clientSection();
+  body.innerHTML = (S.notice ? '<p class="'+(S.noticeKind==='err'?'e130-err':'e130-ok')+'" id="e130Notice" role="status">'+esc(S.notice)+'</p>' : '') + jumpBar() + serverSection() + clientSection();
   const sel=modal.querySelector('#e130Transport'); if (sel) syncTransport();
 }
 function syncTransport(){
@@ -29972,6 +30203,10 @@ async function runToolCall(id){
 }
 async function onClick(e){
   if (e.target.closest('#e130Close')){ close(); return; }
+  const jb=e.target.closest('[data-e134jump]');
+  if (jb){ S.jump=jb.dataset.e134jump; modal.querySelectorAll('.e134-jump').forEach(b=>{ const on=b.dataset.e134jump===S.jump; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); }); const bodyEl=modal.querySelector('#e130Body'); const target=modal.querySelector('#'+S.jump); if (bodyEl && target){ const br=bodyEl.getBoundingClientRect(), tr=target.getBoundingClientRect(); const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; bodyEl.scrollTo({ top:Math.max(0, bodyEl.scrollTop+(tr.top-br.top)-54), behavior:reduce?'auto':'smooth' }); } return; }
+  const ab=e.target.closest('[data-e134add]');
+  if (ab){ if (S.editing){ S.editing=''; S.formErr=''; render(); } const bodyEl=modal.querySelector('#e130Body'); const fm=modal.querySelector('#e130ServerForm'); if (bodyEl && fm){ const br=bodyEl.getBoundingClientRect(), fr=fm.getBoundingClientRect(); const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; bodyEl.scrollTo({ top:Math.max(0, bodyEl.scrollTop+(fr.top-br.top)-68), behavior:reduce?'auto':'smooth' }); const inp=fm.querySelector('#e130Name'); if (inp) setTimeout(()=>{ try{ inp.focus({preventScroll:true}); }catch(_){} }, 80); } return; }
   const insb=e.target.closest('[data-e132inspect]'); if (insb){ openInspect(insb.dataset.e132sid, insb.dataset.e132inspect); return; }
   if (e.target.closest('[data-e132inspectclose]')){ S.inspect=null; render(); return; }
   const rdb=e.target.closest('[data-e132read]'); if (rdb && S.inspect){ readInspectResource(S.inspect.serverId, Number(rdb.dataset.e132read)); return; }
@@ -30024,7 +30259,7 @@ function injectEntry(){
 }
 function syncEntryLabel(){ const el=document.querySelector('#e130McpNav .e72-nm'); if (el) el.textContent=t('nav'); }
 function open(){
-  ensure(); S.open=true; lastFocus=document.activeElement; modal.hidden=false; render(); loadData(true);
+  ensure(); S.open=true; lastFocus=document.activeElement; S.jump='e130ServerBox'; modal.hidden=false; render(); const b=modal.querySelector('#e130Body'); if (b) b.scrollTop=0; loadData(true);
   setTimeout(()=>{ const c=modal.querySelector('#e130Close'); if (c) try{ c.focus(); }catch(_){} }, 30);
 }
 function close(){ if (!S.open) return; S.open=false; if (modal) modal.hidden=true; try{ if (lastFocus && lastFocus.focus) lastFocus.focus(); }catch(_){} }
@@ -30032,10 +30267,10 @@ new MutationObserver(()=>injectEntry()).observe(document.body, { childList:true,
 setTimeout(injectEntry, 0);
 window.addEventListener('ys:langchange', ()=>{ syncEntryLabel(); if (S.open) render(); });
 window.__E130 = {
-  version:'E133', open, close, loadData, testServer, deleteServer, runToolCall, saveServer, toggleServer, openInspect, readInspectResource, getInspectPrompt,
+  version:'E134', open, close, loadData, testServer, deleteServer, runToolCall, saveServer, toggleServer, openInspect, readInspectResource, getInspectPrompt,
   state: ()=>({ open:S.open, loading:S.loading, error:S.error, info:S.info ? { endpoint:S.info.endpoint, toolCount:S.info.toolCount } : null,
     editing:S.editing, servers:(S.servers||[]).map(x=>({ id:x.id, name:x.name, transport:x.transport, enabled:x.enabled!==false, lastStatus:x.lastStatus, toolCount:x.toolCount, allowedTools:Array.isArray(x.allowedTools)?x.allowedTools:[], allowedResources:Array.isArray(x.allowedResources)?x.allowedResources:[], allowedPrompts:Array.isArray(x.allowedPrompts)?x.allowedPrompts:[], resourceCount:x.resourceCount||0, resourceTemplateCount:x.resourceTemplateCount||0, promptCount:x.promptCount||0, tools:(x.tools||[]).map(t=>t.name), recentCalls:(x.recentCalls||[]).map(c=>({ tool:c.tool, ok:!!c.ok, ms:c.ms, code:c.code||'', error:c.error||'' })), lastError:x.lastError })),
-    notice:S.notice, call:S.call ? { serverId:S.call.serverId, tool:S.call.tool, result:S.call.result, error:S.call.error, resultOk:S.call.resultOk } : null,
+    jump:S.jump, notice:S.notice, call:S.call ? { serverId:S.call.serverId, tool:S.call.tool, result:S.call.result, error:S.call.error, resultOk:S.call.resultOk } : null,
     inspect:S.inspect ? { serverId:S.inspect.serverId, kind:S.inspect.kind, busy:!!S.inspect.busy, items:(S.inspect.items||[]).length, templates:(S.inspect.templates||[]).length, result:S.inspect.result, error:S.inspect.error, args:S.inspect.args } : null }),
   fill: (o)=>{ if(!modal||!o) return; for(const [id,v] of Object.entries(o)){ const el=modal.querySelector('#'+id); if(!el) continue; el.value=v; if(id==='e130Transport') syncTransport(); } },
 };

@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E133 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E134 maintenance)
 
-> This file combines stage announcements from E20 through E133. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E134. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E134 · MCP Access panel UI design enhancement (2026-12-26)
+
+> A maintenance enhancement on **v2.1.0 Star Bridge** (feature baseline remains E130; RELEASE metadata unchanged). Front-end styles/scripts and tests only; no backend API or data-format changes. Tests are author self-tests, **not a third-party security audit**.
+
+- **Design direction:** following `doubao-ui-design`, `frontend-design` and `emil-design-eng`, keeps Yunshu's warm paper/ink/seal-red and serif title system while strengthening hierarchy: brand mark + title block, sticky section jump bar (server/external-tool counts, connected/disabled overview, scroll spy), server card avatar and stat chips, primary/inspect action grouping, visible-labeled form with allowlist group, inset resource/prompt/call-history/tool-call panels, and a status notice banner.
+- **Interaction and motion:** buttons share `scale(.97)` press feedback and `ease-out` transitions; hover applies only under `(hover:hover) and (pointer:fine)`; `:focus-visible` uses a seal-red ring; `prefers-reduced-motion` disables modal animations and transitions; the mobile bottom sheet gains a drag handle and 34px touch targets. The call-history header fixes a duplicated column and wraps in a horizontal scroll container; "Add server" scrolls below the sticky bar and focuses the name input.
+- **Fix:** grid children in `.e130-body` were previously clipped because `.e134-section` used `overflow:hidden`, preventing long forms from scrolling; now `.e130-body` uses `min-height:0`, `align-content:start` and `grid-auto-rows:max-content`, and sections no longer hide overflow, restoring internal scrolling.
+- **Tests:** adds `tests/e134-mcp-ui-check.py` 8/8 (design tokens, brand header and section jump, labeled form/cards, resource/prompt inspect, call/history, reduced motion, 390×844 mobile, 0 console/page errors; outputs 1440×900 and 390×844 screenshots); E131/E132/E133 UI version assertions accept `E134`; regressions E130 10/10 + 6/6, E131 5/5 + 5/5, E132 4/4 + 6/6, E133 5/5 + 6/6, E96 5/5 and E88 4/4.
+- **Limits:** `window.__E130.version` becomes `E134`; `server.js` v2.1.0 Star Bridge RELEASE metadata, MCP tools/APIs/data formats are unchanged; visual polish does not alter permission or allowlist semantics.
 
 ## E133 · MCP enhancements: resource/prompt allowlists, resource templates and argument completion (2026-12-26)
 
