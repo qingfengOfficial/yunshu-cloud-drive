@@ -4822,10 +4822,14 @@ function mcpServerView(rec){
     url: rec.url || '', headers: rec.headers || {}, command: rec.command || '', args: rec.args || [], env: rec.env || {}, cwd: rec.cwd || '',
     timeoutMs: rec.timeoutMs || (rec.transport === 'stdio' ? 20000 : 15000),
     allowedTools: Array.isArray(rec.allowedTools) ? rec.allowedTools : [],
+    allowedResources: Array.isArray(rec.allowedResources) ? rec.allowedResources : [],
+    allowedPrompts: Array.isArray(rec.allowedPrompts) ? rec.allowedPrompts : [],
     createdAt: rec.createdAt || '', updatedAt: rec.updatedAt || '',
     lastStatus: rec.lastStatus || 'idle', lastError: rec.lastError || '', lastCheckedAt: rec.lastCheckedAt || '',
     toolCount: Array.isArray(rec.tools) ? rec.tools.length : 0, tools: Array.isArray(rec.tools) ? rec.tools : [],
     capabilities: rec.capabilities || {}, resources: Array.isArray(rec.resources) ? rec.resources : [], prompts: Array.isArray(rec.prompts) ? rec.prompts : [],
+    resourceTemplates: Array.isArray(rec.resourceTemplates) ? rec.resourceTemplates : [],
+    resourceTemplateCount: Array.isArray(rec.resourceTemplates) ? rec.resourceTemplates.length : 0,
     resourceCount: Array.isArray(rec.resources) ? rec.resources.length : 0, promptCount: Array.isArray(rec.prompts) ? rec.prompts.length : 0,
     recentCalls: Array.isArray(rec.recentCalls) ? rec.recentCalls : [],
     protocolVersion: rec.protocolVersion || '', serverInfo: rec.serverInfo || {},
@@ -4869,7 +4873,11 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     const wanted = String(u.searchParams.get('server_id') || '');
     const servers = list.filter(x => x && x.enabled !== false && (!wanted || x.id === wanted));
     const out = await Promise.all(servers.map(async rec => {
-      try { const resources = await mcpClient.listServerResources(mcpConnConfig(rec)); return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, resources }; }
+      try {
+        const all = await mcpClient.listServerResources(mcpConnConfig(rec));
+        const resources = all.filter(x => mcpClient.resourceAllowed(rec, x.uri));
+        return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, resources, blocked: all.length - resources.length, allowedResources: Array.isArray(rec.allowedResources) ? rec.allowedResources : [] };
+      }
       catch (e) { return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, resources: [], error: String((e && e.message) || e) }; }
     }));
     return send(res, 200, { servers: out, totalResources: out.reduce((n, s) => n + s.resources.length, 0) });
@@ -4878,10 +4886,23 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     const wanted = String(u.searchParams.get('server_id') || '');
     const servers = list.filter(x => x && x.enabled !== false && (!wanted || x.id === wanted));
     const out = await Promise.all(servers.map(async rec => {
-      try { const prompts = await mcpClient.listServerPrompts(mcpConnConfig(rec)); return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, prompts }; }
+      try {
+        const all = await mcpClient.listServerPrompts(mcpConnConfig(rec));
+        const prompts = all.filter(x => mcpClient.promptAllowed(rec, x.name));
+        return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, prompts, blocked: all.length - prompts.length, allowedPrompts: Array.isArray(rec.allowedPrompts) ? rec.allowedPrompts : [] };
+      }
       catch (e) { return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, prompts: [], error: String((e && e.message) || e) }; }
     }));
     return send(res, 200, { servers: out, totalPrompts: out.reduce((n, s) => n + s.prompts.length, 0) });
+  }
+  if (p[0] === 'mcp-tools' && p[1] === 'resource-templates' && p.length === 2 && req.method === 'GET'){
+    const wanted = String(u.searchParams.get('server_id') || '');
+    const servers = list.filter(x => x && x.enabled !== false && (!wanted || x.id === wanted));
+    const out = await Promise.all(servers.map(async rec => {
+      try { const resourceTemplates = await mcpClient.listServerResourceTemplates(mcpConnConfig(rec)); return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, resourceTemplates }; }
+      catch (e) { return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, resourceTemplates: [], error: String((e && e.message) || e) }; }
+    }));
+    return send(res, 200, { servers: out, totalResourceTemplates: out.reduce((n, s) => n + s.resourceTemplates.length, 0) });
   }
   if (p[0] === 'mcp-servers' && p.length === 1 && req.method === 'GET'){
     return send(res, 200, { servers: list.map(mcpServerView) });
@@ -4894,11 +4915,11 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     if (!rec){
       if (list.some(x => x && x.name === norm.name)) return send(res, 409, { error: '已存在同名 MCP 服务器：' + norm.name });
       rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now }, norm, {
-        updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], recentCalls: [],
+        updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], resourceTemplates: [], recentCalls: [],
       });
       list.push(rec);
     } else {
-      Object.assign(rec, norm, { updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], recentCalls: rec.recentCalls || [] });
+      Object.assign(rec, norm, { updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], resourceTemplates: [], recentCalls: rec.recentCalls || [] });
     }
     save();
     auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_SAVE', path: '/mcp-servers', status: 200, target: rec.name, transport: rec.transport });
@@ -4913,7 +4934,7 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     for (const it of items){
       if (it.error){ errors.push({ name: it.name, error: it.error }); continue; }
       if (list.some(x => x && x.name === it.name)){ skipped.push(it.name); continue; }
-      const rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now, updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], recentCalls: [] }, it);
+      const rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now, updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], resourceTemplates: [], recentCalls: [] }, it);
       list.push(rec); added.push(it.name);
     }
     if (added.length){ save(); auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_IMPORT', path: '/mcp-servers/import', status: 200, target: added.join(',') }); }
@@ -4930,26 +4951,68 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
   }
   if (p[0] === 'mcp-servers' && p[1] && p.length === 3 && p[2] === 'resources' && req.method === 'GET'){
     const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });
-    try { const resources = await mcpClient.listServerResources(mcpConnConfig(rec)); return send(res, 200, { ok: true, resources, server: mcpServerView(rec) }); }
+    if (rec.enabled === false) return send(res, 409, { error: 'MCP 服务器已停用：' + rec.name, code: 'MCP_SERVER_DISABLED' });
+    try {
+      const all = await mcpClient.listServerResources(mcpConnConfig(rec));
+      const resources = all.filter(x => mcpClient.resourceAllowed(rec, x.uri));
+      return send(res, 200, { ok: true, resources, blocked: all.length - resources.length, server: mcpServerView(rec) });
+    }
+    catch (e) { return send(res, 502, { error: String((e && e.message) || e) }); }
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p.length === 3 && p[2] === 'resource-templates' && req.method === 'GET'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });
+    if (rec.enabled === false) return send(res, 409, { error: 'MCP 服务器已停用：' + rec.name, code: 'MCP_SERVER_DISABLED' });
+    try { const resourceTemplates = await mcpClient.listServerResourceTemplates(mcpConnConfig(rec)); return send(res, 200, { ok: true, resourceTemplates, server: mcpServerView(rec) }); }
     catch (e) { return send(res, 502, { error: String((e && e.message) || e) }); }
   }
   if (p[0] === 'mcp-servers' && p[1] && p[2] === 'resources' && p[3] === 'read' && p.length === 4 && req.method === 'POST'){
     const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });
     let r; try { r = JSON.parse((await body(req, 32768)).toString('utf8')) || {}; } catch (e) { return send(res, 400, { error: '请求格式无效' }); }
     if (!r.uri || typeof r.uri !== 'string') return send(res, 400, { error: '缺少资源 uri' });
+    if (rec.enabled === false) return send(res, 409, { error: 'MCP 服务器已停用：' + rec.name, code: 'MCP_SERVER_DISABLED' });
+    if (!mcpClient.resourceAllowed(rec, r.uri)) {
+      auditRecord({ actor: req._principal.username, method: 'MCP_RESOURCE_READ', path: '/mcp-servers/' + p[1] + '/resources/read', status: 403, target: rec.name + ':' + r.uri, error: 'resource not allowed' });
+      return send(res, 403, { error: '资源未在允许列表中：' + r.uri, code: 'MCP_RESOURCE_NOT_ALLOWED' });
+    }
     try { const result = await mcpClient.readServerResource(mcpConnConfig(rec), r.uri); return send(res, 200, { ok: true, result }); }
     catch (e) { return send(res, 502, { error: String((e && e.message) || e) }); }
   }
   if (p[0] === 'mcp-servers' && p[1] && p.length === 3 && p[2] === 'prompts' && req.method === 'GET'){
     const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });
-    try { const prompts = await mcpClient.listServerPrompts(mcpConnConfig(rec)); return send(res, 200, { ok: true, prompts, server: mcpServerView(rec) }); }
+    if (rec.enabled === false) return send(res, 409, { error: 'MCP 服务器已停用：' + rec.name, code: 'MCP_SERVER_DISABLED' });
+    try {
+      const all = await mcpClient.listServerPrompts(mcpConnConfig(rec));
+      const prompts = all.filter(x => mcpClient.promptAllowed(rec, x.name));
+      return send(res, 200, { ok: true, prompts, blocked: all.length - prompts.length, server: mcpServerView(rec) });
+    }
     catch (e) { return send(res, 502, { error: String((e && e.message) || e) }); }
   }
   if (p[0] === 'mcp-servers' && p[1] && p[2] === 'prompts' && p[3] === 'get' && p.length === 4 && req.method === 'POST'){
     const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });
     let r; try { r = JSON.parse((await body(req, 32768)).toString('utf8')) || {}; } catch (e) { return send(res, 400, { error: '请求格式无效' }); }
     if (!r.name || typeof r.name !== 'string') return send(res, 400, { error: '缺少提示词 name' });
+    if (rec.enabled === false) return send(res, 409, { error: 'MCP 服务器已停用：' + rec.name, code: 'MCP_SERVER_DISABLED' });
+    if (!mcpClient.promptAllowed(rec, r.name)) {
+      auditRecord({ actor: req._principal.username, method: 'MCP_PROMPT_GET', path: '/mcp-servers/' + p[1] + '/prompts/get', status: 403, target: rec.name + ':' + r.name, error: 'prompt not allowed' });
+      return send(res, 403, { error: '提示词未在允许列表中：' + r.name, code: 'MCP_PROMPT_NOT_ALLOWED' });
+    }
     try { const result = await mcpClient.getServerPrompt(mcpConnConfig(rec), r.name, r.arguments || {}); return send(res, 200, { ok: true, result }); }
+    catch (e) { return send(res, 502, { error: String((e && e.message) || e) }); }
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p[2] === 'completion' && p.length === 3 && req.method === 'POST'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });
+    if (rec.enabled === false) return send(res, 409, { error: 'MCP 服务器已停用：' + rec.name, code: 'MCP_SERVER_DISABLED' });
+    let r; try { r = JSON.parse((await body(req, 16384)).toString('utf8')) || {}; } catch (e) { return send(res, 400, { error: '请求格式无效' }); }
+    if (!r.name || typeof r.name !== 'string' || !r.argument || typeof r.argument !== 'string') return send(res, 400, { error: '需要提供提示词 name 与参数名 argument' });
+    if (!mcpClient.promptAllowed(rec, r.name)) {
+      auditRecord({ actor: req._principal.username, method: 'MCP_PROMPT_COMPLETE', path: '/mcp-servers/' + p[1] + '/completion', status: 403, target: rec.name + ':' + r.name, error: 'prompt not allowed' });
+      return send(res, 403, { error: '提示词未在允许列表中：' + r.name, code: 'MCP_PROMPT_NOT_ALLOWED' });
+    }
+    try {
+      const value = r.value == null ? '' : String(r.value);
+      const result = await mcpClient.completeServerArgument(mcpConnConfig(rec), { type: 'ref/prompt', name: r.name }, { name: r.argument, value });
+      return send(res, 200, { ok: true, prompt: r.name, argument: r.argument, completion: (result && result.completion) || { values: [], total: 0, hasMore: false }, result });
+    }
     catch (e) { return send(res, 502, { error: String((e && e.message) || e) }); }
   }
   if (p[0] === 'mcp-servers' && p[1] && p.length === 2 && req.method === 'DELETE'){
@@ -4967,10 +5030,10 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
       const result = await mcpClient.testServer(mcpConnConfig(rec));
       rec.lastStatus = 'ok'; rec.lastError = ''; rec.lastCheckedAt = now; rec.protocolVersion = result.protocolVersion || '';
       rec.serverInfo = result.serverInfo || {}; rec.tools = result.tools || []; rec.toolCount = rec.tools.length; rec.updatedAt = rec.updatedAt || now;
-      rec.capabilities = result.capabilities || {}; rec.resources = result.resources || []; rec.prompts = result.prompts || [];
+      rec.capabilities = result.capabilities || {}; rec.resources = result.resources || []; rec.prompts = result.prompts || []; rec.resourceTemplates = result.resourceTemplates || [];
       save();
       auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_TEST', path: '/mcp-servers/' + p[1] + '/test', status: 200, target: rec.name, tools: rec.toolCount });
-      return send(res, 200, { ok: true, transport: result.transport, protocolVersion: result.protocolVersion, serverInfo: result.serverInfo, instructions: result.instructions, capabilities: rec.capabilities, tools: rec.tools, resources: rec.resources, prompts: rec.prompts, resourceError: result.resourceError || '', promptError: result.promptError || '', server: mcpServerView(rec) });
+      return send(res, 200, { ok: true, transport: result.transport, protocolVersion: result.protocolVersion, serverInfo: result.serverInfo, instructions: result.instructions, capabilities: rec.capabilities, tools: rec.tools, resources: rec.resources, prompts: rec.prompts, resourceTemplates: rec.resourceTemplates, resourceError: result.resourceError || '', promptError: result.promptError || '', resourceTemplateError: result.resourceTemplateError || '', server: mcpServerView(rec) });
     } catch (e) {
       const msg = String((e && e.message) || e);
       rec.lastStatus = 'error'; rec.lastError = msg; rec.lastCheckedAt = now;

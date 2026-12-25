@@ -1,6 +1,6 @@
-# 云枢网盘 MCP 支持指南（E130 + E131 + E132 增强）
+# 云枢网盘 MCP 支持指南（E130 + E131 + E132 + E133 增强）
 
-> 适用版本：v2.1.0 星桥版（源码维护到 E132）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
+> 适用版本：v2.1.0 星桥版（源码维护到 E133）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
 
 ## 一、两种方向
 
@@ -113,6 +113,7 @@ node mcp.js --config /path/to/config.json
 - E131：每台外部服务器可配置 `allowedTools` 白名单（空数组=全部）；`/mcp-tools`、`/mcp-tools/resources`、`/mcp-tools/prompts` 只聚合启用中的服务器；调用不在白名单内的工具返回 `403 MCP_TOOL_NOT_ALLOWED`，停用服务器调用返回 `409 MCP_SERVER_DISABLED`。
 - 外部 MCP 配置保存在 `data/db.json` 的 `mcpServers` 字段（按账户归属存储），HTTP 请求头与 stdio 环境变量可能包含令牌，请注意备份文件权限（默认 `0600`）。
 - E132：每次外部工具调用（成功、工具返回 `isError`、上游异常、白名单拦截、停用拦截）都会在该服务器记录的 `recentCalls` 中保留最近 20 条摘要（时间、工具名、是否成功、耗时 ms、错误码/错误摘要）；**不保存调用参数与结果正文**，编辑/停用服务器不会清空记录。
+- E133：每台外部服务器增加 `allowedResources`（资源 URI 白名单，留空=全部；条目以 `*` 结尾时按前缀匹配，例如 `yunshu://file/*`）与 `allowedPrompts`（提示词名称白名单，留空=全部）。资源列表/读取、提示词列表/获取/参数补全、聚合接口都会应用白名单；被拦截的读取返回 `403 MCP_RESOURCE_NOT_ALLOWED`，提示词获取/补全返回 `403 MCP_PROMPT_NOT_ALLOWED`；停用服务器访问资源/模板/提示词/补全接口统一返回 `409 MCP_SERVER_DISABLED`。
 - 公共投递版不开放 MCP 端点与面板。
 
 ### 5. 限制与说明
@@ -123,20 +124,22 @@ node mcp.js --config /path/to/config.json
 - stdout MCP 桥接按行 JSON-RPC 通信；每次外部 MCP 测试/调用使用一次性连接，不常驻子进程。
 - E131 资源/提示词代理仅转发列出与读取，不把外部资源缓存进云枢数据库；`resources/subscribe`、sampling、elicitation 等扩展未实现。
 - E132 外部资源/提示词默认从实时接口读取（`GET /mcp-servers/:id/resources|prompts`），读取内容只在网页临时展示，不写入数据库；最近调用历史仅保存摘要且上限 20 条。
+- E133 外部资源模板通过 `resources/templates/list` 读取，仅作为结构提示，不展开模板读取任意资源；提示词参数补全通过 `completion/complete` 代理（`ref/prompt` + 单个 `argument`），不代理资源补全；白名单只匹配名称/URI 字符串，不做内容级检查。
 
 ## 三、云枢作为 MCP 客户端（接入外部 MCP 工具）
 
-入口：登录后左侧导航 **「MCP 接入」**（E130，E131/E132 增强）。管理员可见完整功能。
+入口：登录后左侧导航 **「MCP 接入」**（E130，E131/E132/E133 增强）。管理员可见完整功能。
 
 ### 1. 网页面板
 
 1. 打开「MCP 接入」→「接入外部 MCP 工具」。
-2. 添加服务器：填写名称、传输方式（HTTP / stdio）、URL 或启动命令与参数、可选请求头/环境变量 JSON、超时，以及可选的「允许调用的工具」白名单（逗号分隔，留空=全部）。
+2. 添加服务器：填写名称、传输方式（HTTP / stdio）、URL 或启动命令与参数、可选请求头/环境变量 JSON、超时，以及可选的「允许调用的工具」「允许读取的资源 URI」「允许获取的提示词名称」白名单（逗号分隔，留空=全部；资源 URI 支持 `*` 结尾前缀通配，E133）。
 3. 保存后自动连接并测试，分页拉取工具列表，并展示工具/资源/提示词计数（E131）；状态显示「连接正常 / 连接失败」。
 4. 点击「调用工具」，下拉只列出白名单允许的工具（服务器停用时按钮不可用），填写 JSON 参数并执行。
 5. 每台服务器支持「编辑」（回填表单、保存后自动重测，不产生重复项）与「停用/启用」（E131）。
 6. 也可以通过「导入 mcpServers JSON」粘贴 Claude/Cursor 风格配置批量导入（同名跳过、非法条目计数，保留 `allowedTools`）。
 7. E132：服务器卡片在资源/提示词计数非零时显示「资源 N」「提示词 N」按钮，点击即可浏览外部资源并「读取」内容（展示文本或二进制占位），或浏览外部提示词、填写 JSON 参数「获取提示词」并查看返回消息；有调用记录时显示「最近调用 N」，可展开查看最近 20 次工具调用的工具名、成功/失败、耗时与错误摘要。
+8. E133：资源浏览面板同时展示外部服务器声明的「资源模板」（`uriTemplate`、名称、说明、MIME）；服务器卡片附加显示「资源白名单 N」「提示词白名单 N」；表单支持编辑回填资源/提示词白名单，保存重测后列表过滤结果同步更新。
 
 ### 2. 支持的外部传输
 
@@ -157,11 +160,14 @@ node mcp.js --config /path/to/config.json
 | `DELETE /mcp-servers/:id` | 删除外部 MCP 服务器（管理员） |
 | `POST /mcp-servers/:id/test` | 初始化并测试连接、分页拉取工具列表，并缓存 capabilities/resources/prompts 与状态（管理员） |
 | `GET /mcp-servers/:id/tools` | 实时拉取工具列表（管理员） |
-| `GET /mcp-servers/:id/resources` / `POST /mcp-servers/:id/resources/read` | 列出/读取外部 MCP 资源（管理员，E131） |
-| `GET /mcp-servers/:id/prompts` / `POST /mcp-servers/:id/prompts/get` | 列出/获取外部 MCP 提示词（管理员，E131） |
+| `GET /mcp-servers/:id/resources` / `POST /mcp-servers/:id/resources/read` | 列出/读取外部 MCP 资源（管理员，E131；E133 按 `allowedResources` 过滤，读取未授权返回 403 `MCP_RESOURCE_NOT_ALLOWED`） |
+| `GET /mcp-servers/:id/resource-templates` | 实时列出外部 MCP 资源模板 `resources/templates/list`（管理员，E133） |
+| `GET /mcp-servers/:id/prompts` / `POST /mcp-servers/:id/prompts/get` | 列出/获取外部 MCP 提示词（管理员，E131；E133 按 `allowedPrompts` 过滤，获取未授权返回 403 `MCP_PROMPT_NOT_ALLOWED`） |
+| `POST /mcp-servers/:id/completion` | `{name, argument, value}` 代理提示词参数补全 `completion/complete`（管理员，E133；受 `allowedPrompts` 约束） |
 | `POST /mcp-servers/:id/call` | `{tool, arguments}` 调用外部工具（管理员；E132 记录 `recentCalls`，成功/失败/拦截均记录） |
 | `GET /mcp-tools` | 聚合所有启用服务器中白名单允许的工具清单（管理员） |
-| `GET /mcp-tools/resources` / `GET /mcp-tools/prompts` | 聚合所有启用服务器的资源/提示词（可用 `?server_id=` 过滤，管理员，E131） |
+| `GET /mcp-tools/resources` / `GET /mcp-tools/prompts` | 聚合所有启用服务器的资源/提示词（可用 `?server_id=` 过滤，管理员，E131；E133 应用资源/提示词白名单并返回 `blocked`） |
+| `GET /mcp-tools/resource-templates` | 聚合所有启用服务器的资源模板（可用 `?server_id=` 过滤，管理员，E133） |
 
 ## 四、常见问题
 
@@ -171,6 +177,8 @@ node mcp.js --config /path/to/config.json
 - **工具调用提示「工具未在允许列表中」**：编辑该服务器清空白名单，或把工具名加入「允许调用的工具」后保存重测；停用状态需先启用。
 - **资源/提示词计数为 0**：外部服务器 `initialize` 时未声明 `resources`/`prompts` 能力，或对应方法返回错误；工具不受影响。
 - **最近调用里出现失败但工具本身正常**：卡片会区分「失败」行与错误摘要；`MCP_TOOL_NOT_ALLOWED` 表示白名单拦截，`MCP_SERVER_DISABLED` 表示服务器已停用，`MCP_TOOL_ERROR` 表示外部工具返回了 `isError`，`MCP_CALL_FAILED` 表示网络/协议错误。
+- **资源/提示词列表为空但服务器有数据**：检查 `allowedResources` / `allowedPrompts` 是否过于严格；资源白名单精确匹配 URI，只有以 `*` 结尾才按前缀匹配，可编辑服务器清空或调整白名单后保存重测。
+- **资源模板为空**：外部服务器未实现 `resources/templates/list`（或未声明 `resources` 能力）时模板列表为空，不影响资源本身；资源读取返回 `403 MCP_RESOURCE_NOT_ALLOWED` / 提示词返回 `403 MCP_PROMPT_NOT_ALLOWED` 时表示被本地白名单拦截，而非上游错误。
 - **管理工具调用返回 403**：使用了应用专用密码或普通成员会话；改用管理员访问令牌或管理员会话。
 - **写入超限**：单次写入 ≤ 16 MiB；大文件使用网页/REST 分片上传。
 
@@ -183,4 +191,6 @@ node mcp.js --config /path/to/config.json
 - `python3 tests/e131-mcp-ui-check.py`（E131）：Playwright 5/5 组，覆盖白名单与能力计数、编辑回填/改名不重复、停用/启用、调用下拉过滤与移动端布局。
 - `python3 tests/e132-mcp-browse-check.py`（E132）：4/4 组，覆盖资源/提示词实时列表与读取、调用历史（成功/工具错误/白名单拦截/停用拦截、编辑保留、20 条上限且最新在前）。
 - `python3 tests/e132-mcp-ui-check.py`（E132）：Playwright 6/6 组，覆盖卡片「最近调用」、浏览资源并读取、提示词带 JSON 参数获取、调用历史面板、390×844 移动端与 0 控制台报错。
+- `python3 tests/e133-mcp-allowlist-check.py`（E133）：5/5 组，覆盖资源模板缓存、资源/提示词白名单过滤与 403、提示词参数补全、聚合 blocked、编辑/导入规范化、停用 409。
+- `python3 tests/e133-mcp-ui-check.py`（E133）：Playwright 6/6 组，覆盖资源/提示词白名单表单与计数、资源模板展示、过滤后的浏览/读取/获取、编辑回填切换、390×844 与 0 console/page error。
 - 以上均为**项目自测**，不是第三方安全审计或生产认证；外部 MCP 服务器的兼容性取决于对方实现（仅覆盖 Streamable HTTP 与按行 JSON-RPC 的 stdio）。

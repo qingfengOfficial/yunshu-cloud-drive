@@ -1,11 +1,11 @@
-# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 增强）
+# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 增强）
 
 - 发布日期：2026-12-26
-- 功能基线：E130（E131、E132 为同版本维护增强）
+- 功能基线：E130（E131、E132、E133 为同版本维护增强）
 - 源码包：`yunshu-drive-v2.1.0-<sha8>.zip`（构建后生成，见 `docs/releases/`）
 - 发布元数据（`/health` → `release`）：`{"name":"Yunshu Drive","edition":"Final","version":"2.1.0","baseline":"E130","codename":"星桥","releasedAt":"2026-12-26"}`
 
-## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132）
+## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133）
 
 **云枢作为 MCP 服务端**
 
@@ -38,11 +38,18 @@
 - **测试：** 新增 `tests/e132-mcp-browse-check.py` 4/4、`tests/e132-mcp-ui-check.py` 6/6；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E96 5/5、E88 4/4。
 - **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E132。
 
+### E133 维护增强（同日）
+
+- **细粒度白名单：** 新增 `allowedResources`（URI，支持 `*` 结尾前缀通配）与 `allowedPrompts`（提示词名），留空=全部；列表/读取/获取/补全/聚合统一过滤，未授权 403 `MCP_RESOURCE_NOT_ALLOWED` / `MCP_PROMPT_NOT_ALLOWED`，停用 409 `MCP_SERVER_DISABLED`。
+- **资源模板与参数补全：** 新增 `GET /mcp-servers/:id/resource-templates`、`GET /mcp-tools/resource-templates`、`POST /mcp-servers/:id/completion`；`/test` 缓存 `resourceTemplates`；网页表单支持资源/提示词白名单编辑回填，资源浏览展示资源模板。
+- **测试：** 新增 `tests/e133-mcp-allowlist-check.py` 5/5、`tests/e133-mcp-ui-check.py` 6/6；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E132 4/4 + 6/6、E96 5/5、E88 4/4。
+- **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E133。
+
 ## 同时包含的既有维护
 
 - E128：分享复制只写入纯链接，兼容旧剪贴板尾随“提取码”文本。
 - E129：WorkBuddy 托管域名入口 `?sharecode=` 保留与缺失提示。
-- E130/E131/E132 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
+- E130–E133 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
 
 ## 升级与兼容
 

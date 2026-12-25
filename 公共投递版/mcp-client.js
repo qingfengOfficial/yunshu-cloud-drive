@@ -117,8 +117,10 @@ class HttpMcpConnection {
   async callTool(name, args) { return callToolVia(this, name, args); }
   async listResources() { return listResourcesVia(this); }
   async readResource(uri) { return readResourceVia(this, uri); }
+  async listResourceTemplates() { return listResourceTemplatesVia(this); }
   async listPrompts() { return listPromptsVia(this); }
   async getPrompt(name, args) { return getPromptVia(this, name, args); }
+  async complete(ref, argument) { return completeVia(this, ref, argument); }
   async close() {
     if (this.closed) return;
     this.closed = true;
@@ -226,8 +228,10 @@ class StdioMcpConnection {
   async callTool(name, args) { return callToolVia(this, name, args); }
   async listResources() { return listResourcesVia(this); }
   async readResource(uri) { return readResourceVia(this, uri); }
+  async listResourceTemplates() { return listResourceTemplatesVia(this); }
   async listPrompts() { return listPromptsVia(this); }
   async getPrompt(name, args) { return getPromptVia(this, name, args); }
+  async complete(ref, argument) { return completeVia(this, ref, argument); }
   async close() {
     if (this.closed) return;
     this.closed = true;
@@ -285,6 +289,22 @@ async function readResourceVia(conn, uri) {
   return r || { contents: [] };
 }
 
+async function listResourceTemplatesVia(conn) {
+  const out = [];
+  let cursor;
+  for (let page = 0; page < 10; page++) {
+    const r = await conn.request('resources/templates/list', cursor ? { cursor } : undefined);
+    if (r && Array.isArray(r.resourceTemplates)) out.push(...r.resourceTemplates);
+    cursor = r && r.nextCursor;
+    if (!cursor) break;
+  }
+  return out.map(x => ({
+    uriTemplate: String(x && x.uriTemplate || ''), name: String(x && x.name || ''), title: x && x.title ? String(x.title) : '',
+    description: x && x.description ? String(x.description).slice(0, 800) : '',
+    mimeType: x && x.mimeType ? String(x.mimeType) : '',
+  })).filter(x => x.uriTemplate);
+}
+
 async function listPromptsVia(conn) {
   const out = [];
   let cursor;
@@ -305,6 +325,21 @@ async function getPromptVia(conn, name, args) {
   if (!name) throw new McpClientError('缺少提示词名称');
   const r = await conn.request('prompts/get', { name: String(name), arguments: (args && typeof args === 'object' && !Array.isArray(args)) ? args : {} });
   return r || { messages: [] };
+}
+
+async function completeVia(conn, ref, argument) {
+  if (!ref || typeof ref !== 'object' || !ref.type) throw new McpClientError('缺少补全引用 ref');
+  const arg = argument || {};
+  if (!arg.name) throw new McpClientError('缺少补全参数名 argument.name');
+  const r = await conn.request('completion/complete', {
+    ref,
+    argument: { name: String(arg.name), value: String(arg.value == null ? '' : arg.value).slice(0, 2000) },
+  });
+  const c = (r && r.completion) || {};
+  const values = Array.isArray(c.values) ? c.values.map(x => String(x)) : [];
+  const total = typeof c.total === 'number' ? c.total : values.length;
+  const hasMore = typeof c.hasMore === 'boolean' ? c.hasMore : false;
+  return { completion: { values, total, hasMore } };
 }
 
 async function callToolVia(conn, name, args) {
@@ -343,9 +378,10 @@ async function testServer(cfg) {
     const init = await conn.initialize();
     const caps = init.capabilities || {};
     const tools = await conn.listTools();
-    let resources = [], prompts = [], resourceError = '', promptError = '';
+    let resources = [], prompts = [], resourceTemplates = [], resourceError = '', promptError = '', resourceTemplateError = '';
     if (caps.resources) {
       try { resources = await conn.listResources(); } catch (e) { resourceError = String((e && e.message) || e); }
+      try { resourceTemplates = await conn.listResourceTemplates(); } catch (e) { resourceTemplateError = String((e && e.message) || e); }
     }
     if (caps.prompts) {
       try { prompts = await conn.listPrompts(); } catch (e) { promptError = String((e && e.message) || e); }
@@ -357,7 +393,7 @@ async function testServer(cfg) {
       serverInfo: init.serverInfo || {},
       instructions: init.instructions ? String(init.instructions).slice(0, 2000) : '',
       capabilities: caps,
-      tools, resources, prompts, resourceError, promptError,
+      tools, resources, prompts, resourceTemplates, resourceError, promptError, resourceTemplateError,
     };
   });
 }
@@ -389,6 +425,27 @@ async function listServerPrompts(cfg) {
 async function getServerPrompt(cfg, name, args) {
   return withConnection(cfg, async conn => { await conn.initialize(); return conn.getPrompt(name, args); });
 }
+async function listServerResourceTemplates(cfg) {
+  return withConnection(cfg, async conn => { await conn.initialize(); return conn.listResourceTemplates(); });
+}
+async function completeServerArgument(cfg, ref, argument) {
+  return withConnection(cfg, async conn => { await conn.initialize(); return conn.complete(ref, argument); });
+}
+function normalizeAllowList(v) {
+  const raw = Array.isArray(v) ? v : (typeof v === 'string' ? v.split(/[,\n]/) : []);
+  return [...new Set(raw.map(x => String(x || '').trim()).filter(Boolean))].slice(0, 200);
+}
+function resourceAllowed(cfg, uri) {
+  const list = Array.isArray(cfg && cfg.allowedResources) ? cfg.allowedResources : [];
+  if (!list.length) return true;
+  const u = String(uri || '');
+  return list.some(p => p.endsWith('*') ? u.startsWith(p.slice(0, -1)) : u === p);
+}
+function promptAllowed(cfg, name) {
+  const list = Array.isArray(cfg && cfg.allowedPrompts) ? cfg.allowedPrompts : [];
+  if (!list.length) return true;
+  return list.includes(String(name || ''));
+}
 function toolAllowed(cfg, tool) {
   const list = Array.isArray(cfg && cfg.allowedTools) ? cfg.allowedTools : [];
   if (!list.length) return true;
@@ -403,14 +460,17 @@ function normalizeServerInput(input, { allowStdio = true } = {}) {
   const transport = r.transport === 'stdio' ? 'stdio' : (r.transport === 'http' || !r.transport ? 'http' : null);
   if (!transport) throw new McpClientError('transport 仅支持 http 或 stdio');
   if (transport === 'stdio' && !allowStdio) throw new McpClientError('当前环境不允许 stdio MCP 服务器');
-  const rawAllowed = Array.isArray(r.allowedTools) ? r.allowedTools : (Array.isArray(r.allowed_tools) ? r.allowed_tools : (typeof r.allowedTools === 'string' ? r.allowedTools.split(/[,\n]/) : []));
-  const allowedTools = [...new Set(rawAllowed.map(x => String(x || '').trim()).filter(Boolean))].slice(0, 200);
+  const allowedTools = normalizeAllowList(r.allowedTools !== undefined ? r.allowedTools : r.allowed_tools);
+  const allowedResources = normalizeAllowList(r.allowedResources !== undefined ? r.allowedResources : r.allowed_resources);
+  const allowedPrompts = normalizeAllowList(r.allowedPrompts !== undefined ? r.allowedPrompts : r.allowed_prompts);
   const out = {
     name,
     transport,
     enabled: r.enabled === undefined ? true : !!r.enabled,
     timeoutMs: clampTimeout(r.timeoutMs || r.timeout_ms, transport === 'stdio' ? 20000 : 15000),
     allowedTools,
+    allowedResources,
+    allowedPrompts,
   };
   if (transport === 'http') {
     let url = String(r.url || '').trim().slice(0, 2000);
@@ -470,6 +530,7 @@ function redactServer(cfg) {
 
 module.exports = {
   McpClientError, HttpMcpConnection, StdioMcpConnection,
-  createConnection, testServer, listServerTools, callServerTool, listServerResources, readServerResource, listServerPrompts, getServerPrompt, toolAllowed,
+  createConnection, testServer, listServerTools, callServerTool, listServerResources, readServerResource, listServerResourceTemplates, listServerPrompts, getServerPrompt, completeServerArgument,
+  toolAllowed, resourceAllowed, promptAllowed,
   normalizeServerInput, parseImport, redactServer, sanitizeHeaders,
 };

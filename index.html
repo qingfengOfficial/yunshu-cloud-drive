@@ -29617,13 +29617,17 @@ const T = {
   editBtn:['编辑','Edit'], cancelEdit:['取消编辑','Cancel'], saveEdit:['保存修改并测试','Save & test'], editTitle:['编辑 MCP 服务器','Edit MCP server'], addTitle2:['添加 MCP 服务器','Add MCP server'],
   enableBtn:['启用','Enable'], disableBtn:['停用','Disable'], disabledTag:['已停用','Disabled'], enabledNotice:['已启用：@0','Enabled: @0'], disabledNotice:['已停用：@0','Disabled: @0'],
   allowedLabel:['允许调用的工具（逗号分隔；留空=全部）','Allowed tools (comma separated; empty = all)'], allowedShort:['白名单 @0','Allowlist @0'],
+  allowedResLabel:['允许读取的资源 URI（逗号分隔，支持 * 结尾前缀；留空=全部）','Allowed resource URIs (comma separated, trailing * prefix wildcard; empty = all)'],
+  allowedPromptsLabel:['允许获取的提示词名称（逗号分隔；留空=全部）','Allowed prompt names (comma separated; empty = all)'],
+  resAllowShort:['资源白名单 @0','Resource allowlist @0'], promptAllowShort:['提示词白名单 @0','Prompt allowlist @0'],
+  templatesTitle:['资源模板','Resource templates'],
   resShort:['资源 @0','Resources @0'], promptShort:['提示词 @0','Prompts @0'], noToolsAllowed:['没有允许调用的工具','No allowed tools'],
   inspectRes:['资源 @0','Resources @0'], inspectPrompts:['提示词 @0','Prompts @0'], recentCalls:['最近调用 @0','Recent calls @0'],
   callsTitle:['最近工具调用','Recent tool calls'], noCalls:['还没有调用记录','No calls yet'], callSuccess:['成功','ok'], callFailed2:['失败','failed'], closed:['收起','Close'],
   loadRes:['正在读取资源清单…','Loading resources…'], loadPrompts:['正在读取提示词清单…','Loading prompts…'], resEmpty:['服务器没有暴露资源','No resources exposed'], promptEmpty:['服务器没有暴露提示词','No prompts exposed'],
   readRes:['读取','Read'], readResBusy:['读取中…','Reading…'], promptArgs:['提示词参数 JSON','Prompt arguments JSON'], getPrompt:['获取提示词','Get prompt'], getPromptBusy:['获取中…','Fetching…'],
   resResult:['资源内容','Resource content'], promptResult:['提示词消息','Prompt messages'], promptArgsBad:['提示词参数必须是 JSON 对象','Prompt arguments must be a JSON object'], promptArgsParse:['提示词参数 JSON 解析失败：@0','Invalid prompt arguments JSON: @0'],
-  foot:['E132 · 云枢 MCP 服务端 + 外部工具/资源/提示词接入','E132 · Yunshu MCP server + external tools/resources/prompts'],
+  foot:['E133 · 云枢 MCP 服务端 + 外部工具/资源/提示词接入','E133 · Yunshu MCP server + external tools/resources/prompts'],
 };
 function t(k){ const v=T[k]; if(!v) return k; let s=isEn()?v[1]:v[0]; for(let i=1;i<arguments.length;i++) s=s.split('@'+(i-1)).join(String(arguments[i]==null?'':arguments[i])); return s; }
 function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -29705,10 +29709,13 @@ function inspectBox(rec){
   let body='';
   if (busy) body='<p class="e130-note">'+esc(t(ins.kind==='resources'?'loadRes':'loadPrompts'))+'</p>';
   else if (ins.error) body='<p class="e130-err">'+esc(ins.error)+'</p>';
-  else if (!ins.items || !ins.items.length) body='<p class="e130-note">'+esc(t(ins.kind==='resources'?'resEmpty':'promptEmpty'))+'</p>';
   else if (ins.kind==='resources'){
-    body='<div class="e130-row" style="display:grid;gap:6px">'+ins.items.map((r,i)=>'<div class="e132-item"><div><b>'+esc(r.name||r.title||r.uri)+'</b><code>'+esc(r.uri)+'</code>'+(r.mimeType?'<span class="e132-sub">'+esc(r.mimeType)+'</span>':'')+(r.description?'<p>'+esc(r.description)+'</p>':'')+'</div><button type="button" class="e130-btn" data-e132read="'+i+'">'+esc(t('readRes'))+'</button></div>').join('')+'</div>';
-  } else {
+    const tpls=(Array.isArray(ins.templates)?ins.templates:[]);
+    const tplBlock=tpls.length ? '<div class="e132-sub">'+esc(t('templatesTitle'))+'</div><div style="display:grid;gap:6px">'+tpls.map(tp=>'<div class="e132-item"><div><b>'+esc(tp.name||tp.title||tp.uriTemplate||'')+'</b><code>'+esc(tp.uriTemplate||'')+'</code>'+(tp.mimeType?'<span class="e132-sub">'+esc(tp.mimeType)+'</span>':'')+(tp.description?'<p>'+esc(tp.description)+'</p>':'')+'</div></div>').join('')+'</div>' : '';
+    const items=(Array.isArray(ins.items)?ins.items:[]);
+    body=tplBlock + (items.length ? '<div style="display:grid;gap:6px">'+items.map((r,i)=>'<div class="e132-item"><div><b>'+esc(r.name||r.title||r.uri)+'</b><code>'+esc(r.uri)+'</code>'+(r.mimeType?'<span class="e132-sub">'+esc(r.mimeType)+'</span>':'')+(r.description?'<p>'+esc(r.description)+'</p>':'')+'</div><button type="button" class="e130-btn" data-e132read="'+i+'">'+esc(t('readRes'))+'</button></div>').join('')+'</div>' : '<p class="e130-note">'+esc(t('resEmpty'))+'</p>');
+  } else if (!ins.items || !ins.items.length) body='<p class="e130-note">'+esc(t('promptEmpty'))+'</p>';
+  else {
     body='<div style="display:grid;gap:6px">'+ins.items.map((pr,i)=>'<div class="e132-item"><div><b>'+esc(pr.name||'')+'</b>'+(pr.description?'<p>'+esc(pr.description)+'</p>':'')+((pr.arguments||[]).length?'<span class="e132-sub">'+esc((pr.arguments||[]).map(a=>a.name+(a.required?'*':'')).join(', '))+'</span>':'')+'</div><button type="button" class="e130-btn" data-e132promptget="'+i+'">'+esc(t('getPrompt'))+'</button></div>').join('')+'</div>' +
       '<div class="e132-sub">'+esc(t('promptArgs'))+'</div><textarea class="e130-textarea" id="e132PromptArgs" placeholder="{}">'+esc(ins.args||'{}')+'</textarea>';
   }
@@ -29739,9 +29746,11 @@ function serverCard(rec){
   const meta=rec.transport==='stdio' ? [rec.command].concat(rec.args||[]).join(' ') : (rec.url||'');
   const extra=[t('toolsN', rec.toolCount||0)];
   if (allow.length) extra.push(t('allowedShort', allow.length));
+  if (Array.isArray(rec.allowedResources) && rec.allowedResources.length) extra.push(t('resAllowShort', rec.allowedResources.length));
+  if (Array.isArray(rec.allowedPrompts) && rec.allowedPrompts.length) extra.push(t('promptAllowShort', rec.allowedPrompts.length));
   const callCount=Array.isArray(rec.recentCalls)?rec.recentCalls.length:0;
   const insp=(kind,label)=>'<button type="button" class="e130-btn" data-e132inspect="'+kind+'" data-e132sid="'+esc(rec.id)+'">'+esc(label)+'</button>';
-  const inspBtns=(rec.resourceCount?insp('resources',t('inspectRes',rec.resourceCount)):'')+(rec.promptCount?insp('prompts',t('inspectPrompts',rec.promptCount)):'')+(callCount?insp('calls',t('recentCalls',callCount)):'');
+  const inspBtns=((rec.resourceCount||rec.resourceTemplateCount)?insp('resources',t('inspectRes',rec.resourceCount||0)):'')+(rec.promptCount?insp('prompts',t('inspectPrompts',rec.promptCount)):'')+(callCount?insp('calls',t('recentCalls',callCount)):'');
   return '<article class="e130-server" data-e130server="'+esc(rec.id)+'">' +
     '<div class="e130-serverhead"><b>'+esc(rec.name)+'</b><span class="e130-badge">'+esc(rec.transport==='stdio'?t('stdioLabel'):t('httpLabel'))+'</span>'+statusBadge(rec)+(off?'<span class="e130-status warn">'+esc(t('disabledTag'))+'</span>':'')+'<span class="e130-muted">'+esc(extra.join(' · '))+'</span></div>' +
     '<div class="e130-servermeta"><code>'+esc(meta)+'</code></div>' +
@@ -29761,6 +29770,8 @@ function renderForm(){
   const env = ed && ed.env && Object.keys(ed.env).length ? JSON.stringify(ed.env, null, 2) : '';
   const argsStr = ed && Array.isArray(ed.args) ? ed.args.map(x=>/\s/.test(String(x))?'"'+String(x).replace(/"/g,'\\"')+'"':String(x)).join(' ') : '';
   const allowedStr = ed && Array.isArray(ed.allowedTools) ? ed.allowedTools.join(', ') : '';
+  const allowedResStr = ed && Array.isArray(ed.allowedResources) ? ed.allowedResources.join(', ') : '';
+  const allowedPromptStr = ed && Array.isArray(ed.allowedPrompts) ? ed.allowedPrompts.join(', ') : '';
   return '<form class="e130-form" id="e130ServerForm"><div class="e130-boxhead" style="padding:0;border:0"><h3>'+esc(t(ed?'editTitle':'addTitle'))+'</h3></div>' +
     '<div class="e130-row"><input class="e130-input e130-grow" id="e130Name" maxlength="60" autocomplete="off" placeholder="'+esc(t('namePh'))+'" value="'+jv(ed?ed.name:'')+'">' +
       '<select class="e130-select" id="e130Transport"><option value="http"'+(ed&&ed.transport==='http'?' selected':'')+'>'+esc(t('httpLabel'))+'</option><option value="stdio"'+(ed&&ed.transport==='stdio'?' selected':'')+'>'+esc(t('stdioLabel'))+'</option></select>' +
@@ -29771,6 +29782,8 @@ function renderForm(){
       '<input class="e130-input" id="e130Args" autocomplete="off" placeholder="'+esc(t('argsPh'))+'" value="'+jv(argsStr)+'">' +
       '<textarea class="e130-textarea" id="e130Env" placeholder="'+esc(t('envPh'))+'">'+jv(env)+'</textarea></div>' +
     '<input class="e130-input" id="e130Allowed" autocomplete="off" placeholder="'+esc(t('allowedLabel'))+'" value="'+jv(allowedStr)+'">' +
+    '<input class="e130-input" id="e130AllowedResources" autocomplete="off" placeholder="'+esc(t('allowedResLabel'))+'" value="'+jv(allowedResStr)+'">' +
+    '<input class="e130-input" id="e130AllowedPrompts" autocomplete="off" placeholder="'+esc(t('allowedPromptsLabel'))+'" value="'+jv(allowedPromptStr)+'">' +
     '<div class="e130-row"><button type="submit" class="e130-btn primary">'+esc(t(ed?'saveEdit':'saveBtn'))+'</button>' +
       (ed?'<button type="button" class="e130-btn" data-e130canceledit="1">'+esc(t('cancelEdit'))+'</button>':'') +
       '<span class="e130-muted">'+esc(t('timeout'))+'</span><span class="e130-err" id="e130FormErr">'+esc(S.formErr||'')+'</span></div>' +
@@ -29839,10 +29852,14 @@ async function saveServer(){
   const timeoutMs=Number((modal.querySelector('#e130Timeout')||{}).value||0)||undefined;
   const allowedRaw=(modal.querySelector('#e130Allowed')||{}).value||'';
   const allowedTools=allowedRaw.split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
+  const allowedResRaw=(modal.querySelector('#e130AllowedResources')||{}).value||'';
+  const allowedResources=allowedResRaw.split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
+  const allowedPromptRaw=(modal.querySelector('#e130AllowedPrompts')||{}).value||'';
+  const allowedPrompts=allowedPromptRaw.split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
   const editing=S.editing;
   const prev=editing ? (S.servers||[]).find(x=>x.id===editing) : null;
   S.formErr='';
-  let payload={ name:name.trim(), transport, timeoutMs, allowedTools, enabled: prev ? prev.enabled!==false : true };
+  let payload={ name:name.trim(), transport, timeoutMs, allowedTools, allowedResources, allowedPrompts, enabled: prev ? prev.enabled!==false : true };
   if (editing) payload.id=editing;
   try{
     if (transport==='http'){
@@ -29900,12 +29917,16 @@ async function importServers(){
 async function openInspect(id, kind){
   const cur=S.inspect;
   if (cur && cur.serverId===id && cur.kind===kind){ S.inspect=null; render(); return; }
-  S.inspect={ serverId:id, kind, busy:kind!=='calls', items:[], error:'', result:'', args:'{}' };
+  S.inspect={ serverId:id, kind, busy:kind!=='calls', items:[], templates:[], error:'', result:'', args:'{}' };
   render();
   if (kind==='calls') return;
   try{
     const j=await call('/mcp-servers/'+encodeURIComponent(id)+(kind==='resources'?'/resources':'/prompts'));
-    if (S.inspect && S.inspect.serverId===id && S.inspect.kind===kind){ S.inspect.items=(kind==='resources'?(j.resources||[]):(j.prompts||[])); S.inspect.error=''; }
+    let templates=[];
+    if (kind==='resources'){
+      try{ const tj=await call('/mcp-servers/'+encodeURIComponent(id)+'/resource-templates'); templates=Array.isArray(tj.resourceTemplates)?tj.resourceTemplates:[]; }catch(_){ templates=[]; }
+    }
+    if (S.inspect && S.inspect.serverId===id && S.inspect.kind===kind){ S.inspect.items=(kind==='resources'?(j.resources||[]):(j.prompts||[])); S.inspect.templates=templates; S.inspect.error=''; }
   }catch(e){ if (S.inspect && S.inspect.serverId===id && S.inspect.kind===kind) S.inspect.error=String((e&&e.message)||e); }
   finally{ if (S.inspect && S.inspect.serverId===id && S.inspect.kind===kind){ S.inspect.busy=false; if (S.open) render(); } }
 }
@@ -30011,11 +30032,11 @@ new MutationObserver(()=>injectEntry()).observe(document.body, { childList:true,
 setTimeout(injectEntry, 0);
 window.addEventListener('ys:langchange', ()=>{ syncEntryLabel(); if (S.open) render(); });
 window.__E130 = {
-  version:'E132', open, close, loadData, testServer, deleteServer, runToolCall, saveServer, toggleServer, openInspect, readInspectResource, getInspectPrompt,
+  version:'E133', open, close, loadData, testServer, deleteServer, runToolCall, saveServer, toggleServer, openInspect, readInspectResource, getInspectPrompt,
   state: ()=>({ open:S.open, loading:S.loading, error:S.error, info:S.info ? { endpoint:S.info.endpoint, toolCount:S.info.toolCount } : null,
-    editing:S.editing, servers:(S.servers||[]).map(x=>({ id:x.id, name:x.name, transport:x.transport, enabled:x.enabled!==false, lastStatus:x.lastStatus, toolCount:x.toolCount, allowedTools:Array.isArray(x.allowedTools)?x.allowedTools:[], resourceCount:x.resourceCount||0, promptCount:x.promptCount||0, tools:(x.tools||[]).map(t=>t.name), recentCalls:(x.recentCalls||[]).map(c=>({ tool:c.tool, ok:!!c.ok, ms:c.ms, code:c.code||'', error:c.error||'' })), lastError:x.lastError })),
+    editing:S.editing, servers:(S.servers||[]).map(x=>({ id:x.id, name:x.name, transport:x.transport, enabled:x.enabled!==false, lastStatus:x.lastStatus, toolCount:x.toolCount, allowedTools:Array.isArray(x.allowedTools)?x.allowedTools:[], allowedResources:Array.isArray(x.allowedResources)?x.allowedResources:[], allowedPrompts:Array.isArray(x.allowedPrompts)?x.allowedPrompts:[], resourceCount:x.resourceCount||0, resourceTemplateCount:x.resourceTemplateCount||0, promptCount:x.promptCount||0, tools:(x.tools||[]).map(t=>t.name), recentCalls:(x.recentCalls||[]).map(c=>({ tool:c.tool, ok:!!c.ok, ms:c.ms, code:c.code||'', error:c.error||'' })), lastError:x.lastError })),
     notice:S.notice, call:S.call ? { serverId:S.call.serverId, tool:S.call.tool, result:S.call.result, error:S.call.error, resultOk:S.call.resultOk } : null,
-    inspect:S.inspect ? { serverId:S.inspect.serverId, kind:S.inspect.kind, busy:!!S.inspect.busy, items:(S.inspect.items||[]).length, result:S.inspect.result, error:S.inspect.error, args:S.inspect.args } : null }),
+    inspect:S.inspect ? { serverId:S.inspect.serverId, kind:S.inspect.kind, busy:!!S.inspect.busy, items:(S.inspect.items||[]).length, templates:(S.inspect.templates||[]).length, result:S.inspect.result, error:S.inspect.error, args:S.inspect.args } : null }),
   fill: (o)=>{ if(!modal||!o) return; for(const [id,v] of Object.entries(o)){ const el=modal.querySelector('#'+id); if(!el) continue; el.value=v; if(id==='e130Transport') syncTransport(); } },
 };
 })();

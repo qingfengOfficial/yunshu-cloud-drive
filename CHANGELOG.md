@@ -1,8 +1,19 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E132 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E133 维护）
 
-> 本文件合并 E20 至 E132 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E133 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E133 · MCP 增强：资源/提示词白名单、资源模板与参数补全（2026-12-26）
+
+> 属于 **v2.1.0 星桥版** 的维护增强（功能基线仍为 E130，RELEASE 元数据不变）。以下测试均为项目自测，**不是第三方安全审计**。
+
+- **细粒度白名单：** 外部 MCP 服务器新增 `allowedResources`（资源 URI，留空=全部，支持 `*` 结尾前缀通配）与 `allowedPrompts`（提示词名称，留空=全部）；`normalizeServerInput` 支持数组或逗号/换行字符串并去重、上限 200；编辑/导入保留。`toolAllowed` 之外新增 `resourceAllowed` / `promptAllowed`。
+- **权限执行：** `/mcp-servers/:id/resources` 与 `/mcp-tools/resources` 按白名单过滤并返回 `blocked`；`resources/read` 未授权返回 `403 MCP_RESOURCE_NOT_ALLOWED`；`/prompts` 与 `/mcp-tools/prompts` 同理过滤；`prompts/get` 与 `completion` 未授权返回 `403 MCP_PROMPT_NOT_ALLOWED`；停用服务器访问资源/模板/提示词/补全接口统一返回 `409 MCP_SERVER_DISABLED`。
+- **资源模板与补全：** 新增 `GET /mcp-servers/:id/resource-templates`（实时 `resources/templates/list`）与 `GET /mcp-tools/resource-templates` 聚合；`/test` 缓存 `resourceTemplates` 与 `resourceTemplateCount`；新增 `POST /mcp-servers/:id/completion`（`{name, argument, value}` 代理 `completion/complete`，`ref/prompt`）；`mcp-client.js` 新增 `listResourceTemplatesVia` / `completeVia` / `listServerResourceTemplates` / `completeServerArgument` 及连接方法。
+- **网页「MCP 接入」：** 表单新增「允许读取的资源 URI」「允许获取的提示词名称」输入，编辑回填；卡片显示资源/提示词白名单计数；资源浏览面板展示外部服务器声明的资源模板；`window.__E130.version` 更新为 `E133`。
+- **测试：** 新增 `tests/e133-mcp-allowlist-check.py` 5/5、`tests/e133-mcp-ui-check.py` 6/6；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E132 4/4 + 6/6、E96 5/5、E88 4/4。
+- **边界：** 白名单只做 URI/名称字符串匹配（不做内容级检查）；资源模板只作结构展示，不因模板放行任意读取；不代理资源级补全；外部资源/提示词内容仍不持久化。
 
 ## E132 · MCP 增强：外部资源/提示词浏览与最近调用历史（2026-12-26）
 

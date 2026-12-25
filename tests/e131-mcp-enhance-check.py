@@ -66,15 +66,29 @@ class FakeMcpE131(BaseHTTPRequestHandler):
             if name == 'add': return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': str((args.get('a') or 0) + (args.get('b') or 0))}]}})
             return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': 'unknown tool'}], 'isError': True}})
         if method == 'resources/list':
-            return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'resources': [{'uri': 'fake://doc/1', 'name': 'Doc One', 'title': 'Doc One', 'description': 'A fake doc', 'mimeType': 'text/plain'}]}})
+            default_res = [{'uri': 'fake://doc/1', 'name': 'Doc One', 'title': 'Doc One', 'description': 'A fake doc', 'mimeType': 'text/plain'}]
+            return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'resources': list(getattr(self, 'resources_list', default_res))}})
+        if method == 'resources/templates/list':
+            default_tpl = [{'uriTemplate': 'fake://doc/{id}', 'name': 'Doc template', 'description': 'Fake doc template', 'mimeType': 'text/plain'}]
+            return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'resourceTemplates': list(getattr(self, 'resources_templates', default_tpl))}})
         if method == 'resources/read':
             uri = params.get('uri', '')
-            return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'contents': [{'uri': uri, 'mimeType': 'text/plain', 'text': 'FAKE RESOURCE ' + uri}]}})
+            text = 'FAKE RESOURCE ' + uri
+            if uri == 'fake://secret/2': text = 'SECRET RESOURCE ' + uri
+            return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'contents': [{'uri': uri, 'mimeType': 'text/plain', 'text': text}]}})
         if method == 'prompts/list':
-            return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'prompts': [{'name': 'greet', 'description': 'Greet user', 'arguments': [{'name': 'who', 'description': 'who', 'required': True}]}]}})
+            default_prompts = [{'name': 'greet', 'description': 'Greet user', 'arguments': [{'name': 'who', 'description': 'who', 'required': True}]}]
+            return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'prompts': list(getattr(self, 'prompts_list', default_prompts))}})
         if method == 'prompts/get':
             who = (params.get('arguments') or {}).get('who', '')
             return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'description': 'Greet user', 'messages': [{'role': 'user', 'content': {'type': 'text', 'text': 'Hello ' + str(who)}}]}})
+        if method == 'completion/complete':
+            ref = params.get('ref') or {}; arg = params.get('argument') or {}
+            if ref.get('type') == 'ref/prompt' and ref.get('name') == 'greet' and arg.get('name') == 'who':
+                vals = ['云枢', '云枢E133'] if str(arg.get('value') or '') else ['云枢']
+            else:
+                vals = []
+            return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'result': {'completion': {'values': vals, 'total': len(vals), 'hasMore': False}}})
         if mid is None: return self._send(202, None)
         return self._send(200, {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32601, 'message': 'not found'}})
 

@@ -1,8 +1,19 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E132 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E133 maintenance)
 
-> This file combines stage announcements from E20 through E132. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E133. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E133 · MCP enhancements: resource/prompt allowlists, resource templates and argument completion (2026-12-26)
+
+> A maintenance enhancement on **v2.1.0 Star Bridge** (feature baseline remains E130; RELEASE metadata unchanged). All tests below are author self-tests, **not a third-party security audit**.
+
+- **Fine-grained allowlists:** external MCP servers add `allowedResources` (resource URIs, empty = all, trailing `*` = prefix wildcard) and `allowedPrompts` (prompt names, empty = all); `normalizeServerInput` accepts arrays or comma/newline strings, dedupes and caps at 200; edit/import preserve them. Adds `resourceAllowed` / `promptAllowed` alongside `toolAllowed`.
+- **Enforcement:** `/mcp-servers/:id/resources` and `/mcp-tools/resources` filter by allowlist and report `blocked`; unauthorized `resources/read` returns `403 MCP_RESOURCE_NOT_ALLOWED`; `/prompts` and `/mcp-tools/prompts` filter similarly; unauthorized `prompts/get` and `completion` return `403 MCP_PROMPT_NOT_ALLOWED`; disabled servers return `409 MCP_SERVER_DISABLED` for resources/templates/prompts/completion.
+- **Resource templates and completion:** adds `GET /mcp-servers/:id/resource-templates` (live `resources/templates/list`) and aggregate `GET /mcp-tools/resource-templates`; `/test` caches `resourceTemplates` and `resourceTemplateCount`; adds `POST /mcp-servers/:id/completion` (`{name, argument, value}` proxying `completion/complete` with `ref/prompt`); `mcp-client.js` adds `listResourceTemplatesVia` / `completeVia` / `listServerResourceTemplates` / `completeServerArgument` and connection methods.
+- **MCP Access panel:** the form adds "Allowed resource URIs" and "Allowed prompt names" inputs with edit prefilling; server cards show resource/prompt allowlist counts; the resource browser renders declared resource templates; `window.__E130.version` becomes `E133`.
+- **Tests:** adds `tests/e133-mcp-allowlist-check.py` 5/5 and `tests/e133-mcp-ui-check.py` 6/6; regressions E130 10/10 + 6/6, E131 5/5 + 5/5, E132 4/4 + 6/6, E96 5/5 and E88 4/4.
+- **Limits:** allowlists only match URI/name strings (no content-level inspection); templates are structural hints and do not grant read access; resource-level completion is not proxied; external resource/prompt content is still not persisted.
 
 ## E132 · MCP enhancements: external resource/prompt browsing and recent call history (2026-12-26)
 
