@@ -1,11 +1,11 @@
-# 云枢网盘 v2.1.0 星桥版发布说明（E130）
+# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 增强）
 
 - 发布日期：2026-12-26
-- 功能基线：E130
+- 功能基线：E130（E131 为同版本维护增强）
 - 源码包：`yunshu-drive-v2.1.0-<sha8>.zip`（构建后生成，见 `docs/releases/`）
 - 发布元数据（`/health` → `release`）：`{"name":"Yunshu Drive","edition":"Final","version":"2.1.0","baseline":"E130","codename":"星桥","releasedAt":"2026-12-26"}`
 
-## 本版重点：MCP 双向支持
+## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131）
 
 **云枢作为 MCP 服务端**
 
@@ -22,11 +22,20 @@
 - 外部配置保存在 `data/db.json` 的 `mcpServers`；HTTP 客户端兼容 JSON 与 SSE 响应并回传 `Mcp-Session-Id` / `MCP-Protocol-Version`；stdio 子进程以 `shell:false` 启动，默认 20 秒超时。
 - `POST /mcp` 还提供 `yunshu_list_external_tools` / `yunshu_call_external_tool`，让外部 AI 客户端可以代理调用云枢接入的外部 MCP 工具。
 
+### E131 维护增强（同日）
+
+- **协议：** `serverInfo.version` / 外部客户端版本修正为 `2.1.0`；`initialize` 增加 `completions` 能力；新增 `resources/templates/list`（`yunshu://file/{id}`、`yunshu://folder/{id}`）与 `yunshu://folder/<id>` 资源读取（`root` 为根目录）；实现 `completion/complete`（按 id/文件名前缀补全文件 id；`share_file.days` 给出 1/3/7/30）。
+- **工具 29 → 33：** 新增 `yunshu_list_external_resources`、`yunshu_read_external_resource`、`yunshu_list_external_prompts`、`yunshu_get_external_prompt`。
+- **外部 MCP：** 工具分页并保留 `annotations`/`outputSchema`；测试时缓存 `capabilities/resources/prompts`；新增 `allowedTools` 白名单（空=全部）、`PATCH /mcp-servers/:id` 停用/启用、`/mcp-servers/:id/resources|prompts` 与 `/mcp-tools/resources|prompts` 路由；白名单外 `403 MCP_TOOL_NOT_ALLOWED`，停用 `409 MCP_SERVER_DISABLED`。
+- **网页面板：** 支持编辑回填并自动重测（不重复）、停用/启用、白名单输入、工具/资源/提示词/白名单计数；调用下拉只显示白名单工具。
+- **测试：** 新增 `tests/e131-mcp-enhance-check.py` 5/5、`tests/e131-mcp-ui-check.py` 5/5；回归 E130 10/10、E130 UI 6/6、E96 5/5、E88 4/4。
+- **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E131。
+
 ## 同时包含的既有维护
 
 - E128：分享复制只写入纯链接，兼容旧剪贴板尾随“提取码”文本。
 - E129：WorkBuddy 托管域名入口 `?sharecode=` 保留与缺失提示。
-- E130 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
+- E130/E131 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
 
 ## 升级与兼容
 

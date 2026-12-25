@@ -1,8 +1,21 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E130 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E131 maintenance)
 
-> This file combines stage announcements from E20 through E130. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E131. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E131 · MCP enhancements: resource templates / completion / external resources & prompts / allowlist / disable & edit (2026-12-26)
+
+> A maintenance enhancement on **v2.1.0 Star Bridge** (feature baseline remains E130; RELEASE metadata unchanged). All tests below are author self-tests, **not a third-party security audit**.
+
+- **Version and protocol alignment:** `SERVER_VERSION` in `mcp.js` and `CLIENT_INFO.version` in `mcp-client.js` are now `2.1.0`; `initialize` advertises `completions: {}`.
+- **Resources and completion:** adds `resources/templates/list` (`yunshu://file/{id}`, `yunshu://folder/{id}`); `resources/read` supports `yunshu://folder/<id>` (JSON listing of up to 500 direct children, `root` for the root folder, errors for missing/trashed folders); implements `completion/complete` (file ids by id/name prefix, up to 20, with total/hasMore; `share_file` `days` -> 1/3/7/30).
+- **33 tools:** adds `yunshu_list_external_resources`, `yunshu_read_external_resource`, `yunshu_list_external_prompts` and `yunshu_get_external_prompt`, proxying external MCP resources/prompts through the internal REST API (admin only).
+- **External MCP client:** paginates tools and preserves `annotations`/`outputSchema`; `testServer` reads and caches resources/prompts when the server advertises those capabilities; adds `listServerResources`/`readServerResource`/`listServerPrompts`/`getServerPrompt`; `normalizeServerInput` supports `allowedTools` (array or comma-separated, max 200) plus `toolAllowed()`.
+- **Admin APIs:** `PATCH /mcp-servers/:id` toggles `enabled`; adds `GET /mcp-servers/:id/resources`, `POST /mcp-servers/:id/resources/read`, `GET /mcp-servers/:id/prompts`, `POST /mcp-servers/:id/prompts/get`; `GET /mcp-tools` aggregates only allowlisted tools from enabled servers and reports `blocked`; adds `GET /mcp-tools/resources` and `GET /mcp-tools/prompts` (optional `server_id`). Disallowed calls return `403 MCP_TOOL_NOT_ALLOWED`; disabled servers return `409 MCP_SERVER_DISABLED`; `mcpServers` import preserves `allowedTools`.
+- **MCP Access panel:** server cards show tool/resource/prompt/allowlist counts and a Disabled badge; adds Edit (prefills name, transport, URL/command, headers/env, timeout and allowlist; saves then retests without duplicating) and Enable/Disable; the call dropdown lists only allowlisted tools and is disabled for disabled servers; `window.__E130.version` is `E131`.
+- **Tests:** adds `tests/e131-mcp-enhance-check.py` 5/5 and `tests/e131-mcp-ui-check.py` 5/5; regressions E130 10/10, E130 UI 6/6, E96 5/5, E88 4/4.
+- **Limits:** external resource/prompt proxying is list/read only and does not cache content in Yunshu storage; `resources/subscribe`, sampling and elicitation are not implemented; `completion/complete` covers only the prompt arguments listed above.
 
 ## E130 · v2.1.0 Star Bridge: bidirectional MCP support (server + client + web panel) (2026-12-26)
 

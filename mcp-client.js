@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 云枢网盘 · E130 外部 MCP 客户端（零依赖）
+ * 云枢网盘 · E130/E131 外部 MCP 客户端（零依赖）
  * 支持两种传输：
  *  - http : Streamable HTTP MCP（POST JSON-RPC，兼容 application/json 与 text/event-stream 响应）
  *  - stdio: 本地子进程 MCP（按行 JSON-RPC）
@@ -9,7 +9,7 @@
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const DEFAULT_PROTOCOL = '2025-06-18';
-const CLIENT_INFO = { name: 'yunshu-drive-mcp-client', title: '云枢网盘 MCP 客户端', version: '2.0.0' };
+const CLIENT_INFO = { name: 'yunshu-drive-mcp-client', title: '云枢网盘 MCP 客户端', version: '2.1.0' };
 
 class McpClientError extends Error {
   constructor(message, code, data) {
@@ -115,6 +115,10 @@ class HttpMcpConnection {
   }
   async listTools() { return listToolsVia(this); }
   async callTool(name, args) { return callToolVia(this, name, args); }
+  async listResources() { return listResourcesVia(this); }
+  async readResource(uri) { return readResourceVia(this, uri); }
+  async listPrompts() { return listPromptsVia(this); }
+  async getPrompt(name, args) { return getPromptVia(this, name, args); }
   async close() {
     if (this.closed) return;
     this.closed = true;
@@ -220,6 +224,10 @@ class StdioMcpConnection {
   }
   async listTools() { return listToolsVia(this); }
   async callTool(name, args) { return callToolVia(this, name, args); }
+  async listResources() { return listResourcesVia(this); }
+  async readResource(uri) { return readResourceVia(this, uri); }
+  async listPrompts() { return listPromptsVia(this); }
+  async getPrompt(name, args) { return getPromptVia(this, name, args); }
   async close() {
     if (this.closed) return;
     this.closed = true;
@@ -242,12 +250,61 @@ async function listToolsVia(conn) {
     cursor = r && r.nextCursor;
     if (!cursor) break;
   }
-  return tools.map(t => ({
-    name: String(t && t.name || ''),
-    title: t && t.title ? String(t.title) : '',
-    description: t && t.description ? String(t.description).slice(0, 800) : '',
-    inputSchema: (t && t.inputSchema && typeof t.inputSchema === 'object') ? t.inputSchema : { type: 'object', properties: {} },
-  })).filter(t => t.name);
+  return tools.map(t => {
+    const out = {
+      name: String(t && t.name || ''),
+      title: t && t.title ? String(t.title) : '',
+      description: t && t.description ? String(t.description).slice(0, 800) : '',
+      inputSchema: (t && t.inputSchema && typeof t.inputSchema === 'object') ? t.inputSchema : { type: 'object', properties: {} },
+    };
+    if (t && t.annotations && typeof t.annotations === 'object') out.annotations = t.annotations;
+    if (t && t.outputSchema && typeof t.outputSchema === 'object') out.outputSchema = t.outputSchema;
+    return out;
+  }).filter(t => t.name);
+}
+
+async function listResourcesVia(conn) {
+  const out = [];
+  let cursor;
+  for (let page = 0; page < 10; page++) {
+    const r = await conn.request('resources/list', cursor ? { cursor } : undefined);
+    if (r && Array.isArray(r.resources)) out.push(...r.resources);
+    cursor = r && r.nextCursor;
+    if (!cursor) break;
+  }
+  return out.map(x => ({
+    uri: String(x && x.uri || ''), name: String(x && x.name || ''), title: x && x.title ? String(x.title) : '',
+    description: x && x.description ? String(x.description).slice(0, 800) : '',
+    mimeType: x && x.mimeType ? String(x.mimeType) : '',
+  })).filter(x => x.uri);
+}
+
+async function readResourceVia(conn, uri) {
+  if (!uri) throw new McpClientError('缺少资源 URI');
+  const r = await conn.request('resources/read', { uri: String(uri) });
+  return r || { contents: [] };
+}
+
+async function listPromptsVia(conn) {
+  const out = [];
+  let cursor;
+  for (let page = 0; page < 10; page++) {
+    const r = await conn.request('prompts/list', cursor ? { cursor } : undefined);
+    if (r && Array.isArray(r.prompts)) out.push(...r.prompts);
+    cursor = r && r.nextCursor;
+    if (!cursor) break;
+  }
+  return out.map(x => ({
+    name: String(x && x.name || ''), title: x && x.title ? String(x.title) : '',
+    description: x && x.description ? String(x.description).slice(0, 800) : '',
+    arguments: Array.isArray(x && x.arguments) ? x.arguments.map(a => ({ name: String(a && a.name || ''), description: a && a.description ? String(a.description) : '', required: !!(a && a.required) })).filter(a => a.name) : [],
+  })).filter(x => x.name);
+}
+
+async function getPromptVia(conn, name, args) {
+  if (!name) throw new McpClientError('缺少提示词名称');
+  const r = await conn.request('prompts/get', { name: String(name), arguments: (args && typeof args === 'object' && !Array.isArray(args)) ? args : {} });
+  return r || { messages: [] };
 }
 
 async function callToolVia(conn, name, args) {
@@ -284,15 +341,23 @@ async function withConnection(cfg, fn) {
 async function testServer(cfg) {
   return withConnection(cfg, async conn => {
     const init = await conn.initialize();
+    const caps = init.capabilities || {};
     const tools = await conn.listTools();
+    let resources = [], prompts = [], resourceError = '', promptError = '';
+    if (caps.resources) {
+      try { resources = await conn.listResources(); } catch (e) { resourceError = String((e && e.message) || e); }
+    }
+    if (caps.prompts) {
+      try { prompts = await conn.listPrompts(); } catch (e) { promptError = String((e && e.message) || e); }
+    }
     return {
       ok: true,
       transport: conn.transport,
       protocolVersion: init.protocolVersion || '',
       serverInfo: init.serverInfo || {},
       instructions: init.instructions ? String(init.instructions).slice(0, 2000) : '',
-      capabilities: init.capabilities || {},
-      tools,
+      capabilities: caps,
+      tools, resources, prompts, resourceError, promptError,
     };
   });
 }
@@ -312,6 +377,24 @@ async function callServerTool(cfg, tool, args) {
   });
 }
 
+async function listServerResources(cfg) {
+  return withConnection(cfg, async conn => { await conn.initialize(); return conn.listResources(); });
+}
+async function readServerResource(cfg, uri) {
+  return withConnection(cfg, async conn => { await conn.initialize(); return conn.readResource(uri); });
+}
+async function listServerPrompts(cfg) {
+  return withConnection(cfg, async conn => { await conn.initialize(); return conn.listPrompts(); });
+}
+async function getServerPrompt(cfg, name, args) {
+  return withConnection(cfg, async conn => { await conn.initialize(); return conn.getPrompt(name, args); });
+}
+function toolAllowed(cfg, tool) {
+  const list = Array.isArray(cfg && cfg.allowedTools) ? cfg.allowedTools : [];
+  if (!list.length) return true;
+  return list.includes(String(tool || ''));
+}
+
 function normalizeServerInput(input, { allowStdio = true } = {}) {
   const r = input || {};
   if (!r || typeof r !== 'object' || Array.isArray(r)) throw new McpClientError('请求格式无效');
@@ -320,11 +403,14 @@ function normalizeServerInput(input, { allowStdio = true } = {}) {
   const transport = r.transport === 'stdio' ? 'stdio' : (r.transport === 'http' || !r.transport ? 'http' : null);
   if (!transport) throw new McpClientError('transport 仅支持 http 或 stdio');
   if (transport === 'stdio' && !allowStdio) throw new McpClientError('当前环境不允许 stdio MCP 服务器');
+  const rawAllowed = Array.isArray(r.allowedTools) ? r.allowedTools : (Array.isArray(r.allowed_tools) ? r.allowed_tools : (typeof r.allowedTools === 'string' ? r.allowedTools.split(/[,\n]/) : []));
+  const allowedTools = [...new Set(rawAllowed.map(x => String(x || '').trim()).filter(Boolean))].slice(0, 200);
   const out = {
     name,
     transport,
     enabled: r.enabled === undefined ? true : !!r.enabled,
     timeoutMs: clampTimeout(r.timeoutMs || r.timeout_ms, transport === 'stdio' ? 20000 : 15000),
+    allowedTools,
   };
   if (transport === 'http') {
     let url = String(r.url || '').trim().slice(0, 2000);
@@ -384,6 +470,6 @@ function redactServer(cfg) {
 
 module.exports = {
   McpClientError, HttpMcpConnection, StdioMcpConnection,
-  createConnection, testServer, listServerTools, callServerTool,
+  createConnection, testServer, listServerTools, callServerTool, listServerResources, readServerResource, listServerPrompts, getServerPrompt, toolAllowed,
   normalizeServerInput, parseImport, redactServer, sanitizeHeaders,
 };

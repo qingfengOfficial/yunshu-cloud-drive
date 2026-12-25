@@ -1,6 +1,6 @@
-# 云枢网盘 MCP 支持指南（E130）
+# 云枢网盘 MCP 支持指南（E130 + E131 增强）
 
-> 适用版本：v2.0.0 最终版（源码维护到 E130）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
+> 适用版本：v2.1.0 星桥版（源码维护到 E131）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
 
 ## 一、两种方向
 
@@ -15,7 +15,7 @@
 
 端点：`https://你的云枢域名/mcp`（本地 `http://127.0.0.1:8088/mcp`）。
 
-- 协议：JSON-RPC 2.0，支持 `initialize`、`notifications/initialized`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/read`、`prompts/list`、`prompts/get`、`logging/setLevel`。
+- 协议：JSON-RPC 2.0，支持 `initialize`、`notifications/initialized`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/templates/list`、`resources/read`、`prompts/list`、`prompts/get`、`completion/complete`、`logging/setLevel`。
 - 鉴权：请求头 `Authorization: Bearer <访问令牌>`（`config.json` 的 `token`）。也支持应用专用密码（仅文件 API，受其 `read`/`write` 作用域限制）和同源登录会话（Cookie 写操作需同源 `Origin`/`Referer`，防 CSRF）。
 - 协议版本协商：支持 `2025-06-18`、`2025-03-26`、`2024-11-05`。
 - `initialize` 响应带 `Mcp-Session-Id`；客户端可在后续请求原样回传。通知消息返回 `202`；`GET /mcp` 返回 `405`（不提供独立 SSE 推送流），`DELETE /mcp` 返回 `204`。
@@ -63,7 +63,7 @@ node mcp.js --config /path/to/config.json
 }
 ```
 
-### 3. 工具清单（29 个）
+### 3. 工具清单（33 个）
 
 | 分类 | 工具 | 说明 |
 |---|---|---|
@@ -89,10 +89,12 @@ node mcp.js --config /path/to/config.json
 | 本地智能查阅 | `yunshu_ai_search` / `yunshu_ai_ask` / `yunshu_ai_summary` | 复用 E72 本地 TF-IDF 检索、原文问答与摘要，不调用外部模型 |
 | 管理 | `yunshu_admin_stats` / `yunshu_admin_users` / `yunshu_admin_audit` | 空间统计、用户列表、审计查询（仅管理员） |
 | | `yunshu_list_downloads` | 下载/传输队列 |
-| 外部 MCP | `yunshu_list_external_tools` / `yunshu_call_external_tool` | 列出/调用云枢已接入的外部 MCP 工具（仅管理员） |
+| 外部 MCP | `yunshu_list_external_tools` / `yunshu_call_external_tool` | 列出/调用云枢已接入的外部 MCP 工具（仅管理员；受白名单与停用状态约束） |
+| | `yunshu_list_external_resources` / `yunshu_read_external_resource` | 列出/读取外部 MCP 服务器的资源（仅管理员，受停用状态约束） |
+| | `yunshu_list_external_prompts` / `yunshu_get_external_prompt` | 列出/获取外部 MCP 服务器的提示词（仅管理员，受停用状态约束） |
 | 高级 | `yunshu_api_request` | 管理员逃生舱：直接调用云枢内部 REST API（JSON），覆盖未单独封装的接口；禁止访问 `/mcp`、`/auth`、`/dav` |
 
-另有 MCP **Resources**：`yunshu://file/<id>`（列出未回收站文件，读取返回文本或 base64 blob）；**Prompts**：`summarize_file`、`find_file`、`share_file`。
+另有 MCP **Resources**：`yunshu://file/<id>`（列出未回收站文件，读取返回文本或 base64 blob）、`yunshu://folder/<id>`（E131：列文件夹直接子项，`root` 表示根目录），以及资源模板 `resources/templates/list`。**Prompts**：`summarize_file`、`find_file`、`share_file`；E131 补全 `completion/complete`（文件 id 可按 id/文件名前缀补全，`share_file.days` 给出 1/3/7/30）。
 
 ### 4. 权限与安全边界
 
@@ -107,7 +109,8 @@ node mcp.js --config /path/to/config.json
 
 - `/mcp` 工具执行全部通过内部 loopback 调用现有 REST API（携带调用者原始令牌或 Cookie，并自动构造同源 `Origin` 以通过会话 CSRF 校验），因此**复用现有配额、回收站、隔离文件、审批、版本与审计规则**，不绕过业务校验。
 - 隔离文件、回收站中的项目由既有 API 拦截，MCP 不提供绕过入口。
-- 管理外部 MCP 服务器（`/mcp-servers`、`/mcp-tools`）仅管理员可用；stdio 配置可以启动本机命令，请只配置可信服务器。
+- 管理外部 MCP 服务器（`/mcp-servers`、`/mcp-tools` 及资源/提示词接口）仅管理员可用；stdio 配置可以启动本机命令，请只配置可信服务器。
+- E131：每台外部服务器可配置 `allowedTools` 白名单（空数组=全部）；`/mcp-tools`、`/mcp-tools/resources`、`/mcp-tools/prompts` 只聚合启用中的服务器；调用不在白名单内的工具返回 `403 MCP_TOOL_NOT_ALLOWED`，停用服务器调用返回 `409 MCP_SERVER_DISABLED`。
 - 外部 MCP 配置保存在 `data/db.json` 的 `mcpServers` 字段（按账户归属存储），HTTP 请求头与 stdio 环境变量可能包含令牌，请注意备份文件权限（默认 `0600`）。
 - 公共投递版不开放 MCP 端点与面板。
 
@@ -117,18 +120,20 @@ node mcp.js --config /path/to/config.json
 - `yunshu_read_file` 默认读取前 256 KiB，可通过 `max_bytes` 调至 4 MiB；超出会标记 `truncated: true`。
 - HTTP 端点不提供独立 SSE 推送流（`GET /mcp` 返回 405），但接受并返回标准 JSON-RPC；只支持 Streamable HTTP（旧版 SSE 传输的 `/sse` + message URL 模式不支持）。
 - stdout MCP 桥接按行 JSON-RPC 通信；每次外部 MCP 测试/调用使用一次性连接，不常驻子进程。
+- E131 资源/提示词代理仅转发列出与读取，不把外部资源缓存进云枢数据库；`resources/subscribe`、sampling、elicitation 等扩展未实现。
 
 ## 三、云枢作为 MCP 客户端（接入外部 MCP 工具）
 
-入口：登录后左侧导航 **「MCP 接入」**（E130）。管理员可见完整功能。
+入口：登录后左侧导航 **「MCP 接入」**（E130，E131 增强）。管理员可见完整功能。
 
 ### 1. 网页面板
 
 1. 打开「MCP 接入」→「接入外部 MCP 工具」。
-2. 添加服务器：填写名称、传输方式（HTTP / stdio）、URL 或启动命令与参数、可选请求头/环境变量 JSON、超时。
-3. 保存后自动连接并测试，拉取工具列表；状态显示「连接正常 / 连接失败」及工具数。
-4. 点击「调用工具」，选工具、填写 JSON 参数并执行，查看返回结果。
-5. 也可以通过「导入 mcpServers JSON」粘贴 Claude/Cursor 风格配置批量导入（同名跳过、非法条目计数）。
+2. 添加服务器：填写名称、传输方式（HTTP / stdio）、URL 或启动命令与参数、可选请求头/环境变量 JSON、超时，以及可选的「允许调用的工具」白名单（逗号分隔，留空=全部）。
+3. 保存后自动连接并测试，分页拉取工具列表，并展示工具/资源/提示词计数（E131）；状态显示「连接正常 / 连接失败」。
+4. 点击「调用工具」，下拉只列出白名单允许的工具（服务器停用时按钮不可用），填写 JSON 参数并执行。
+5. 每台服务器支持「编辑」（回填表单、保存后自动重测，不产生重复项）与「停用/启用」（E131）。
+6. 也可以通过「导入 mcpServers JSON」粘贴 Claude/Cursor 风格配置批量导入（同名跳过、非法条目计数，保留 `allowedTools`）。
 
 ### 2. 支持的外部传输
 
@@ -143,19 +148,25 @@ node mcp.js --config /path/to/config.json
 | `POST /mcp` | MCP JSON-RPC Streamable HTTP 端点（需令牌/应用密码/会话） |
 | `DELETE /mcp` | 结束会话（返回 204） |
 | `GET /mcp-servers` | 列出已配置的外部 MCP 服务器（管理员） |
-| `POST /mcp-servers` | 新增或更新（带 `id`）外部 MCP 服务器（管理员） |
+| `POST /mcp-servers` | 新增或更新（带 `id`）外部 MCP 服务器（管理员；支持 `allowedTools` 白名单） |
+| `PATCH /mcp-servers/:id` | `{enabled:true|false}` 停用/启用外部 MCP 服务器（管理员，E131） |
 | `POST /mcp-servers/import` | 导入 `mcpServers` 风格 JSON（管理员） |
 | `DELETE /mcp-servers/:id` | 删除外部 MCP 服务器（管理员） |
-| `POST /mcp-servers/:id/test` | 初始化并测试连接、拉取工具列表并缓存状态（管理员） |
+| `POST /mcp-servers/:id/test` | 初始化并测试连接、分页拉取工具列表，并缓存 capabilities/resources/prompts 与状态（管理员） |
 | `GET /mcp-servers/:id/tools` | 实时拉取工具列表（管理员） |
+| `GET /mcp-servers/:id/resources` / `POST /mcp-servers/:id/resources/read` | 列出/读取外部 MCP 资源（管理员，E131） |
+| `GET /mcp-servers/:id/prompts` / `POST /mcp-servers/:id/prompts/get` | 列出/获取外部 MCP 提示词（管理员，E131） |
 | `POST /mcp-servers/:id/call` | `{tool, arguments}` 调用外部工具（管理员） |
-| `GET /mcp-tools` | 聚合所有启用服务器的工具清单（管理员） |
+| `GET /mcp-tools` | 聚合所有启用服务器中白名单允许的工具清单（管理员） |
+| `GET /mcp-tools/resources` / `GET /mcp-tools/prompts` | 聚合所有启用服务器的资源/提示词（可用 `?server_id=` 过滤，管理员，E131） |
 
 ## 四、常见问题
 
 - **外部客户端连不上 `/mcp`**：确认使用 `Authorization: Bearer <token>`；确认账户空间版已启动且不是公共投递版；反向代理需允许 `/mcp` 的 POST 与较大的请求体（单次写入最多约 16 MiB，服务端 MCP 请求体上限 24 MiB）。
 - **复制 HTTP 配置里令牌是占位符**：页面没有注入访问令牌（如 `injectToken:false` 或会话 Cookie 登录），请手动把 `<访问令牌>` 替换为 `config.json` 的 `token`。
 - **外部 MCP 测试失败**：先看面板上的错误信息；HTTP 检查 URL、网络可达性与请求头（如 Authorization）；stdio 检查 `command` 是否在服务进程 PATH 中、参数与环境变量是否正确、子进程是否输出日志到 stderr。
+- **工具调用提示「工具未在允许列表中」**：编辑该服务器清空白名单，或把工具名加入「允许调用的工具」后保存重测；停用状态需先启用。
+- **资源/提示词计数为 0**：外部服务器 `initialize` 时未声明 `resources`/`prompts` 能力，或对应方法返回错误；工具不受影响。
 - **管理工具调用返回 403**：使用了应用专用密码或普通成员会话；改用管理员访问令牌或管理员会话。
 - **写入超限**：单次写入 ≤ 16 MiB；大文件使用网页/REST 分片上传。
 
@@ -164,4 +175,6 @@ node mcp.js --config /path/to/config.json
 - `node --check server.js && node --check mcp.js && node --check mcp-client.js`
 - `python3 tests/e130-mcp-check.py`：覆盖 HTTP MCP 协议、文件读写/移动/分享/回收站、管理员与逃生舱边界、会话 CSRF 与只读令牌、stdio 桥接、外部 HTTP/stdio MCP 客户端、鉴权错误。
 - `python3 tests/e130-mcp-ui-check.py`：Playwright 验证导航入口、弹窗渲染与复制、添加/测试/调用/导入/删除外部 MCP、390×844 移动端布局与 0 控制台报错。
+- `python3 tests/e131-mcp-enhance-check.py`（E131）：5/5 组，覆盖版本 2.1.0/33 工具、资源模板/folder/completion、分页工具与注解、外部资源/提示词读取与聚合、MCP 代理工具、白名单/停用/编辑、viewer 403。
+- `python3 tests/e131-mcp-ui-check.py`（E131）：Playwright 5/5 组，覆盖白名单与能力计数、编辑回填/改名不重复、停用/启用、调用下拉过滤与移动端布局。
 - 以上均为**项目自测**，不是第三方安全审计或生产认证；外部 MCP 服务器的兼容性取决于对方实现（仅覆盖 Streamable HTTP 与按行 JSON-RPC 的 stdio）。

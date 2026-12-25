@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /*
- * 云枢网盘 · E130 MCP 核心
+ * 云枢网盘 · E130/E131 MCP 核心
  * 零依赖：同时被 server.js（HTTP Streamable MCP 端点 /mcp）与 mcp.js CLI（stdio MCP 服务端）复用。
  * 所有工具执行都通过云枢现有 REST API 完成，天然复用鉴权、权限、配额、审计、版本与回收站规则。
  */
@@ -9,7 +9,7 @@ const crypto = require('crypto');
 
 const SERVER_NAME = 'yunshu-drive';
 const SERVER_TITLE = '云枢网盘 Yunshu Drive';
-const SERVER_VERSION = process.env.YUNSHU_MCP_VERSION || '2.0.0';
+const SERVER_VERSION = process.env.YUNSHU_MCP_VERSION || '2.1.0';
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const DEFAULT_PROTOCOL = PROTOCOL_VERSIONS[0];
 const MAX_TEXT_RESULT = 48000;
@@ -417,6 +417,26 @@ const TOOL_DEFS = [
     } },
   },
   {
+    name: 'yunshu_list_external_resources', title: '外部 MCP 资源清单', description: '列出已接入的外部 MCP 服务器通过 resources/list 暴露的资源（管理员）。',
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    inputSchema: { type: 'object', properties: { server_id: { type: 'string', description: '可选：只看某个服务器' } } },
+  },
+  {
+    name: 'yunshu_read_external_resource', title: '读取外部 MCP 资源', description: '读取指定外部 MCP 服务器上的一个资源 URI（管理员）。',
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    inputSchema: { type: 'object', required: ['server_id', 'uri'], properties: { server_id: { type: 'string' }, uri: { type: 'string' } } },
+  },
+  {
+    name: 'yunshu_list_external_prompts', title: '外部 MCP 提示词清单', description: '列出已接入的外部 MCP 服务器通过 prompts/list 暴露的提示词模板（管理员）。',
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    inputSchema: { type: 'object', properties: { server_id: { type: 'string', description: '可选：只看某个服务器' } } },
+  },
+  {
+    name: 'yunshu_get_external_prompt', title: '获取外部 MCP 提示词', description: '按名称获取指定外部 MCP 服务器上的提示词消息（管理员）。',
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    inputSchema: { type: 'object', required: ['server_id', 'name'], properties: { server_id: { type: 'string' }, name: { type: 'string' }, arguments: { type: 'object', additionalProperties: true } } },
+  },
+  {
     name: 'yunshu_api_request', title: '通用 API 请求', description: '管理员高级逃生舱：直接调用云枢内部 REST API（JSON），覆盖本列表未单独封装的接口，例如用户管理、设置、回收站清理等。',
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     inputSchema: { type: 'object', required: ['method', 'path'], properties: {
@@ -514,6 +534,14 @@ async function runTool(name, args, ctx) {
     case 'yunshu_list_external_tools': return buildToolResult(await apiJson(api, 'GET', '/mcp-tools'));
     case 'yunshu_call_external_tool':
       return buildToolResult(await apiJson(api, 'POST', '/mcp-servers/' + encodeURIComponent(a.server_id) + '/call', { json: { tool: a.tool, arguments: a.arguments || {} } }));
+    case 'yunshu_list_external_resources':
+      return buildToolResult(await apiJson(api, 'GET', '/mcp-tools/resources' + qs({ server_id: a.server_id })));
+    case 'yunshu_read_external_resource':
+      return buildToolResult(await apiJson(api, 'POST', '/mcp-servers/' + encodeURIComponent(a.server_id) + '/resources/read', { json: { uri: a.uri } }));
+    case 'yunshu_list_external_prompts':
+      return buildToolResult(await apiJson(api, 'GET', '/mcp-tools/prompts' + qs({ server_id: a.server_id })));
+    case 'yunshu_get_external_prompt':
+      return buildToolResult(await apiJson(api, 'POST', '/mcp-servers/' + encodeURIComponent(a.server_id) + '/prompts/get', { json: { name: a.name, arguments: a.arguments || {} } }));
     case 'yunshu_api_request': {
       const method = String(a.method || 'GET').toUpperCase();
       if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) throw new ApiError('不支持的 HTTP 方法', 400);
@@ -530,6 +558,11 @@ async function runTool(name, args, ctx) {
       throw new ApiError('未知工具：' + name, 404);
   }
 }
+
+const RESOURCE_TEMPLATES = [
+  { uriTemplate: 'yunshu://file/{id}', name: '云枢文件内容', title: 'Yunshu file content', description: '按文件 ID 读取云枢文件正文（文本返回 UTF-8，二进制返回 base64，最多 1 MiB）。', mimeType: 'text/plain' },
+  { uriTemplate: 'yunshu://folder/{id}', name: '云枢文件夹清单', title: 'Yunshu folder listing', description: '按文件夹 ID 列出直接子项（JSON，含 id、名称、类型、大小、修改时间）；根目录使用 root。', mimeType: 'application/json' },
+];
 
 function listToolDescriptors() {
   return TOOL_DEFS.map(t => {
@@ -551,12 +584,51 @@ async function listResources(api) {
   }));
 }
 async function readResource(api, uri) {
-  const m = String(uri || '').match(/^yunshu:\/\/file\/([^/?#]+)$/);
-  if (!m) throw new ApiError('不支持的资源 URI：' + uri, 400);
-  const id = decodeURIComponent(m[1]);
-  const out = await readFile(api, { id, max_bytes: 1048576 });
-  if (out.encoding === 'text') return { contents: [{ uri, mimeType: out.mime, text: out.content }] };
-  return { contents: [{ uri, mimeType: out.mime, blob: out.content }] };
+  const fm = String(uri || '').match(/^yunshu:\/\/file\/([^/?#]+)$/);
+  if (fm) {
+    const id = decodeURIComponent(fm[1]);
+    const out = await readFile(api, { id, max_bytes: 1048576 });
+    if (out.encoding === 'text') return { contents: [{ uri, mimeType: out.mime, text: out.content }] };
+    return { contents: [{ uri, mimeType: out.mime, blob: out.content }] };
+  }
+  const dm = String(uri || '').match(/^yunshu:\/\/folder\/([^/?#]+)$/);
+  if (dm) {
+    const id = decodeURIComponent(dm[1]);
+    const items = await allItems(api);
+    let folder = null;
+    if (id !== 'root') {
+      folder = items.find(x => x && x.id === id && x.kind === 'folder' && !x.trashed);
+      if (!folder) throw new ApiError('文件夹不存在：' + id, 404);
+    }
+    const children = items.filter(x => x && !x.trashed && (x.parent || 'root') === (id === 'root' ? 'root' : id)).slice(0, 500).map(x => ({
+      id: x.id, name: x.name, kind: x.kind === 'folder' ? 'folder' : (x.kind || 'file'), parent: x.parent || 'root',
+      size: x.size || 0, mime: x.mime || '', modified: x.modified || '', star: !!x.star,
+    }));
+    const payload = { id: id === 'root' ? 'root' : id, name: folder ? folder.name : '根目录', total: children.length, items: children };
+    return { contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(payload, null, 2) }] };
+  }
+  throw new ApiError('不支持的资源 URI：' + uri, 400);
+}
+
+async function completionValues(api, params) {
+  const ref = params && params.ref && typeof params.ref === 'object' ? params.ref : {};
+  const arg = params && params.argument && typeof params.argument === 'object' ? params.argument : {};
+  const empty = { values: [], total: 0, hasMore: false };
+  if (String(ref.type || '') !== 'ref/prompt') return empty;
+  const pname = String(ref.name || ''), aname = String(arg.name || ''), prefix = String(arg.value == null ? '' : arg.value);
+  if ((pname === 'summarize_file' || pname === 'share_file') && aname === 'id') {
+    const items = await allItems(api);
+    const files = items.filter(x => x && !x.trashed && x.kind !== 'folder');
+    const low = prefix.toLowerCase();
+    const hits = files.filter(x => !prefix || String(x.id).startsWith(prefix) || String(x.name || '').toLowerCase().startsWith(low));
+    const values = hits.slice(0, 20).map(x => String(x.id));
+    return { values, total: hits.length, hasMore: hits.length > values.length };
+  }
+  if (pname === 'share_file' && aname === 'days') {
+    const values = ['1', '3', '7', '30'].filter(v => v.startsWith(prefix));
+    return { values, total: values.length, hasMore: false };
+  }
+  return empty;
 }
 
 function jsonRpcError(id, code, message, data) {
@@ -578,7 +650,7 @@ async function handleRpc(msg, api, ctx = {}) {
         const wanted = params.protocolVersion;
         return { jsonrpc: '2.0', id, result: {
           protocolVersion: PROTOCOL_VERSIONS.includes(wanted) ? wanted : DEFAULT_PROTOCOL,
-          capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false }, prompts: { listChanged: false }, logging: {} },
+          capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false }, prompts: { listChanged: false }, logging: {}, completions: {} },
           serverInfo: { name: SERVER_NAME, title: SERVER_TITLE, version: SERVER_VERSION },
           instructions: '云枢网盘 MCP：可读写文件、搜索、管理分享、查询审计与调用外部 MCP 工具。工具通过云枢 REST API 执行，遵守当前账号权限。',
         } };
@@ -602,7 +674,7 @@ async function handleRpc(msg, api, ctx = {}) {
         const resources = await listResources(api);
         return { jsonrpc: '2.0', id, result: { resources } };
       }
-      case 'resources/templates/list': return { jsonrpc: '2.0', id, result: { resourceTemplates: [] } };
+      case 'resources/templates/list': return { jsonrpc: '2.0', id, result: { resourceTemplates: RESOURCE_TEMPLATES } };
       case 'resources/read': {
         const result = await readResource(api, params.uri);
         return { jsonrpc: '2.0', id, result };
@@ -620,7 +692,7 @@ async function handleRpc(msg, api, ctx = {}) {
         return { jsonrpc: '2.0', id, result: { description: p.description, messages: [{ role: 'user', content: { type: 'text', text } }] } };
       }
       case 'logging/setLevel': return { jsonrpc: '2.0', id, result: {} };
-      case 'completion/complete': return { jsonrpc: '2.0', id, result: { completion: { values: [], total: 0, hasMore: false } } };
+      case 'completion/complete': return { jsonrpc: '2.0', id, result: { completion: await completionValues(api, params) } };
       default:
         return jsonRpcError(id, -32601, 'Method not found: ' + method);
     }
@@ -746,7 +818,7 @@ async function handleHttpRequest(req, res, { api, ownerId, principal }) {
 
 module.exports = {
   SERVER_NAME, SERVER_TITLE, SERVER_VERSION, PROTOCOL_VERSIONS,
-  TOOL_DEFS, TOOL_MAP, PROMPTS,
+  TOOL_DEFS, TOOL_MAP, PROMPTS, RESOURCE_TEMPLATES,
   ApiError, createFetchApi, apiJson, handleRpc, handlePayload, handleHttpRequest, runStdio,
   listToolDescriptors,
 };

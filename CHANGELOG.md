@@ -1,8 +1,21 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E130 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E131 维护）
 
-> 本文件合并 E20 至 E130 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E131 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E131 · MCP 增强：资源模板 / completion / 外部资源与提示词 / 白名单 / 停用与编辑（2026-12-26）
+
+> 属于 **v2.1.0 星桥版** 的维护增强（功能基线仍为 E130，RELEASE 元数据不变）。以下测试均为项目自测，**不是第三方安全审计**。
+
+- **版本与协议一致性：** `mcp.js` 的 `SERVER_VERSION` 与 `mcp-client.js` 的 `CLIENT_INFO.version` 修正为 `2.1.0`；`initialize` 能力增加 `completions: {}`。
+- **资源与补全：** 新增 `resources/templates/list`（`yunshu://file/{id}`、`yunshu://folder/{id}`）；`resources/read` 支持 `yunshu://folder/<id>`（返回最多 500 个直接子项 JSON，`root` 表示根目录，不存在或已回收返回错误）；实现 `completion/complete`（`summarize_file`/`share_file` 的 `id` 参数按 id/文件名前缀匹配最多 20 个文件 id 并返回 total/hasMore；`share_file` 的 `days` 返回 1/3/7/30）。
+- **工具增至 33 个：** 新增 `yunshu_list_external_resources`、`yunshu_read_external_resource`、`yunshu_list_external_prompts`、`yunshu_get_external_prompt`，通过内部 REST API 代理读取外部 MCP 资源与提示词（仅管理员）。
+- **外部 MCP 客户端增强：** 工具列表分页并保留 `annotations`/`outputSchema`；`testServer` 在对方声明 `resources`/`prompts` 能力时读取并缓存资源与提示词；新增 `listServerResources`/`readServerResource`/`listServerPrompts`/`getServerPrompt` 辅助；`normalizeServerInput` 支持 `allowedTools`（数组或逗号分隔，上限 200）与 `toolAllowed()`。
+- **管理 API：** `PATCH /mcp-servers/:id` 切换 `enabled`；`GET /mcp-servers/:id/resources`、`POST /mcp-servers/:id/resources/read`、`GET /mcp-servers/:id/prompts`、`POST /mcp-servers/:id/prompts/get`；`GET /mcp-tools` 只聚合启用服务器且白名单允许的工具，并返回 `blocked` 数；新增 `GET /mcp-tools/resources`、`GET /mcp-tools/prompts`（支持 `server_id` 过滤）。白名单外调用返回 `403 MCP_TOOL_NOT_ALLOWED`，停用服务器调用返回 `409 MCP_SERVER_DISABLED`；导入 `mcpServers` 保留 `allowedTools`。
+- **网页「MCP 接入」：** 服务器卡片显示工具/资源/提示词/白名单计数与「已停用」标记；新增「编辑」（回填名称、传输、URL/命令、请求头/环境变量、超时与白名单，保存后自动重测且不产生重复项）、「停用/启用」；调用下拉只列出白名单允许的工具，停用服务器的调用按钮禁用；`window.__E130.version` 更新为 `E131`。
+- **测试：** 新增 `tests/e131-mcp-enhance-check.py` 5/5（版本/33 工具/模板、folder+completion、分页+注解、外部资源/提示词与代理工具、白名单/停用/编辑/导入、viewer 403）；新增 `tests/e131-mcp-ui-check.py` 5/5（白名单与能力计数、编辑回填/改名不重复、停用/启用、调用下拉过滤、390×844 与 0 console/page error）。回归 E130 10/10、E130 UI 6/6、E96 5/5、E88 4/4。
+- **边界：** 外部资源/提示词只做列出与读取代理，不缓存内容进云枢数据库；不实现 `resources/subscribe`、sampling、elicitation 等扩展；`completion/complete` 只覆盖内置 3 个 Prompt 的上述参数。
 
 ## E130 · v2.1.0 星桥版：MCP 双向支持（服务端 + 客户端 + 网页面板）（2026-12-26）
 
