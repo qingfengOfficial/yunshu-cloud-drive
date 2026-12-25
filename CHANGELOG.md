@@ -1,8 +1,20 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E126 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E130 维护）
 
-> 本文件合并 E20 至 E126 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E130 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E130 · v2.1.0 星桥版：MCP 双向支持（服务端 + 客户端 + 网页面板）（2026-12-26）
+
+> 版本说明：**v2.1.0 星桥版** 是 E130 的新版本打包名，以 E130 为功能基线；`v2.0.0 最终版` 仍是 E88 发布打包名与历史记录。以下测试均为项目自测，**不是第三方安全审计、渗透测试报告或生产认证**。
+
+- **版本与包名：** `server.js` 的 `RELEASE` 更新为 `version:'2.1.0', baseline:'E130', codename:'星桥', releasedAt:'2026-12-26'`；新增 `docs/MCP支持.md`、`docs/en/MCP.md`、`docs/RELEASE_v2.1.0.md`；官网 `landing.html` 与 README/CHANGELOG 同步 v2.1.0 星桥版叙事并保留 v2.0.0 最终版/E88 历史。
+- **云枢作为 MCP 服务端：** 新增零依赖 `mcp.js`，在 `server.js` 挂载 `POST /mcp`（JSON-RPC 2.0 / Streamable HTTP，协议版本 `2025-06-18`/`2025-03-26`/`2024-11-05`）、`GET /mcp/info`、`DELETE /mcp`（204）与 `GET /mcp`（405）；提供 29 个工具（文件列表/详情/搜索/读取/写入/版本/还原/移动/重命名/收藏/回收站/永久删除确认、分享创建/列表/详情/删除、本地 AI 检索/问答/摘要、管理员统计/用户/审计、下载队列、外部 MCP 工具代理、通用 API 逃生舱）、`yunshu://file/<id>` Resources 与 3 个 Prompts；另提供 `node mcp.js --url ... --token ...` stdio 桥接（逐行 JSON-RPC，日志只写 stderr）。工具通过内部 loopback 调用既有 REST API，复用现有鉴权、配额、回收站、隔离文件、版本、审计与资源规则；支持 Bearer 访问令牌、应用专用密码（受 read/write 作用域与既有文件 API 根限制）和同源登录会话（内部调用自动构造同源 Origin 通过 CSRF）。
+- **云枢作为 MCP 客户端：** 新增零依赖 `mcp-client.js`（Streamable HTTP 客户端兼容 JSON/SSE 响应、回传 `Mcp-Session-Id` / `MCP-Protocol-Version`；stdio 子进程 `shell:false`、20 秒默认超时）；`server.js` 新增 `/mcp-servers`（列表/新增更新/导入/删除/测试/工具/调用）与 `/mcp-tools` 聚合接口，仅管理员可用；配置存储在 `data/db.json` 的 `mcpServers`；`POST /mcp` 的 `yunshu_list_external_tools` / `yunshu_call_external_tool` 可代理调用已接入的外部工具。
+- **网页「MCP 接入」面板：** `index.html` 新增 E130 样式与脚本注入（左侧导航入口，隐藏于公共投递版），支持查看端点与 29 个工具、复制端点 / HTTP 配置 / stdio 配置、添加外部 HTTP/stdio MCP 服务器并自动测试拉取工具、调用工具（JSON 参数校验与结果展示）、导入 `mcpServers` JSON、删除确认；390×844 下渲染为底部弹层且无横向溢出。
+- **鉴权与边界：** `/mcp` 未登录返回 401；viewer/只读成员仅可读工具，写工具被拒绝；只读应用令牌 POST `/mcp` 可读不可写；应用令牌不能管理 `/mcp-servers`；普通成员不能管理外部 MCP；`yunshu_api_request` 禁止访问 `/mcp`、`/auth`、`/dav`，永久删除必须 `confirm:true`。公共投递版不开放 MCP 端点与面板。
+- **测试：** 新增 `tests/e130-mcp-check.py`（10/10 组）覆盖 HTTP MCP 协议握手、错误码、资源与提示词、文件读写/覆盖/二进制/版本/资源、移动/重命名/收藏/分享/撤销、回收站/永久删除确认、管理员工具与通用 API 边界、会话 CSRF 与只读令牌、stdio 桥接、外部 HTTP/stdio MCP 客户端、导入/聚合/删除与鉴权错误；新增 `tests/e130-mcp-ui-check.py`（6/6 组）用 Playwright 验证导航入口、端点与工具清单、复制端点、添加并自动测试外部 HTTP MCP、工具调用与非法参数、导入与删除、390×844 布局及 0 console/page error。CI 新增脚本自动纳入 `tests/` 分片。
+- **验证范围：** 仅本地 headless Chromium 与 Node 实测；外部 MCP 兼容性仅覆盖标准 Streamable HTTP 与按行 JSON-RPC 的 stdio，未验证旧版独立 SSE 传输与真实第三方 MCP 服务器生态；stdio 子进程能力会执行管理员配置的本机命令，需只配置可信服务器。
 
 ## E126 · 可打断手势与性能/无障碍收口：抽屉居中基准、面板 1:1 下拉与关闭中重抓（2026-12-24）
 

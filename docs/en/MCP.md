@@ -1,0 +1,69 @@
+# Yunshu Drive MCP Support (E130)
+
+> Applies to v2.0.0 Final source maintenance through E130. Zero new dependencies: Node.js ≥ 18 only. Implementation lives in `mcp.js` and `mcp-client.js`.
+
+## Two directions
+
+- **Yunshu as an MCP server**: external AI clients connect over **Streamable HTTP** (`POST /mcp`) or the **stdio bridge** (`node mcp.js --url <url> --token <token>`). Tools cover files (list/get/search/read/write/versions/move/rename/star/trash/restore/delete), shares (create/list/get/delete), local AI search/ask/summary, admin stats/users/audit, downloads, and proxying to external MCP tools. Resources `yunshu://file/<id>` and prompts `summarize_file` / `find_file` / `share_file` are also exposed.
+- **Yunshu as an MCP client**: administrators configure external HTTP or stdio MCP servers under **MCP Access** in the sidebar (or `/mcp-servers` APIs), test them, cache their tool lists, call tools, and import Claude/Cursor-style `mcpServers` JSON.
+
+## HTTP MCP endpoint
+
+- URL: `https://your-host/mcp` (local `http://127.0.0.1:8088/mcp`).
+- Auth: `Authorization: Bearer <access token>`; app passwords are limited to file APIs according to their read/write scopes; same-origin login cookies work for browser-based calls with CSRF checks.
+- Protocol versions: `2025-06-18`, `2025-03-26`, `2024-11-05`. Notifications return `202`; `GET /mcp` returns `405`; `DELETE /mcp` returns `204`.
+- Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`, `logging/setLevel`.
+
+```json
+{
+  "mcpServers": {
+    "yunshu-drive": {
+      "type": "http",
+      "url": "http://127.0.0.1:8088/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+## stdio bridge
+
+```bash
+node mcp.js --url http://127.0.0.1:8088 --token YOUR_TOKEN
+# or: node mcp.js --config /path/to/config.json
+```
+
+Environment variables `YUNSHU_URL`, `YUNSHU_TOKEN`, `YUNSHU_CONFIG` are supported. stdout carries only newline-delimited JSON-RPC; logs go to stderr.
+
+```json
+{
+  "mcpServers": {
+    "yunshu-drive": {
+      "command": "node",
+      "args": ["/abs/path/yunshu/mcp.js", "--url", "http://127.0.0.1:8088", "--token", "YOUR_TOKEN"]
+    }
+  }
+}
+```
+
+## External MCP client APIs (admin only)
+
+| Method & path | Purpose |
+|---|---|
+| `GET /mcp/info` | Server endpoint, protocol versions, tool descriptors, stdio hint |
+| `GET/POST /mcp-servers` | List or create/update external MCP servers |
+| `POST /mcp-servers/import` | Import `mcpServers` JSON |
+| `DELETE /mcp-servers/:id` | Remove a server |
+| `POST /mcp-servers/:id/test` | Initialize, test and fetch tools |
+| `GET /mcp-servers/:id/tools` | Fetch tools without saving |
+| `POST /mcp-servers/:id/call` | Call `{tool, arguments}` |
+| `GET /mcp-tools` | Aggregate tools from all enabled servers |
+
+stdio servers are spawned with `shell:false` and a default 20 s timeout; HTTP servers support Streamable HTTP responses in JSON or SSE form and forward `Mcp-Session-Id` / `MCP-Protocol-Version`. External server configuration is stored in `data/db.json` under `mcpServers` and may contain secrets in headers/env — protect backups accordingly.
+
+## Limits and self-tests
+
+- `yunshu_write_file`: up to ~16 MiB per call; larger files should use the regular chunked upload API/UI.
+- `yunshu_read_file`: default 256 KiB, adjustable up to 4 MiB; binary content returned as base64.
+- `GET /mcp` does not offer a standalone SSE stream; legacy SSE-only MCP transport is not supported.
+- Tests: `python3 tests/e130-mcp-check.py` and `python3 tests/e130-mcp-ui-check.py` (author self-tests, not a third-party audit). See the Chinese guide `docs/MCP支持.md` for the full tool table and security notes.

@@ -1,8 +1,20 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E126 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E130 maintenance)
 
-> This file combines stage announcements from E20 through E126. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E130. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E130 · v2.1.0 Star Bridge: bidirectional MCP support (server + client + web panel) (2026-12-26)
+
+> Version note: **v2.1.0 Star Bridge** is the E130 release-package name with E130 as its feature baseline; **v2.0.0 Final** remains the E88 release-package name and historical record. All tests below are author-run self-tests, **not a third-party security audit, penetration test, or production certification**.
+
+- **Version and package naming:** `server.js` `RELEASE` becomes `version:'2.1.0', baseline:'E130', codename:'星桥', releasedAt:'2026-12-26'`; adds `docs/MCP支持.md`, `docs/en/MCP.md` and `docs/RELEASE_v2.1.0.md`; `landing.html`, README and CHANGELOG describe v2.1.0 Star Bridge while keeping the v2.0.0 Final / E88 history.
+- **Yunshu as an MCP server:** adds zero-dependency `mcp.js` and mounts `POST /mcp` (JSON-RPC 2.0 over Streamable HTTP, protocol versions `2025-06-18` / `2025-03-26` / `2024-11-05`), `GET /mcp/info`, `DELETE /mcp` (204) and `GET /mcp` (405); exposes 29 tools (files list/get/search/read/write/versions/restore/move/rename/star/trash/permanent-delete guard, shares, local AI search/ask/summary, admin stats/users/audit, downloads, external MCP proxy, generic API escape hatch), `yunshu://file/<id>` resources and 3 prompts; also provides a stdio bridge via `node mcp.js --url ... --token ...` (newline JSON-RPC, logs on stderr). Tools call the existing REST API over an internal loopback request, reusing auth, quota, trash, quarantine, versions, audit and resource rules; auth accepts bearer access tokens, app passwords (limited by read/write scopes and existing file-API roots) and same-origin sessions (internal calls set a same-origin Origin to pass CSRF).
+- **Yunshu as an MCP client:** adds zero-dependency `mcp-client.js` (Streamable HTTP client accepting JSON/SSE responses and sending `Mcp-Session-Id` / `MCP-Protocol-Version`; stdio child process with `shell:false` and 20 s default timeout); `server.js` adds admin-only `/mcp-servers` (list/save/import/delete/test/tools/call) and `/mcp-tools`; configuration is stored under `mcpServers` in `data/db.json`; the MCP server tools `yunshu_list_external_tools` / `yunshu_call_external_tool` proxy connected external tools.
+- **Web MCP Access panel:** adds E130 styles/script to `index.html` with a sidebar entry (hidden in Public Drop edition): endpoint and 29-tool list, copy endpoint / HTTP config / stdio config, add external HTTP/stdio MCP servers with automatic test and tool fetching, tool call with JSON validation and result display, `mcpServers` JSON import and delete confirmation; renders as a bottom sheet at 390×844 without horizontal overflow.
+- **Auth boundaries:** unauthenticated `/mcp` returns 401; viewers/read-only members can call read tools only; a read-only app token can POST `/mcp` but cannot write; app tokens cannot manage `/mcp-servers`; regular members cannot manage external MCP servers; `yunshu_api_request` blocks `/mcp`, `/auth` and `/dav`; permanent delete requires `confirm:true`. The Public Drop edition does not expose MCP endpoints or the panel.
+- **Tests:** adds `tests/e130-mcp-check.py` (10/10 groups) and `tests/e130-mcp-ui-check.py` (6/6 groups); CI automatically includes the new scripts in its `tests/` shard matrix.
+- **Scope and limits:** local headless Chromium and Node only; external compatibility covers standard Streamable HTTP and newline JSON-RPC stdio, not legacy standalone SSE transport or the wider third-party MCP ecosystem; stdio servers execute admin-configured local commands, so only trusted servers should be configured.
 
 ## E126 · Interruptible gesture, performance, and accessibility polish: drawer centering base, 1:1 sheet drag, and re-grab during closing (2026-12-24)
 

@@ -38,7 +38,9 @@ const os = require('os');
 const dns = require('dns');
 const net = require('net');
 const { AsyncLocalStorage } = require('async_hooks');
-const RELEASE = Object.freeze({ name:'Yunshu Drive', edition:'Final', version:'2.0.0', baseline:'E88', codename:'档案馆', releasedAt:'2026-12-19' });
+const mcpCore = require('./mcp.js');
+const mcpClient = require('./mcp-client.js');
+const RELEASE = Object.freeze({ name:'Yunshu Drive', edition:'Final', version:'2.1.0', baseline:'E130', codename:'星桥', releasedAt:'2026-12-26' });
 
 /* ── 配置 ─────────────────────────────────────────────── */
 const CONFIG_FILE = process.env.YUNSHU_CONFIG || path.join(__dirname, 'config.json');
@@ -327,6 +329,7 @@ function normalizeDatabase(raw){
   if (!value.transferPolicies || typeof value.transferPolicies !== 'object' || Array.isArray(value.transferPolicies)) value.transferPolicies = {};
   if (!Array.isArray(value.transferEvents)) value.transferEvents = [];
   if (!value.approvals || typeof value.approvals !== 'object' || Array.isArray(value.approvals)) value.approvals = {};
+  if (!value.mcpServers || typeof value.mcpServers !== 'object' || Array.isArray(value.mcpServers)) value.mcpServers = {};
   if (!value.tombOwners || typeof value.tombOwners !== 'object' || Array.isArray(value.tombOwners)) value.tombOwners = {};
   if (!value.spaceRev || typeof value.spaceRev !== 'object' || Array.isArray(value.spaceRev)) value.spaceRev = {};
   if (!value.spaceFloorRev || typeof value.spaceFloorRev !== 'object' || Array.isArray(value.spaceFloorRev)) value.spaceFloorRev = {};
@@ -370,6 +373,7 @@ if (!db.shareStats || typeof db.shareStats !== 'object' || Array.isArray(db.shar
 if (!db.transferPolicies || typeof db.transferPolicies !== 'object' || Array.isArray(db.transferPolicies)) db.transferPolicies = {};
 if (!Array.isArray(db.transferEvents)) db.transferEvents = [];
 if (!db.approvals || typeof db.approvals !== 'object' || Array.isArray(db.approvals)) db.approvals = {};
+if (!db.mcpServers || typeof db.mcpServers !== 'object' || Array.isArray(db.mcpServers)) db.mcpServers = {};
 /* ── E72 本地智能检索辅助 ───────────────────────────── */
 const AI_STOP = new Set(['the','and','for','that','this','with','from','have','has','are','was','were','will','would','could','should','not','but','you','your','our','its','into','about','than','then','they','them','their','been','being','there','here','what','when','where','which','who','how','can','all','any','each','more','most','some','such','only','also','just','over','under','after','before','between','的','了','和','是','在','我','有','就','不','人','都','一','一个','上','也','很','到','说','要','去','你','会','着','没有','看','好','自己','这','那','以及','与','及','或','等','把','被','为','对','中','里','将','可以','进行','通过','我们','他们','这个','那个','一些','如果','因为','所以','但是','然后','已经','还是','或者','没有','不是']);
 function aiTokens(text){
@@ -4797,6 +4801,151 @@ const vaultCleanupTimer = setInterval(() => {
 }, 60000);
 if (vaultCleanupTimer.unref) vaultCleanupTimer.unref();
 
+
+/* ── E130 MCP 支持：服务端端点与外部 MCP 客户端管理 ─────────────── */
+function mcpOwnerServers(ownerId){
+  if (!db.mcpServers || typeof db.mcpServers !== 'object' || Array.isArray(db.mcpServers)) db.mcpServers = {};
+  const key = String(ownerId || 'admin');
+  if (!Array.isArray(db.mcpServers[key])) db.mcpServers[key] = [];
+  return db.mcpServers[key];
+}
+function mcpConnConfig(rec){
+  return {
+    transport: rec.transport, url: rec.url, headers: rec.headers,
+    command: rec.command, args: rec.args, env: rec.env, cwd: rec.cwd,
+    timeoutMs: rec.timeoutMs,
+  };
+}
+function mcpServerView(rec){
+  return {
+    id: rec.id, name: rec.name, transport: rec.transport, enabled: rec.enabled !== false,
+    url: rec.url || '', headers: rec.headers || {}, command: rec.command || '', args: rec.args || [], env: rec.env || {}, cwd: rec.cwd || '',
+    timeoutMs: rec.timeoutMs || (rec.transport === 'stdio' ? 20000 : 15000),
+    createdAt: rec.createdAt || '', updatedAt: rec.updatedAt || '',
+    lastStatus: rec.lastStatus || 'idle', lastError: rec.lastError || '', lastCheckedAt: rec.lastCheckedAt || '',
+    toolCount: Array.isArray(rec.tools) ? rec.tools.length : 0, tools: Array.isArray(rec.tools) ? rec.tools : [],
+    protocolVersion: rec.protocolVersion || '', serverInfo: rec.serverInfo || {},
+  };
+}
+function mcpLoopbackBase(){
+  const addr = server && typeof server.address === 'function' ? server.address() : null;
+  const port = addr && addr.port ? addr.port : PORT;
+  return 'http://127.0.0.1:' + port;
+}
+function makeMcpLoopbackApi(req){
+  const base = mcpLoopbackBase();
+  const headers = { Origin: base, 'Sec-Fetch-Site': 'same-origin' };
+  if (req.headers.authorization) headers.Authorization = req.headers.authorization;
+  if (req.headers.cookie) headers.Cookie = req.headers.cookie;
+  return mcpCore.createFetchApi({ baseUrl: base, headers, token: '' });
+}
+async function handleMcpClientRoutes(req, res, p, u, ownerId){
+  if (req._principal.role !== 'admin') return send(res, 403, { error:'administrator role required' });
+  const list = mcpOwnerServers(ownerId);
+  const find = id => list.find(x => x && x.id === id);
+  if (p[0] === 'mcp-tools' && p.length === 1 && req.method === 'GET'){
+    const servers = list.filter(x => x && x.enabled !== false);
+    const out = await Promise.all(servers.map(async rec => {
+      try {
+        const tools = await mcpClient.listServerTools(mcpConnConfig(rec));
+        return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, tools };
+      } catch (e) {
+        return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, tools: [], error: String((e && e.message) || e) };
+      }
+    }));
+    return send(res, 200, { servers: out, totalTools: out.reduce((n, s) => n + s.tools.length, 0) });
+  }
+  if (p[0] === 'mcp-servers' && p.length === 1 && req.method === 'GET'){
+    return send(res, 200, { servers: list.map(mcpServerView) });
+  }
+  if (p[0] === 'mcp-servers' && p.length === 1 && req.method === 'POST'){
+    let r; try { r = JSON.parse((await body(req, 64 * 1024)).toString('utf8')) || {}; } catch (e) { return send(res, e && e.code === 413 ? 413 : 400, { error: '请求格式无效' }); }
+    let norm; try { norm = mcpClient.normalizeServerInput(r); } catch (e) { return send(res, 400, { error: String((e && e.message) || e) }); }
+    const now = new Date().toISOString();
+    let rec = r.id ? find(String(r.id)) : null;
+    if (!rec){
+      if (list.some(x => x && x.name === norm.name)) return send(res, 409, { error: '已存在同名 MCP 服务器：' + norm.name });
+      rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now }, norm, {
+        updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0,
+      });
+      list.push(rec);
+    } else {
+      Object.assign(rec, norm, { updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0 });
+    }
+    save();
+    auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_SAVE', path: '/mcp-servers', status: 200, target: rec.name, transport: rec.transport });
+    return send(res, 200, { ok: true, server: mcpServerView(rec) });
+  }
+  if (p[0] === 'mcp-servers' && p[1] === 'import' && p.length === 2 && req.method === 'POST'){
+    let r; try { r = JSON.parse((await body(req, 128 * 1024)).toString('utf8')) || {}; } catch (e) { return send(res, e && e.code === 413 ? 413 : 400, { error: '请求格式无效' }); }
+    let items;
+    try { items = mcpClient.parseImport(r.json !== undefined ? r.json : r); } catch (e) { return send(res, 400, { error: String((e && e.message) || e) }); }
+    const now = new Date().toISOString();
+    const added = [], skipped = [], errors = [];
+    for (const it of items){
+      if (it.error){ errors.push({ name: it.name, error: it.error }); continue; }
+      if (list.some(x => x && x.name === it.name)){ skipped.push(it.name); continue; }
+      const rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now, updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0 }, it);
+      list.push(rec); added.push(it.name);
+    }
+    if (added.length){ save(); auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_IMPORT', path: '/mcp-servers/import', status: 200, target: added.join(',') }); }
+    return send(res, 200, { ok: true, added, skipped, errors, servers: list.map(mcpServerView) });
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p.length === 2 && req.method === 'DELETE'){
+    const ix = list.findIndex(x => x && x.id === p[1]);
+    if (ix < 0) return send(res, 404, { error: 'MCP 服务器不存在' });
+    const [removed] = list.splice(ix, 1);
+    save();
+    auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_DELETE', path: '/mcp-servers/' + p[1], status: 200, target: removed.name });
+    return send(res, 200, { ok: true, deleted: p[1] });
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p.length === 3 && p[2] === 'test' && req.method === 'POST'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });
+    const now = new Date().toISOString();
+    try {
+      const result = await mcpClient.testServer(mcpConnConfig(rec));
+      rec.lastStatus = 'ok'; rec.lastError = ''; rec.lastCheckedAt = now; rec.protocolVersion = result.protocolVersion || '';
+      rec.serverInfo = result.serverInfo || {}; rec.tools = result.tools || []; rec.toolCount = rec.tools.length; rec.updatedAt = rec.updatedAt || now;
+      save();
+      auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_TEST', path: '/mcp-servers/' + p[1] + '/test', status: 200, target: rec.name, tools: rec.toolCount });
+      return send(res, 200, { ok: true, transport: result.transport, protocolVersion: result.protocolVersion, serverInfo: result.serverInfo, instructions: result.instructions, tools: rec.tools, server: mcpServerView(rec) });
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      rec.lastStatus = 'error'; rec.lastError = msg; rec.lastCheckedAt = now;
+      save();
+      auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_TEST', path: '/mcp-servers/' + p[1] + '/test', status: 502, target: rec.name, error: msg.slice(0, 200) });
+      return send(res, 200, { ok: false, error: msg, server: mcpServerView(rec) });
+    }
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p.length === 3 && p[2] === 'tools' && req.method === 'GET'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });
+    try {
+      const tools = await mcpClient.listServerTools(mcpConnConfig(rec));
+      return send(res, 200, { ok: true, tools, server: mcpServerView(rec) });
+    } catch (e) { return send(res, 502, { error: String((e && e.message) || e) }); }
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p.length === 3 && p[2] === 'call' && req.method === 'POST'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });
+    let r; try { r = JSON.parse((await body(req, 256 * 1024)).toString('utf8')) || {}; } catch (e) { return send(res, e && e.code === 413 ? 413 : 400, { error: '请求格式无效' }); }
+    if (!r.tool || typeof r.tool !== 'string') return send(res, 400, { error: '缺少 tool 名称' });
+    const args = (r.arguments && typeof r.arguments === 'object' && !Array.isArray(r.arguments)) ? r.arguments : {};
+    try {
+      const out = await mcpClient.callServerTool(mcpConnConfig(rec), r.tool, args);
+      rec.lastStatus = out.ok ? 'ok' : 'error'; rec.lastError = out.ok ? '' : '工具返回 isError'; rec.lastCheckedAt = new Date().toISOString();
+      save();
+      auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 200, target: rec.name + ':' + r.tool });
+      return send(res, 200, { ok: out.ok, result: out.result });
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      rec.lastStatus = 'error'; rec.lastError = msg; rec.lastCheckedAt = new Date().toISOString();
+      save();
+      auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 502, target: rec.name + ':' + r.tool, error: msg.slice(0, 200) });
+      return send(res, 502, { error: msg });
+    }
+  }
+  return send(res, 404, { error: 'not found' });
+}
+
 /* ── 主服务 ───────────────────────────────────────────── */
 async function handleRequest(req, res) {
   res.setHeader('Access-Control-Allow-Origin', ORIGIN);
@@ -4833,7 +4982,7 @@ async function handleRequest(req, res) {
     ok: true, name: 'yunshu', version: 8, release: RELEASE,
     accessMode: ACCESS_MODE, publicMode: PUBLIC_MODE, publicName: PUBLIC_NAME,
     uptime: Math.round(process.uptime()),
-    features: { dedup: true, zip: true, share: true, incremental: true, range: true, resume: true, personalSpaces:!PUBLIC_MODE, publicDrop:PUBLIC_MODE, downloadQueue:true, durableDownloads:true, rangeDownloads:true, downloadAck:true, searchIndex:true, searchHighlight:true, shareComments:true, shareEdit:true, shareLoginGate:true, notifications:true, transferControls:true, downloadQueuePrune:true, searchRebuild:true, activityLedger:!PUBLIC_MODE, activityFilters:!PUBLIC_MODE, activityClear:!PUBLIC_MODE, appTokens:!PUBLIC_MODE, webdavTokens:!PUBLIC_MODE, uploadPartSize:true, davQuota:true, shareHub:!PUBLIC_MODE, sharePause:true, commentReply:true, commentCenter:!PUBLIC_MODE, auditQuery:!PUBLIC_MODE, approvals:!PUBLIC_MODE, approvalFlow:!PUBLIC_MODE, trashCenter:!PUBLIC_MODE, trashPurge:!PUBLIC_MODE, notifCenter:!PUBLIC_MODE, notifManage:!PUBLIC_MODE, palette2:true, paletteGlobal:!PUBLIC_MODE, transferCenter:true, transferPolicy:!PUBLIC_MODE, transferStats:!PUBLIC_MODE },
+    features: { dedup: true, zip: true, share: true, incremental: true, range: true, resume: true, personalSpaces:!PUBLIC_MODE, publicDrop:PUBLIC_MODE, mcp:!PUBLIC_MODE, downloadQueue:true, durableDownloads:true, rangeDownloads:true, downloadAck:true, searchIndex:true, searchHighlight:true, shareComments:true, shareEdit:true, shareLoginGate:true, notifications:true, transferControls:true, downloadQueuePrune:true, searchRebuild:true, activityLedger:!PUBLIC_MODE, activityFilters:!PUBLIC_MODE, activityClear:!PUBLIC_MODE, appTokens:!PUBLIC_MODE, webdavTokens:!PUBLIC_MODE, uploadPartSize:true, davQuota:true, shareHub:!PUBLIC_MODE, sharePause:true, commentReply:true, commentCenter:!PUBLIC_MODE, auditQuery:!PUBLIC_MODE, approvals:!PUBLIC_MODE, approvalFlow:!PUBLIC_MODE, trashCenter:!PUBLIC_MODE, trashPurge:!PUBLIC_MODE, notifCenter:!PUBLIC_MODE, notifManage:!PUBLIC_MODE, palette2:true, paletteGlobal:!PUBLIC_MODE, transferCenter:true, transferPolicy:!PUBLIC_MODE, transferStats:!PUBLIC_MODE },
   });
 
   if (p[0] === 's' && p[1] && (req.method === 'GET' || req.method === 'POST' || req.method === 'PUT' || (req.method === 'HEAD' && p[2] === 'content'))){
@@ -5696,13 +5845,14 @@ async function handleRequest(req, res) {
   req._ownerId = ownerOf(req._principal);
   const ownerId = req._ownerId;
   if (useAppToken){
-    const tokenApiRoots = new Set(['me','files','uploads','downloads','zip','search','tags']);
+    const tokenApiRoots = new Set(['me','files','uploads','downloads','zip','search','tags','mcp']);
+    const isMcpPost0 = String(req.method || '').toUpperCase() === 'POST' && p[0] === 'mcp' && p.length === 1;
     const m0 = String(req.method || 'GET').toUpperCase();
     const isRead = m0 === 'GET' || m0 === 'HEAD';
     const scopes = appToken.rec.scopes;
     if (!tokenApiRoots.has(p[0])) return send(res, 403, { error:'应用密码仅允许访问文件 API，不能访问该端点', code:'TOKEN_SCOPE_FORBIDDEN' });
     if (!(scopes.includes('read') || scopes.includes('write'))) return send(res, 403, { error:'此应用密码没有 API 访问权限', code:'TOKEN_SCOPE_READ_ONLY' });
-    if (!isRead && !scopes.includes('write')) return send(res, 403, { error:'此应用密码为 API 只读权限，不能执行写入', code:'TOKEN_SCOPE_READ_ONLY' });
+    if (!isRead && !isMcpPost0 && !scopes.includes('write')) return send(res, 403, { error:'此应用密码为 API 只读权限，不能执行写入', code:'TOKEN_SCOPE_READ_ONLY' });
   }
   const isWriteRequest = ['POST','PUT','PATCH','DELETE','MKCOL','MOVE','COPY','PROPPATCH','LOCK','UNLOCK'].includes(req.method);
   // ZIP job creation only prepares a read-only download of existing workspace entries; viewers may use it.
@@ -5710,7 +5860,8 @@ async function handleRequest(req, res) {
   const isDownloadQueueMutation = ['POST','PATCH','DELETE'].includes(req.method) && p[0] === 'downloads';
   const isNotificationReadPost = req.method === 'POST' && p[0] === 'notifications' && (p[1] === 'read' || p[1] === 'delete') && p.length === 2;
   const isTransferEventPost = req.method === 'POST' && p[0] === 'transfer' && p[1] === 'events' && p.length === 2;
-  if (isWriteRequest && !roleCanWrite(req._principal.role) && !isReadOnlyZipPost && !isDownloadQueueMutation && !isNotificationReadPost && !isTransferEventPost) return send(res, 403, { error:'read-only account', code:'ROLE_READ_ONLY' });
+  const isMcpPost = req.method === 'POST' && p[0] === 'mcp' && p.length === 1;
+  if (isWriteRequest && !roleCanWrite(req._principal.role) && !isMcpPost && !isReadOnlyZipPost && !isDownloadQueueMutation && !isNotificationReadPost && !isTransferEventPost) return send(res, 403, { error:'read-only account', code:'ROLE_READ_ONLY' });
   if ((p[0] === 'export' || p[0] === 'import' || p[0] === 'admin') && req._principal.role !== 'admin') return send(res, 403, { error:'administrator role required' });
   if (['POST','PUT','PATCH','DELETE','MKCOL','MOVE','COPY','PROPPATCH','LOCK','UNLOCK'].includes(req.method) && !(p[0] === 'uploads' && p[2] === 'parts')){
     res.once('finish',()=>auditRecord({ actor:useAppToken ? ('token:' + appToken.rec.name) : (sess ? sess.user : 'token'), method:req.method, path:u.pathname, status:res.statusCode, ip:(req.socket && req.socket.remoteAddress) || '?' }));
@@ -5724,12 +5875,34 @@ async function handleRequest(req, res) {
   const wantsJson = ((req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') && p[0] === 'transfer') || ((req.method === 'POST' || req.method === 'PATCH') &&
     (p[0] === 'files' || p[0] === 'tags' || p[0] === 'tokens' || p[0] === 'shares' || p[0] === 'zip' || p[0] === 'groups' || p[0] === 'libraries' || p[0] === 'ai' || p[0] === 'security' || p[0] === 'remote' || p[0] === 'approvals' || p[0] === 'trash' ||
      (p[0] === 'vault' && p[1] !== 'items') ||
-     (p[0] === 'uploads' && (p[1] === 'check' || p[2] === 'complete')) || p[0] === 'downloads' || p[0] === 'notifications'));
+     (p[0] === 'uploads' && (p[1] === 'check' || p[2] === 'complete')) || p[0] === 'downloads' || p[0] === 'notifications' || p[0] === 'mcp' || p[0] === 'mcp-servers'));
   if (wantsJson && !/application\/json/i.test(String(req.headers['content-type'] || ''))){
     return send(res, 415, { error: 'expecting application/json' });
   }
 
   try{
+
+    /* ── E130 MCP：云枢作为 MCP 服务端 + 外部 MCP 客户端管理 ── */
+    if (p[0] === 'mcp' && !PUBLIC_MODE){
+      if (p.length === 2 && p[1] === 'info' && req.method === 'GET'){
+        return send(res, 200, {
+          endpoint: '/mcp', transport: 'streamable-http', protocolVersions: mcpCore.PROTOCOL_VERSIONS,
+          serverInfo: { name: mcpCore.SERVER_NAME, title: mcpCore.SERVER_TITLE, version: mcpCore.SERVER_VERSION },
+          toolCount: mcpCore.TOOL_DEFS.length, tools: mcpCore.listToolDescriptors(),
+          stdio: { command: 'node mcp.js', argsHint: '--url <云枢地址> --token <访问令牌>', configFile: 'config.json' },
+          auth: '支持 Bearer 访问令牌、应用专用密码（受其作用域限制）和同源登录会话',
+        });
+      }
+      if (p.length === 1){
+        return await mcpCore.handleHttpRequest(req, res, {
+          api: makeMcpLoopbackApi(req), ownerId, principal: req._principal,
+        });
+      }
+      return send(res, 404, { error: 'not found' });
+    }
+    if ((p[0] === 'mcp-servers' || p[0] === 'mcp-tools') && !PUBLIC_MODE){
+      return await handleMcpClientRoutes(req, res, p, u, ownerId);
+    }
     /* ── E78 应用专用密码 / API 令牌管理（仅登录会话或管理员总令牌） ── */
     if (p[0] === 'tokens' && !PUBLIC_MODE){
       if (req._appToken) return send(res, 403, { error:'应用密码不能管理应用密码', code:'TOKEN_SCOPE_FORBIDDEN' });
@@ -9046,7 +9219,7 @@ function requestNeedsDbLock(req){
   if(!['POST','PUT','PATCH','DELETE','MKCOL','MOVE','COPY','PROPPATCH','LOCK','UNLOCK'].includes(method))return false;
   const pathname=String(req.url||'').split('?')[0];
   // ZIP preparation and download queue persist their own manifests; they do not mutate db.json.
-  if(/^\/zip(?:\/|$)/.test(pathname)||/^\/downloads(?:\/|$)/.test(pathname))return false;
+  if(/^\/zip(?:\/|$)/.test(pathname)||/^\/downloads(?:\/|$)/.test(pathname)||/^\/mcp(?:\/|$)/.test(pathname))return false;
   // E78：分片 PUT 只写 TMP 分片与上传清单；不持 db 写锁，允许多个分片真正并行接收。
   if(method==='PUT' && /^\/uploads\/[^/]+\/parts\/[^/]+\/?$/.test(pathname))return false;
   return true;

@@ -1,0 +1,49 @@
+# 云枢网盘 v2.1.0 星桥版发布说明（E130）
+
+- 发布日期：2026-12-26
+- 功能基线：E130
+- 源码包：`yunshu-drive-v2.1.0-<sha8>.zip`（构建后生成，见 `docs/releases/`）
+- 发布元数据（`/health` → `release`）：`{"name":"Yunshu Drive","edition":"Final","version":"2.1.0","baseline":"E130","codename":"星桥","releasedAt":"2026-12-26"}`
+
+## 本版重点：MCP 双向支持
+
+**云枢作为 MCP 服务端**
+
+- Streamable HTTP 端点 `POST /mcp`（JSON-RPC 2.0），支持协议版本 `2025-06-18`、`2025-03-26`、`2024-11-05`。
+- stdio 桥接：`node mcp.js --url <地址> --token <访问令牌>`（或 `--config config.json`），适合桌面 AI 客户端。
+- 29 个工具：文件列表/详情/搜索/读取/写入/历史版本/还原/移动/重命名/收藏/回收站/永久删除确认；分享创建/列表/详情/撤销；本地 AI 检索/问答/摘要；管理员统计/用户/审计；下载队列；外部 MCP 工具代理；通用 API 请求（管理员）。
+- MCP Resources：`yunshu://file/<id>`；Prompts：`summarize_file`、`find_file`、`share_file`。
+- 工具执行走内部 loopback 调用现有 REST API，保留原有鉴权、配额、回收站、隔离文件、版本、审计与资源规则；支持访问令牌、受限应用专用密码与同源登录会话。
+
+**云枢作为 MCP 客户端**
+
+- 网页左侧新增 **「MCP 接入」** 面板：查看服务端端点与 29 个工具、复制端点/HTTP 配置/stdio 配置；添加外部 HTTP 或 stdio MCP 服务器并自动测试、拉取工具、调用工具、导入 `mcpServers` JSON、删除服务器。
+- 管理接口：`GET/POST /mcp-servers`、`POST /mcp-servers/import`、`DELETE /mcp-servers/:id`、`POST /mcp-servers/:id/test`、`GET /mcp-servers/:id/tools`、`POST /mcp-servers/:id/call`、`GET /mcp-tools`（仅管理员）。
+- 外部配置保存在 `data/db.json` 的 `mcpServers`；HTTP 客户端兼容 JSON 与 SSE 响应并回传 `Mcp-Session-Id` / `MCP-Protocol-Version`；stdio 子进程以 `shell:false` 启动，默认 20 秒超时。
+- `POST /mcp` 还提供 `yunshu_list_external_tools` / `yunshu_call_external_tool`，让外部 AI 客户端可以代理调用云枢接入的外部 MCP 工具。
+
+## 同时包含的既有维护
+
+- E128：分享复制只写入纯链接，兼容旧剪贴板尾随“提取码”文本。
+- E129：WorkBuddy 托管域名入口 `?sharecode=` 保留与缺失提示。
+- E130 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
+
+## 升级与兼容
+
+- 数据与配置向后兼容：无需新增配置项；首次保存外部 MCP 服务器时会在 `data/db.json` 增加 `mcpServers` 字段。
+- 升级前建议备份 `data/` 与 `data-public/`（`node tools/e42-data-guard.js backup ./data`）；更新 `server.js`、`index.html`、`landing.html`、`mcp.js`、`mcp-client.js`（以及 `账户空间版/`、`公共投递版/` 副本）。
+- 访问令牌与应用专用密码沿用原有配置；`/health` 的 `release.version` 变为 `2.1.0`、`baseline` 变为 `E130`。
+
+## 验收范围（项目自测，非第三方审计）
+
+- `node --check server.js && node --check mcp.js && node --check mcp-client.js`
+- `python3 tests/e130-mcp-check.py`：10/10 组通过（HTTP MCP 协议、文件/分享/回收站、管理员与逃生舱边界、会话 CSRF、只读应用令牌、stdio 桥接、外部 HTTP/stdio 客户端、鉴权）。
+- `python3 tests/e130-mcp-ui-check.py`：6/6 组通过（面板渲染/复制、外部 HTTP MCP 添加测试调用、导入删除、390×844 布局、0 console/page error）。
+- 回归：E128 5/5、E129 5/5；完整套件见 CI 与 `tests/`。
+
+## 边界与已知限制
+
+- 单次 MCP 写入上限约 16 MiB；读取默认 256 KiB，最大 4 MiB。
+- `GET /mcp` 不提供独立 SSE 流（返回 405），不支持旧版独立 SSE 传输；外部 MCP 兼容性取决于对方是否遵循 Streamable HTTP 或按行 JSON-RPC stdio。
+- 管理外部 MCP 服务器仅管理员可用；stdio 会执行管理员配置的本机命令，请只配置可信服务器。
+- 公共投递版不开放 MCP；其他边界（无原生同步客户端、无对象存储适配、私人保险箱主密码不可恢复等）沿用 v2.0.0。

@@ -1,0 +1,167 @@
+# 云枢网盘 MCP 支持指南（E130）
+
+> 适用版本：v2.0.0 最终版（源码维护到 E130）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
+
+## 一、两种方向
+
+| 方向 | 含义 | 入口 |
+|---|---|---|
+| 云枢作为 **MCP 服务端** | Claude Desktop、Cursor、Cherry Studio 等外部 AI 客户端通过 MCP 调用云枢能力 | HTTP：`POST /mcp`（Streamable HTTP）；stdio：`node mcp.js` |
+| 云枢作为 **MCP 客户端** | 云枢接入外部 MCP 服务器（HTTP 或 stdio 子进程），在网页「MCP 接入」面板测试/调用，也可以被服务端工具 `yunshu_call_external_tool` 代理调用 | 网页左侧「MCP 接入」；API `/mcp-servers`、`/mcp-tools` |
+
+## 二、云枢作为 MCP 服务端
+
+### 1. HTTP Streamable MCP（推荐）
+
+端点：`https://你的云枢域名/mcp`（本地 `http://127.0.0.1:8088/mcp`）。
+
+- 协议：JSON-RPC 2.0，支持 `initialize`、`notifications/initialized`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/read`、`prompts/list`、`prompts/get`、`logging/setLevel`。
+- 鉴权：请求头 `Authorization: Bearer <访问令牌>`（`config.json` 的 `token`）。也支持应用专用密码（仅文件 API，受其 `read`/`write` 作用域限制）和同源登录会话（Cookie 写操作需同源 `Origin`/`Referer`，防 CSRF）。
+- 协议版本协商：支持 `2025-06-18`、`2025-03-26`、`2024-11-05`。
+- `initialize` 响应带 `Mcp-Session-Id`；客户端可在后续请求原样回传。通知消息返回 `202`；`GET /mcp` 返回 `405`（不提供独立 SSE 推送流），`DELETE /mcp` 返回 `204`。
+
+客户端配置示例（Claude Desktop / Cursor 等支持 `mcpServers` 的客户端）：
+
+```json
+{
+  "mcpServers": {
+    "yunshu-drive": {
+      "type": "http",
+      "url": "http://127.0.0.1:8088/mcp",
+      "headers": {
+        "Authorization": "Bearer 你的访问令牌"
+      }
+    }
+  }
+}
+```
+
+> 若客户端不支持 `headers`，请改用下面的 stdio 桥接。网页「MCP 接入」面板提供「复制 HTTP 配置」按钮，会自动填入当前地址与网页注入的访问令牌。
+
+### 2. stdio 桥接（桌面客户端通用）
+
+`mcp.js` 同时是一个 stdio MCP 服务端，把标准输入输出上的 JSON-RPC 转发到云枢 REST API：
+
+```bash
+node mcp.js --url http://127.0.0.1:8088 --token 你的访问令牌
+# 或读取 config.json：
+node mcp.js --config /path/to/config.json
+```
+
+也支持环境变量 `YUNSHU_URL`、`YUNSHU_TOKEN`、`YUNSHU_CONFIG`。未显式指定时，会尝试读取当前工作目录的 `config.json`。启动日志只写到 stderr，stdout 只输出 JSON-RPC。
+
+桌面客户端配置示例：
+
+```json
+{
+  "mcpServers": {
+    "yunshu-drive": {
+      "command": "node",
+      "args": ["/绝对路径/yunshu/mcp.js", "--url", "http://127.0.0.1:8088", "--token", "你的访问令牌"]
+    }
+  }
+}
+```
+
+### 3. 工具清单（29 个）
+
+| 分类 | 工具 | 说明 |
+|---|---|---|
+| 文件读取 | `yunshu_list_files` | 列出文件/文件夹，可按父目录、类型、收藏、回收站过滤与分页 |
+| | `yunshu_get_file` | 按 ID 或名称查看元数据 |
+| | `yunshu_search_files` | 搜索文件名/路径/正文，支持 `type:` `tag:` `is:` 语法 |
+| | `yunshu_read_file` | 按 ID 或名称读取内容；文本返回 UTF-8，二进制返回 base64，默认最多 256 KiB，上限 4 MiB |
+| | `yunshu_file_versions` | 查看历史版本 |
+| | `yunshu_restore_version` | 还原历史版本 |
+| | `yunshu_storage_overview` | 查看当前空间用量、配额与项目统计 |
+| 文件写入 | `yunshu_create_folder` | 新建文件夹 |
+| | `yunshu_write_file` | 新建或覆盖写入文件（UTF-8/base64，单次 ≤ 16 MiB） |
+| | `yunshu_move_items` | 批量移动，冲突策略 rename/skip/overwrite |
+| | `yunshu_rename_item` | 重命名 |
+| | `yunshu_star_items` | 批量收藏/取消收藏 |
+| | `yunshu_trash_items` | 批量移入回收站 |
+| | `yunshu_restore_items` | 从回收站还原 |
+| | `yunshu_delete_items` | 永久删除，必须传 `confirm: true` |
+| 分享 | `yunshu_create_share` | 创建/更新分享（权限、提取码、有效期、访问上限、留言开关、投递上限等） |
+| | `yunshu_list_shares` | 列出当前空间的分享 |
+| | `yunshu_get_share` | 查看单个分享配置、统计与最近事件 |
+| | `yunshu_delete_share` | 撤销分享 |
+| 本地智能查阅 | `yunshu_ai_search` / `yunshu_ai_ask` / `yunshu_ai_summary` | 复用 E72 本地 TF-IDF 检索、原文问答与摘要，不调用外部模型 |
+| 管理 | `yunshu_admin_stats` / `yunshu_admin_users` / `yunshu_admin_audit` | 空间统计、用户列表、审计查询（仅管理员） |
+| | `yunshu_list_downloads` | 下载/传输队列 |
+| 外部 MCP | `yunshu_list_external_tools` / `yunshu_call_external_tool` | 列出/调用云枢已接入的外部 MCP 工具（仅管理员） |
+| 高级 | `yunshu_api_request` | 管理员逃生舱：直接调用云枢内部 REST API（JSON），覆盖未单独封装的接口；禁止访问 `/mcp`、`/auth`、`/dav` |
+
+另有 MCP **Resources**：`yunshu://file/<id>`（列出未回收站文件，读取返回文本或 base64 blob）；**Prompts**：`summarize_file`、`find_file`、`share_file`。
+
+### 4. 权限与安全边界
+
+| 调用身份 | 可做的事 |
+|---|---|
+| 管理员访问令牌（`token`）或管理员登录会话 | 全部工具（文件、分享、AI、管理、外部 MCP） |
+| 应用专用密码（`ys_...`） | 通过 `/mcp` 调用文件 API 相关工具；管理/分享/外部 MCP 工具会收到上游 403；只读作用域不能写入 |
+| 普通成员 / 只读成员会话 | 可以调用读取工具；写工具由原有角色权限拒绝（`viewer` 只读） |
+| 未登录 | `401 unauthorized` |
+
+其他安全约定：
+
+- `/mcp` 工具执行全部通过内部 loopback 调用现有 REST API（携带调用者原始令牌或 Cookie，并自动构造同源 `Origin` 以通过会话 CSRF 校验），因此**复用现有配额、回收站、隔离文件、审批、版本与审计规则**，不绕过业务校验。
+- 隔离文件、回收站中的项目由既有 API 拦截，MCP 不提供绕过入口。
+- 管理外部 MCP 服务器（`/mcp-servers`、`/mcp-tools`）仅管理员可用；stdio 配置可以启动本机命令，请只配置可信服务器。
+- 外部 MCP 配置保存在 `data/db.json` 的 `mcpServers` 字段（按账户归属存储），HTTP 请求头与 stdio 环境变量可能包含令牌，请注意备份文件权限（默认 `0600`）。
+- 公共投递版不开放 MCP 端点与面板。
+
+### 5. 限制与说明
+
+- 单次 `yunshu_write_file` 上限约 16 MiB；更大的文件请使用网页或 REST 分片上传。
+- `yunshu_read_file` 默认读取前 256 KiB，可通过 `max_bytes` 调至 4 MiB；超出会标记 `truncated: true`。
+- HTTP 端点不提供独立 SSE 推送流（`GET /mcp` 返回 405），但接受并返回标准 JSON-RPC；只支持 Streamable HTTP（旧版 SSE 传输的 `/sse` + message URL 模式不支持）。
+- stdout MCP 桥接按行 JSON-RPC 通信；每次外部 MCP 测试/调用使用一次性连接，不常驻子进程。
+
+## 三、云枢作为 MCP 客户端（接入外部 MCP 工具）
+
+入口：登录后左侧导航 **「MCP 接入」**（E130）。管理员可见完整功能。
+
+### 1. 网页面板
+
+1. 打开「MCP 接入」→「接入外部 MCP 工具」。
+2. 添加服务器：填写名称、传输方式（HTTP / stdio）、URL 或启动命令与参数、可选请求头/环境变量 JSON、超时。
+3. 保存后自动连接并测试，拉取工具列表；状态显示「连接正常 / 连接失败」及工具数。
+4. 点击「调用工具」，选工具、填写 JSON 参数并执行，查看返回结果。
+5. 也可以通过「导入 mcpServers JSON」粘贴 Claude/Cursor 风格配置批量导入（同名跳过、非法条目计数）。
+
+### 2. 支持的外部传输
+
+- **HTTP（Streamable HTTP）**：向配置 URL POST JSON-RPC，`Accept: application/json, text/event-stream`；兼容 JSON 与 SSE 两种响应体；回传 `Mcp-Session-Id` 与 `MCP-Protocol-Version`；可配置 `Authorization` 等请求头。
+- **stdio**：使用 `child_process.spawn(command, args, { shell:false })` 启动本地 MCP 进程，按行 JSON-RPC 通信，可配置 `args`、`cwd`、`env`；默认 20 秒超时，结束后自动终止子进程。
+
+### 3. REST API
+
+| 方法与路径 | 说明 |
+|---|---|
+| `GET /mcp/info` | 服务端端点信息、协议版本、工具清单与 stdio 提示（需登录） |
+| `POST /mcp` | MCP JSON-RPC Streamable HTTP 端点（需令牌/应用密码/会话） |
+| `DELETE /mcp` | 结束会话（返回 204） |
+| `GET /mcp-servers` | 列出已配置的外部 MCP 服务器（管理员） |
+| `POST /mcp-servers` | 新增或更新（带 `id`）外部 MCP 服务器（管理员） |
+| `POST /mcp-servers/import` | 导入 `mcpServers` 风格 JSON（管理员） |
+| `DELETE /mcp-servers/:id` | 删除外部 MCP 服务器（管理员） |
+| `POST /mcp-servers/:id/test` | 初始化并测试连接、拉取工具列表并缓存状态（管理员） |
+| `GET /mcp-servers/:id/tools` | 实时拉取工具列表（管理员） |
+| `POST /mcp-servers/:id/call` | `{tool, arguments}` 调用外部工具（管理员） |
+| `GET /mcp-tools` | 聚合所有启用服务器的工具清单（管理员） |
+
+## 四、常见问题
+
+- **外部客户端连不上 `/mcp`**：确认使用 `Authorization: Bearer <token>`；确认账户空间版已启动且不是公共投递版；反向代理需允许 `/mcp` 的 POST 与较大的请求体（单次写入最多约 16 MiB，服务端 MCP 请求体上限 24 MiB）。
+- **复制 HTTP 配置里令牌是占位符**：页面没有注入访问令牌（如 `injectToken:false` 或会话 Cookie 登录），请手动把 `<访问令牌>` 替换为 `config.json` 的 `token`。
+- **外部 MCP 测试失败**：先看面板上的错误信息；HTTP 检查 URL、网络可达性与请求头（如 Authorization）；stdio 检查 `command` 是否在服务进程 PATH 中、参数与环境变量是否正确、子进程是否输出日志到 stderr。
+- **管理工具调用返回 403**：使用了应用专用密码或普通成员会话；改用管理员访问令牌或管理员会话。
+- **写入超限**：单次写入 ≤ 16 MiB；大文件使用网页/REST 分片上传。
+
+## 五、自测
+
+- `node --check server.js && node --check mcp.js && node --check mcp-client.js`
+- `python3 tests/e130-mcp-check.py`：覆盖 HTTP MCP 协议、文件读写/移动/分享/回收站、管理员与逃生舱边界、会话 CSRF 与只读令牌、stdio 桥接、外部 HTTP/stdio MCP 客户端、鉴权错误。
+- `python3 tests/e130-mcp-ui-check.py`：Playwright 验证导航入口、弹窗渲染与复制、添加/测试/调用/导入/删除外部 MCP、390×844 移动端布局与 0 控制台报错。
+- 以上均为**项目自测**，不是第三方安全审计或生产认证；外部 MCP 服务器的兼容性取决于对方实现（仅覆盖 Streamable HTTP 与按行 JSON-RPC 的 stdio）。
