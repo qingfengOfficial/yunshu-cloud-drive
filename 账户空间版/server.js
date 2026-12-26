@@ -4852,60 +4852,127 @@ function mcpRecordCall(rec, entry){
   rec.recentCalls.unshift(Object.assign({ at: new Date().toISOString() }, entry));
   if (rec.recentCalls.length > 20) rec.recentCalls.length = 20;
 }
+function mcpFilterQuery(u){
+  const raw = u && u.searchParams ? u.searchParams.get('q') : '';
+  return String(raw == null ? '' : raw).trim().toLowerCase().slice(0, 100);
+}
+function mcpFilterMatch(q, parts){
+  if (!q) return true;
+  const hay = parts.map(x => String(x == null ? '' : x)).join('\n').toLowerCase();
+  return hay.indexOf(q) !== -1;
+}
+function mcpFilterItems(q, items, pick){
+  if (!q) return items;
+  return items.filter(x => mcpFilterMatch(q, pick(x)));
+}
 async function handleMcpClientRoutes(req, res, p, u, ownerId){
   if (req._principal.role !== 'admin') return send(res, 403, { error:'administrator role required' });
   const list = mcpOwnerServers(ownerId);
   const find = id => list.find(x => x && x.id === id);
   if (p[0] === 'mcp-tools' && p.length === 1 && req.method === 'GET'){
-    const servers = list.filter(x => x && x.enabled !== false);
+    const wanted = String(u.searchParams.get('server_id') || '');
+    const q = mcpFilterQuery(u);
+    const servers = list.filter(x => x && x.enabled !== false && (!wanted || x.id === wanted));
     const out = await Promise.all(servers.map(async rec => {
       try {
         const all = await mcpClient.listServerTools(mcpConnConfig(rec));
-        const tools = all.filter(t => mcpClient.toolAllowed(rec, t.name));
-        return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, tools, blocked: all.length - tools.length, allowedTools: Array.isArray(rec.allowedTools) ? rec.allowedTools : [] };
+        const allowed = all.filter(t => mcpClient.toolAllowed(rec, t.name));
+        const tools = mcpFilterItems(q, allowed, t => [t.name, t.title, t.description]);
+        return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, tools, unfilteredTools: allowed.length, blocked: all.length - allowed.length, allowedTools: Array.isArray(rec.allowedTools) ? rec.allowedTools : [] };
       } catch (e) {
-        return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, tools: [], error: String((e && e.message) || e) };
+        return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, tools: [], unfilteredTools: 0, error: String((e && e.message) || e) };
       }
     }));
-    return send(res, 200, { servers: out, totalTools: out.reduce((n, s) => n + s.tools.length, 0) });
+    const totalTools = out.reduce((n, s) => n + s.tools.length, 0);
+    return send(res, 200, { servers: out, totalTools, unfilteredTools: out.reduce((n, s) => n + s.unfilteredTools, 0), query: q, serverId: wanted });
   }
   if (p[0] === 'mcp-tools' && p[1] === 'resources' && p.length === 2 && req.method === 'GET'){
     const wanted = String(u.searchParams.get('server_id') || '');
+    const q = mcpFilterQuery(u);
     const servers = list.filter(x => x && x.enabled !== false && (!wanted || x.id === wanted));
     const out = await Promise.all(servers.map(async rec => {
       try {
         const all = await mcpClient.listServerResources(mcpConnConfig(rec));
-        const resources = all.filter(x => mcpClient.resourceAllowed(rec, x.uri));
-        return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, resources, blocked: all.length - resources.length, allowedResources: Array.isArray(rec.allowedResources) ? rec.allowedResources : [] };
+        const allowed = all.filter(x => mcpClient.resourceAllowed(rec, x.uri));
+        const resources = mcpFilterItems(q, allowed, x => [x.uri, x.name, x.title, x.description, x.mimeType]);
+        return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, resources, unfilteredResources: allowed.length, blocked: all.length - allowed.length, allowedResources: Array.isArray(rec.allowedResources) ? rec.allowedResources : [] };
       }
-      catch (e) { return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, resources: [], error: String((e && e.message) || e) }; }
+      catch (e) { return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, resources: [], unfilteredResources: 0, error: String((e && e.message) || e) }; }
     }));
-    return send(res, 200, { servers: out, totalResources: out.reduce((n, s) => n + s.resources.length, 0) });
+    const totalResources = out.reduce((n, s) => n + s.resources.length, 0);
+    return send(res, 200, { servers: out, totalResources, unfilteredResources: out.reduce((n, s) => n + s.unfilteredResources, 0), query: q, serverId: wanted });
   }
   if (p[0] === 'mcp-tools' && p[1] === 'prompts' && p.length === 2 && req.method === 'GET'){
     const wanted = String(u.searchParams.get('server_id') || '');
+    const q = mcpFilterQuery(u);
     const servers = list.filter(x => x && x.enabled !== false && (!wanted || x.id === wanted));
     const out = await Promise.all(servers.map(async rec => {
       try {
         const all = await mcpClient.listServerPrompts(mcpConnConfig(rec));
-        const prompts = all.filter(x => mcpClient.promptAllowed(rec, x.name));
-        return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, prompts, blocked: all.length - prompts.length, allowedPrompts: Array.isArray(rec.allowedPrompts) ? rec.allowedPrompts : [] };
+        const allowed = all.filter(x => mcpClient.promptAllowed(rec, x.name));
+        const prompts = mcpFilterItems(q, allowed, x => [x.name, x.title, x.description, (Array.isArray(x.arguments) ? x.arguments.map(a => a && a.name).join(' ') : '')]);
+        return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, prompts, unfilteredPrompts: allowed.length, blocked: all.length - allowed.length, allowedPrompts: Array.isArray(rec.allowedPrompts) ? rec.allowedPrompts : [] };
       }
-      catch (e) { return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, prompts: [], error: String((e && e.message) || e) }; }
+      catch (e) { return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, prompts: [], unfilteredPrompts: 0, error: String((e && e.message) || e) }; }
     }));
-    return send(res, 200, { servers: out, totalPrompts: out.reduce((n, s) => n + s.prompts.length, 0) });
+    const totalPrompts = out.reduce((n, s) => n + s.prompts.length, 0);
+    return send(res, 200, { servers: out, totalPrompts, unfilteredPrompts: out.reduce((n, s) => n + s.unfilteredPrompts, 0), query: q, serverId: wanted });
   }
   if (p[0] === 'mcp-tools' && p[1] === 'resource-templates' && p.length === 2 && req.method === 'GET'){
     const wanted = String(u.searchParams.get('server_id') || '');
+    const q = mcpFilterQuery(u);
     const servers = list.filter(x => x && x.enabled !== false && (!wanted || x.id === wanted));
     const out = await Promise.all(servers.map(async rec => {
-      try { const resourceTemplates = await mcpClient.listServerResourceTemplates(mcpConnConfig(rec)); return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, resourceTemplates }; }
-      catch (e) { return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, resourceTemplates: [], error: String((e && e.message) || e) }; }
+      try {
+        const all = await mcpClient.listServerResourceTemplates(mcpConnConfig(rec));
+        const resourceTemplates = mcpFilterItems(q, all, x => [x.uriTemplate, x.name, x.title, x.description, x.mimeType]);
+        return { id: rec.id, name: rec.name, transport: rec.transport, ok: true, resourceTemplates, unfilteredResourceTemplates: all.length };
+      }
+      catch (e) { return { id: rec.id, name: rec.name, transport: rec.transport, ok: false, resourceTemplates: [], unfilteredResourceTemplates: 0, error: String((e && e.message) || e) }; }
     }));
-    return send(res, 200, { servers: out, totalResourceTemplates: out.reduce((n, s) => n + s.resourceTemplates.length, 0) });
+    const totalResourceTemplates = out.reduce((n, s) => n + s.resourceTemplates.length, 0);
+    return send(res, 200, { servers: out, totalResourceTemplates, unfilteredResourceTemplates: out.reduce((n, s) => n + s.unfilteredResourceTemplates, 0), query: q, serverId: wanted });
+  }
+  if (p[0] === 'mcp-servers' && p[1] === 'export' && p.length === 2 && req.method === 'GET'){
+    // E137：导出可再次导入的 mcpServers 配置（仅管理员；含 headers/env，请妥善保管导出文件）
+    const mcpServers = {};
+    for (const rec of list){
+      if (!rec || !rec.name) continue;
+      let name = rec.name, n = 2;
+      while (Object.prototype.hasOwnProperty.call(mcpServers, name)) name = rec.name + '-' + (n++);
+      const cfg = { transport: rec.transport, enabled: rec.enabled !== false, timeoutMs: rec.timeoutMs || (rec.transport === 'stdio' ? 20000 : 15000) };
+      if (rec.transport === 'stdio'){
+        cfg.command = rec.command || '';
+        cfg.args = Array.isArray(rec.args) ? rec.args.slice() : [];
+        cfg.env = rec.env && typeof rec.env === 'object' && !Array.isArray(rec.env) ? rec.env : {};
+        if (rec.cwd) cfg.cwd = rec.cwd;
+      } else {
+        cfg.url = rec.url || '';
+        cfg.headers = rec.headers && typeof rec.headers === 'object' && !Array.isArray(rec.headers) ? rec.headers : {};
+      }
+      if (Array.isArray(rec.allowedTools) && rec.allowedTools.length) cfg.allowedTools = rec.allowedTools.slice();
+      if (Array.isArray(rec.allowedResources) && rec.allowedResources.length) cfg.allowedResources = rec.allowedResources.slice();
+      if (Array.isArray(rec.allowedPrompts) && rec.allowedPrompts.length) cfg.allowedPrompts = rec.allowedPrompts.slice();
+      mcpServers[name] = cfg;
+    }
+    auditRecord({ actor: req._principal.username, method: 'MCP_SERVERS_EXPORT', path: '/mcp-servers/export', status: 200, target: Object.keys(mcpServers).join(',') });
+    return send(res, 200, { ok: true, version: 1, exportedAt: new Date().toISOString(), count: Object.keys(mcpServers).length, mcpServers });
   }
   if (p[0] === 'mcp-servers' && p.length === 1 && req.method === 'GET'){
-    return send(res, 200, { servers: list.map(mcpServerView) });
+    const q = mcpFilterQuery(u);
+    const status = String(u.searchParams.get('status') || 'all').trim().toLowerCase() || 'all';
+    if (!['all','enabled','disabled','connected','error','idle'].includes(status)) return send(res, 400, { error: 'invalid status filter', code: 'MCP_FILTER_INVALID' });
+    const statusOk = rec => {
+      if (status === 'all') return true;
+      if (status === 'disabled') return rec.enabled === false;
+      if (rec.enabled === false) return false;
+      if (status === 'enabled') return true;
+      if (status === 'connected') return rec.lastStatus === 'ok';
+      if (status === 'error') return rec.lastStatus === 'error';
+      return rec.lastStatus !== 'ok' && rec.lastStatus !== 'error';
+    };
+    const matched = list.filter(rec => statusOk(rec) && mcpFilterMatch(q, [rec.name, rec.transport, rec.url, rec.command, (rec.args || []).join(' '), rec.lastError, (rec.tools || []).map(x => x && x.name).join(' '), (rec.allowedTools || []).join(' '), (rec.allowedResources || []).join(' '), (rec.allowedPrompts || []).join(' '), rec.serverInfo && rec.serverInfo.name]));
+    return send(res, 200, { servers: matched.map(mcpServerView), total: list.length, matched: matched.length, query: q, status });
   }
   if (p[0] === 'mcp-servers' && p.length === 1 && req.method === 'POST'){
     let r; try { r = JSON.parse((await body(req, 64 * 1024)).toString('utf8')) || {}; } catch (e) { return send(res, e && e.code === 413 ? 413 : 400, { error: '请求格式无效' }); }
@@ -4939,6 +5006,27 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     }
     if (added.length){ save(); auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_IMPORT', path: '/mcp-servers/import', status: 200, target: added.join(',') }); }
     return send(res, 200, { ok: true, added, skipped, errors, servers: list.map(mcpServerView) });
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p[2] === 'calls' && p.length === 3 && req.method === 'GET'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP server not found', code: 'MCP_SERVER_NOT_FOUND' });
+    const q = mcpFilterQuery(u);
+    const status = String(u.searchParams.get('status') || 'all').trim().toLowerCase() || 'all';
+    if (!['all','ok','failed'].includes(status)) return send(res, 400, { error: 'invalid status filter', code: 'MCP_FILTER_INVALID' });
+    const all = Array.isArray(rec.recentCalls) ? rec.recentCalls : [];
+    const calls = all.filter(c => {
+      if (status === 'ok' && !c.ok) return false;
+      if (status === 'failed' && c.ok) return false;
+      return mcpFilterMatch(q, [c.tool, c.code, c.error, c.ok ? 'ok success' : 'failed error']);
+    });
+    return send(res, 200, { calls, total: all.length, matched: calls.length, query: q, status, serverId: rec.id });
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p[2] === 'calls' && p.length === 3 && req.method === 'DELETE'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP server not found', code: 'MCP_SERVER_NOT_FOUND' });
+    const cleared = Array.isArray(rec.recentCalls) ? rec.recentCalls.length : 0;
+    rec.recentCalls = []; rec.updatedAt = new Date().toISOString();
+    save();
+    auditRecord({ actor: req._principal.username, method: 'MCP_CALLS_CLEAR', path: '/mcp-servers/' + p[1] + '/calls', status: 200, target: rec.name, cleared });
+    return send(res, 200, { ok: true, cleared, server: mcpServerView(rec) });
   }
   if (p[0] === 'mcp-servers' && p[1] && p.length === 2 && req.method === 'PATCH'){
     const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });

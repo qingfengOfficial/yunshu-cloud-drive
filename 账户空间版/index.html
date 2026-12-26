@@ -29855,6 +29855,88 @@ html.e125-view-up::view-transition-new(ledger-list){ animation: e125VtInUp 220ms
 }
 :root[data-anim="off"] .e136-tplbtn,:root[data-anim="off"] .e136-copy{ transition:none; }
 </style>
+<style id="e137-mcp-style">
+.e130-scrim{ animation:none; opacity:0; pointer-events:none; transition:opacity 180ms ease, background-color 160ms ease; }
+.e130-scrim.is-open{ opacity:1; pointer-events:auto; }
+.e130-scrim.is-closing{ pointer-events:none; }
+.e130-card{ animation:none; opacity:0; transform:translateY(10px) scale(.98); transition:transform 240ms cubic-bezier(.23,1,.32,1), opacity 200ms cubic-bezier(.23,1,.32,1); }
+.e130-scrim.is-open .e130-card{ opacity:1; transform:none; }
+.e130-scrim.is-closing .e130-card{ opacity:0; transform:translateY(10px) scale(.985); transition:transform 180ms cubic-bezier(.23,1,.32,1), opacity 150ms ease; }
+.e130-scrim.is-dragging .e130-card{ transition:none !important; }
+.e130-scrim.is-dragging{ cursor:grabbing; }
+.e130-head{ touch-action:none; }
+.e137-insetacts{ display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.e137-clear{ height:26px; min-height:26px; padding:0 8px; font-size:11px; color:#8a2f22; border-color:color-mix(in oklab, #9b3d2e 24%, var(--rule-2)); background:color-mix(in oklab, #9b3d2e 4%, var(--paper)); }
+.e137-export,.e137-testall,.e137-compbtn,.e137-linkbtn{ transition:background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 160ms cubic-bezier(.23,1,.32,1); }
+.e137-export:active:not(:disabled),.e137-testall:active:not(:disabled),.e137-clear:active:not(:disabled),.e137-compbtn:active:not(:disabled),.e137-linkbtn:active:not(:disabled){ transform:scale(.97); }
+.e134-sectiontools .e137-export,.e134-sectiontools .e137-testall{ height:28px; min-height:28px; font-size:11.5px; }
+.e134-jump:active:not(:disabled){ transform:scale(.97); }
+.e130-close{ transition:background-color 160ms ease, border-color 160ms ease, transform 140ms cubic-bezier(.23,1,.32,1); }
+.e130-close:active{ transform:scale(.94); }
+.e135-search .e135-clear{ transition:background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(.23,1,.32,1); }
+.e135-search .e135-clear:active{ transform:scale(.9); }
+.e134-server{ position:relative; }
+.e134-server::before{ content:""; position:absolute; left:0; top:13px; bottom:13px; width:3px; border-radius:0 3px 3px 0; background:transparent; opacity:0; transition:opacity 180ms ease; pointer-events:none; }
+.e134-server.is-connected::before{ background:#3c7a57; opacity:.9; }
+.e134-server.is-error::before{ background:var(--seal); opacity:.9; }
+.e134-server.is-disabled::before{ background:var(--ink-3); opacity:.35; }
+.e130-server{ transition:border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease; }
+.e137-stagger .e130-server{ animation:e137CardIn 220ms cubic-bezier(.23,1,.32,1) backwards; }
+.e137-stagger .e130-server:nth-child(1){ animation-delay:0ms; }
+.e137-stagger .e130-server:nth-child(2){ animation-delay:30ms; }
+.e137-stagger .e130-server:nth-child(3){ animation-delay:55ms; }
+.e137-stagger .e130-server:nth-child(4){ animation-delay:75ms; }
+.e137-stagger .e130-server:nth-child(5){ animation-delay:90ms; }
+.e137-stagger .e130-server:nth-child(6){ animation-delay:105ms; }
+.e137-stagger .e130-server:nth-child(n+7){ animation-delay:120ms; }
+@keyframes e137CardIn{ from{ opacity:0; transform:translateY(8px); } }
+#e130Notice{ transition:opacity 180ms ease, transform 180ms cubic-bezier(.23,1,.32,1); }
+@starting-style{ #e130Notice{ opacity:0; transform:translateY(-4px); } }
+.e137-promptbtns{ display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+.e137-complete{ margin:8px 0 10px; padding:10px 11px; border:1px solid var(--rule); border-radius:10px; background:var(--paper); transition:opacity 180ms ease, transform 200ms cubic-bezier(.23,1,.32,1); }
+@starting-style{ .e137-complete{ opacity:0; transform:translateY(-6px); } }
+.e137-complete-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+.e137-complete-head b{ font-size:12.5px; color:var(--ink-2); }
+.e137-linkbtn{ height:26px; min-height:26px; padding:0 8px; font-size:11px; background:transparent; border-color:transparent; color:var(--ink-3); }
+.e137-complete-row{ display:grid; grid-template-columns:minmax(120px,.7fr) minmax(140px,1.3fr) auto; gap:8px; align-items:end; }
+.e137-complete-row .e137-compbtn{ height:34px; min-height:34px; }
+.e137-suggests{ display:flex; flex-wrap:wrap; gap:6px; margin-top:9px; }
+.e137-chip{ height:28px; padding:0 10px; border:1px solid color-mix(in oklab, var(--seal) 26%, var(--rule)); border-radius:999px; background:color-mix(in oklab, var(--seal) 5%, var(--paper)); color:var(--ink); font:inherit; font-size:12px; cursor:pointer; transition:background-color 140ms ease, border-color 140ms ease, transform 150ms cubic-bezier(.23,1,.32,1); }
+.e137-chip:active{ transform:scale(.97); }
+.e137-chip:focus-visible,.e137-compbtn:focus-visible,.e137-linkbtn:focus-visible,.e137-export:focus-visible,.e137-testall:focus-visible,.e137-clear:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.e137-complete-hint{ margin:6px 0 0; font-size:11px; color:var(--ink-3); }
+@media (hover:hover) and (pointer:fine){
+  .e137-chip:hover{ background:var(--paper-3); border-color:color-mix(in oklab, var(--seal) 42%, var(--rule)); }
+  .e137-linkbtn:hover{ background:var(--paper-2); border-color:var(--rule); color:var(--ink); }
+}
+@media (max-width:640px){
+  .e130-card{ transform:translateY(26px); }
+  .e130-scrim.is-closing .e130-card{ transform:translateY(26px); }
+  .e134-sectiontools .e137-export,.e134-sectiontools .e137-testall{ min-height:34px; height:34px; }
+  .e137-clear{ min-height:34px; height:34px; padding:0 10px; }
+  .e137-complete-head .e137-linkbtn{ min-height:34px; height:34px; padding:0 10px; }
+  .e137-complete-row{ grid-template-columns:1fr; }
+  .e137-complete-row .e137-compbtn{ min-height:36px; height:36px; }
+  .e137-chip{ height:34px; }
+  .e137-promptbtns{ width:100%; justify-content:flex-start; }
+}
+@media (prefers-reduced-transparency: reduce){
+  .e134-jumpbar{ -webkit-backdrop-filter:none; backdrop-filter:none; background:var(--paper); }
+  .e130-scrim{ -webkit-backdrop-filter:none; backdrop-filter:none; }
+}
+@media (prefers-contrast: more){
+  .e134-section,.e134-server,.e132-inspect,.e130-call,.e136-result,.e137-complete{ border-color:var(--ink-2); }
+  .e134-jumpbar{ border-bottom-color:var(--ink-2); }
+}
+@media (prefers-reduced-motion: reduce){
+  .e130-scrim,.e130-card,#e130Notice,.e137-complete,.e137-chip,.e137-export,.e137-testall,.e137-clear,.e137-compbtn,.e137-linkbtn,.e130-close,.e135-search .e135-clear{ transition:none; }
+  .e137-stagger .e130-server{ animation:none; }
+  .e134-jump:active:not(:disabled),.e130-close:active,.e135-search .e135-clear:active,.e137-export:active:not(:disabled),.e137-testall:active:not(:disabled),.e137-clear:active:not(:disabled),.e137-compbtn:active:not(:disabled),.e137-linkbtn:active:not(:disabled),.e137-chip:active{ transform:none; }
+}
+:root[data-anim="off"] .e130-scrim,:root[data-anim="off"] .e130-card,:root[data-anim="off"] #e130Notice,:root[data-anim="off"] .e137-complete,:root[data-anim="off"] .e137-chip,:root[data-anim="off"] .e137-export,:root[data-anim="off"] .e137-testall,:root[data-anim="off"] .e137-clear,:root[data-anim="off"] .e137-compbtn,:root[data-anim="off"] .e137-linkbtn{ transition:none; }
+:root[data-anim="off"] .e137-stagger .e130-server{ animation:none; }
+:root[data-anim="off"] .e134-jump:active:not(:disabled),:root[data-anim="off"] .e130-close:active,:root[data-anim="off"] .e137-export:active:not(:disabled),:root[data-anim="off"] .e137-testall:active:not(:disabled),:root[data-anim="off"] .e137-clear:active:not(:disabled),:root[data-anim="off"] .e137-compbtn:active:not(:disabled),:root[data-anim="off"] .e137-linkbtn:active:not(:disabled),:root[data-anim="off"] .e137-chip:active{ transform:none; }
+</style>
 <script id="e130-mcp-script">
 (function(){
 'use strict';
@@ -29902,7 +29984,7 @@ const T = {
   loadRes:['正在读取资源清单…','Loading resources…'], loadPrompts:['正在读取提示词清单…','Loading prompts…'], resEmpty:['服务器没有暴露资源','No resources exposed'], promptEmpty:['服务器没有暴露提示词','No prompts exposed'],
   readRes:['读取','Read'], readResBusy:['读取中…','Reading…'], promptArgs:['提示词参数 JSON','Prompt arguments JSON'], getPrompt:['获取提示词','Get prompt'], getPromptBusy:['获取中…','Fetching…'],
   resResult:['资源内容','Resource content'], promptResult:['提示词消息','Prompt messages'], promptArgsBad:['提示词参数必须是 JSON 对象','Prompt arguments must be a JSON object'], promptArgsParse:['提示词参数 JSON 解析失败：@0','Invalid prompt arguments JSON: @0'],
-  foot:['E136 · 云枢 MCP 服务端 + 外部工具/资源/提示词接入','E136 · Yunshu MCP server + external tools/resources/prompts'],
+  foot:['E137 · 云枢 MCP 服务端 + 外部工具/资源/提示词接入','E137 · Yunshu MCP server + external tools/resources/prompts'],
   e136Template:['填入模板','Fill template'], e136Schema:['参数说明','Parameters'], e136Fields:['@0 个字段','@0 fields'],
   e136Req:['必填','required'], e136Opt:['可选','optional'], e136NoSchema:['该工具未声明参数 Schema，参数可自由填写 JSON 对象。','This tool declares no parameter schema; enter any JSON object.'],
   e136Default:['默认','default'], e136EnumVal:['可选值','values'], e136Range:['范围','range'],
@@ -29922,6 +30004,16 @@ const T = {
   callFilterAll:['全部','All'], callFilterOk:['成功','OK'], callFilterFailed:['失败','Failed'],
   callsShown:['显示 @0 / 共 @1 条调用','Showing @0 of @1 calls'], noCallMatch:['没有匹配的调用记录','No matching calls'],
   clearCallFilter:['清除调用筛选','Clear call filters'],
+  e137Export:['导出配置','Export config'], e137Exporting:['导出中…','Exporting…'],
+  e137Exported:['已导出 @0 个服务器配置（含请求头/环境变量，请妥善保管）','Exported @0 server configs (includes headers/env; keep the file safe)'],
+  e137ExportEmpty:['还没有可导出的 MCP 服务器','No MCP servers to export'], e137ExportFailed:['导出失败：@0','Export failed: @0'],
+  e137TestAll:['测试全部','Test all'], e137TestAllBusy:['测试中 @0/@1…','Testing @0/@1…'],
+  e137TestAllDone:['测试完成：@0 个连接正常，@1 个失败，@2 个已停用','Tests finished: @0 connected, @1 failed, @2 disabled'],
+  e137ClearCalls:['清空','Clear'], e137ClearCallsConfirm:['确定清空「@0」的最近调用记录？','Clear recent calls for “@0”?'], e137Cleared:['已清空最近调用记录','Recent calls cleared'],
+  e137Complete:['补全','Complete'], e137CompleteTitle:['参数补全','Argument completion'], e137CompleteArg:['参数','Argument'], e137CompleteValue:['当前值','Current value'],
+  e137CompleteRun:['获取建议','Get suggestions'], e137CompleteBusy:['正在获取建议…','Fetching suggestions…'], e137CompleteEmpty:['没有补全建议','No suggestions'],
+  e137CompletePick:['点击填入参数 JSON：@0','Click to fill into arguments JSON: @0'], e137CompleteFilled:['已填入参数 @0','Filled argument @0'],
+  e137Items:['数组项类型','items'], e137ObjFields:['对象字段','fields'],
 };
 function t(k){ const v=T[k]; if(!v) return k; let s=isEn()?v[1]:v[0]; for(let i=1;i<arguments.length;i++) s=s.split('@'+(i-1)).join(String(arguments[i]==null?'':arguments[i])); return s; }
 function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -29944,6 +30036,7 @@ const ICONS = {
   import:'<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>',
   list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  spark:'<path d="M12 3l1.7 5.1L19 10l-5.3 1.9L12 17l-1.7-5.1L5 10l5.3-1.9L12 3Z"/>',
   xmark:'<path d="M7 7l10 10M17 7 7 17"/>',
 };
 function ico(name){ const p=ICONS[name]||''; return '<svg class="e134-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'; }
@@ -29959,8 +30052,8 @@ async function call(path, opt={}){
   return d;
 }
 function getToken(){ try{ if (typeof E10!=='undefined' && E10.token) return E10.token; }catch(_){} return ''; }
-const S = { open:false, loading:false, error:'', info:null, servers:[], testing:'', notice:'', noticeKind:'', formErr:'', importErr:'', call:null, editing:'', inspect:null, jump:'e130ServerBox', serverQuery:'', serverStatus:'all', callQuery:'', callStatus:'all' };
-let modal=null, lastFocus=null;
+const S = { open:false, loading:false, error:'', info:null, servers:[], testing:'', notice:'', noticeKind:'', formErr:'', importErr:'', call:null, editing:'', inspect:null, jump:'e130ServerBox', serverQuery:'', serverStatus:'all', callQuery:'', callStatus:'all', testingAll:null, enter:false, formDraft:null };
+let modal=null, lastFocus=null, closeTimer=0, dragState=null;
 
 function ensure(){
   if (modal) return;
@@ -29988,12 +30081,21 @@ function ensure(){
   document.addEventListener('keydown', e=>{
     if (!S.open) return;
     if (e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key==='Tab'){
+      const f=Array.from(modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')).filter(el=>{ if (el.hidden) return false; if (el.checkVisibility && !el.checkVisibility({ checkVisibilityCSS:true, visibilityProperty:true })) return false; const r=el.getBoundingClientRect(); return r.width>0 && r.height>0; });
+      if (!f.length) return;
+      const first=f[0], last=f[f.length-1]; const a=document.activeElement;
+      if (e.shiftKey && (a===first || !modal.contains(a))){ e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && a===last){ e.preventDefault(); first.focus(); }
+      return;
+    }
     if (e.key==='/' && !e.ctrlKey && !e.metaKey && !e.altKey){
       const tg=e.target||{}; const tag=String(tg.tagName||'').toLowerCase();
       if (tag==='input' || tag==='textarea' || tag==='select' || tg.isContentEditable) return;
       const inp=modal.querySelector('#e135ServerSearch'); if (inp){ e.preventDefault(); inp.focus(); try{ inp.select(); }catch(_){} }
     }
   });
+  bindSheetDrag();
 }
 function copyText(text){
   const done = ok => { if (ok){ S.notice=t('copyOk'); S.noticeKind='ok'; render(); toastSafe(t('copyOk')); } else { S.notice=t('copyFail'); S.noticeKind='err'; render(); } };
@@ -30003,6 +30105,75 @@ function copyText(text){
 }
 function fallbackCopy(text){
   try{ const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.focus(); ta.select(); const ok=document.execCommand('copy'); ta.remove(); return ok; }catch(_){ return false; }
+}
+function animationsOff(){
+  try{
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+    if (document.documentElement.getAttribute('data-anim')==='off') return true;
+  }catch(_){}
+  return false;
+}
+function snapshotFormDraft(){
+  if (!modal) return;
+  const fm=modal.querySelector('#e130ServerForm'); if (!fm) return;
+  const v={};
+  ['e130Name','e130Timeout','e130Url','e130Headers','e130Command','e130Args','e130Env','e130Allowed','e130AllowedResources','e130AllowedPrompts','e130Import','e130Transport'].forEach(id=>{ const el=fm.querySelector('#'+id); if (el) v[id]=el.value; });
+  S.formDraft={ editing:S.editing||'', v };
+}
+function bindSheetDrag(){
+  if (!modal || modal.dataset.e137drag) return; modal.dataset.e137drag='1';
+  modal.addEventListener('pointerdown', e=>{
+    if (!S.open || modal.classList.contains('is-closing')) return;
+    if (!(window.matchMedia && window.matchMedia('(max-width:640px)').matches)) return;
+    const head=modal.querySelector('.e130-head'); if (!head || !head.contains(e.target)) return;
+    if (e.target.closest('button, a, input, select, textarea')) return;
+    const card=modal.querySelector('.e130-card'); if (!card) return;
+    dragState={ id:e.pointerId, startY:e.clientY, lastY:e.clientY, lastT:performance.now(), vy:0, dy:0, card };
+    try{ head.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  modal.addEventListener('pointermove', e=>{
+    const d=dragState; if (!d || e.pointerId!==d.id) return;
+    const raw=e.clientY-d.startY;
+    if (!d.active){ if (Math.abs(raw)<8) return; d.active=true; modal.classList.add('is-dragging'); }
+    const now=performance.now(); const dt=Math.max(1, now-d.lastT);
+    d.vy=0.7*d.vy+0.3*((e.clientY-d.lastY)/dt); d.lastY=e.clientY; d.lastT=now;
+    d.dy = raw>0 ? raw : -Math.min(14, -raw*0.16);
+    d.card.style.transform='translate3d(0,'+d.dy.toFixed(2)+'px,0)';
+    const h=d.card.getBoundingClientRect().height || 1;
+    const prog=Math.max(0, 1 - Math.max(0,d.dy)/h);
+    modal.style.backgroundColor='rgba(24,17,10,'+(0.52*prog).toFixed(3)+')';
+  });
+  const end = e => {
+    const d=dragState; if (!d || (e && e.pointerId!==d.id)) return;
+    dragState=null;
+    if (!d.active) return;
+    modal.classList.remove('is-dragging');
+    const h=d.card.getBoundingClientRect().height || 1;
+    const thresh=Math.max(64, Math.min(140, h*0.26));
+    const dismiss = d.dy>thresh || (d.vy>0.55 && d.dy>22);
+    if (dismiss){
+      modal.style.backgroundColor='';
+      S.open=false;
+      try{ if (lastFocus && lastFocus.focus) lastFocus.focus(); }catch(_){}
+      modal.classList.remove('is-open'); modal.classList.add('is-closing');
+      const finishDragClose=()=>{ if (S.open) return; closeTimer=0; d.card.style.transition=''; d.card.style.transform=''; d.card.style.opacity=''; modal.hidden=true; modal.classList.remove('is-closing','is-dragging'); };
+      if (animationsOff()){ finishDragClose(); return; }
+      d.card.style.transition='transform 180ms cubic-bezier(.23,1,.32,1), opacity 160ms ease';
+      try{ void d.card.offsetWidth; }catch(_){}
+      d.card.style.transform='translate3d(0,110%,0)'; d.card.style.opacity='0';
+      if (closeTimer) clearTimeout(closeTimer);
+      closeTimer=setTimeout(finishDragClose, 200);
+    } else {
+      d.card.style.transition='transform 240ms cubic-bezier(.32,.72,0,1), opacity 160ms ease';
+      try{ void d.card.offsetWidth; }catch(_){}
+      d.card.style.transform=''; d.card.style.opacity='';
+      modal.style.backgroundColor='';
+      const card=d.card;
+      setTimeout(()=>{ if (dragState) return; card.style.transition=''; }, 280);
+    }
+  };
+  modal.addEventListener('pointerup', end);
+  modal.addEventListener('pointercancel', end);
 }
 function jumpBar(){
   const list=S.servers||[];
@@ -30026,7 +30197,10 @@ function serverMatches(rec){
   const meta=rec.transport==='stdio' ? [rec.command].concat(rec.args||[]).join(' ') : (rec.url||'');
   const toolNames=(Array.isArray(rec.tools)?rec.tools:[]).map(x=>x&&x.name).join(' ');
   const allow=Array.isArray(rec.allowedTools)?rec.allowedTools.join(' '):'';
-  return [rec.name,rec.transport,meta,rec.lastError,toolNames,allow].join('\n').toLowerCase().indexOf(q)!==-1;
+  const allowRes=Array.isArray(rec.allowedResources)?rec.allowedResources.join(' '):'';
+  const allowPr=Array.isArray(rec.allowedPrompts)?rec.allowedPrompts.join(' '):'';
+  const srvName=rec.serverInfo&&rec.serverInfo.name?rec.serverInfo.name:'';
+  return [rec.name,rec.transport,meta,rec.lastError,toolNames,allow,allowRes,allowPr,srvName].join('\n').toLowerCase().indexOf(q)!==-1;
 }
 function visibleServers(){
   return (S.servers||[]).filter(serverMatches);
@@ -30078,9 +30252,11 @@ function statusBadge(rec){
 function inspectBox(rec){
   const ins=S.inspect; if(!ins || ins.serverId!==rec.id) return '';
   const insIcon = ins.kind==='resources'?'resource':(ins.kind==='prompts'?'prompt':'clock');
-  const head='<div class="e130-boxhead e134-insethead"><h3>'+ico(insIcon)+'<span>'+esc(t(ins.kind==='resources'?'inspectRes':(ins.kind==='prompts'?'inspectPrompts':'callsTitle'), ins.kind==='calls'?(rec.recentCalls||[]).length:(ins.items||[]).length))+'</span></h3><button type="button" class="e130-btn e134-insetclose" data-e132inspectclose="1">'+ico('close')+'<span>'+esc(t('closed'))+'</span></button></div>';
+  const callList=ins.kind==='calls'&&Array.isArray(rec.recentCalls)?rec.recentCalls:[];
+  const clearCallsBtn=callList.length?'<button type="button" class="e130-btn e137-clear" data-e137clearcalls="'+esc(rec.id)+'">'+ico('trash')+'<span>'+esc(t('e137ClearCalls'))+'</span></button>':'';
+  const head='<div class="e130-boxhead e134-insethead"><h3>'+ico(insIcon)+'<span>'+esc(t(ins.kind==='resources'?'inspectRes':(ins.kind==='prompts'?'inspectPrompts':'callsTitle'), ins.kind==='calls'?callList.length:(ins.items||[]).length))+'</span></h3><div class="e137-insetacts">'+clearCallsBtn+'<button type="button" class="e130-btn e134-insetclose" data-e132inspectclose="1">'+ico('close')+'<span>'+esc(t('closed'))+'</span></button></div></div>';
   if (ins.kind==='calls'){
-    const calls=Array.isArray(rec.recentCalls)?rec.recentCalls:[];
+    const calls=callList;
     if (!calls.length) return '<div class="e132-inspect" id="e132InspectBox" data-kind="calls">'+head+'<p class="e130-note">'+esc(t('noCalls'))+'</p></div>';
     const st=S.callStatus||'all';
     const okN=calls.filter(c=>c.ok).length, failN=calls.length-okN;
@@ -30106,11 +30282,59 @@ function inspectBox(rec){
     body=tplBlock + (items.length ? '<div style="display:grid;gap:6px">'+items.map((r,i)=>'<div class="e132-item"><div><b>'+esc(r.name||r.title||r.uri)+'</b><code>'+esc(r.uri)+'</code>'+(r.mimeType?'<span class="e132-sub">'+esc(r.mimeType)+'</span>':'')+(r.description?'<p>'+esc(r.description)+'</p>':'')+'</div><button type="button" class="e130-btn" data-e132read="'+i+'">'+ico('arrow')+'<span>'+esc(t('readRes'))+'</span></button></div>').join('')+'</div>' : '<p class="e130-note">'+esc(t('resEmpty'))+'</p>');
   } else if (!ins.items || !ins.items.length) body='<p class="e130-note">'+esc(t('promptEmpty'))+'</p>';
   else {
-    body='<div style="display:grid;gap:6px">'+ins.items.map((pr,i)=>'<div class="e132-item"><div><b>'+esc(pr.name||'')+'</b>'+(pr.description?'<p>'+esc(pr.description)+'</p>':'')+((pr.arguments||[]).length?'<span class="e132-sub">'+esc((pr.arguments||[]).map(a=>a.name+(a.required?'*':'')).join(', '))+'</span>':'')+'</div><button type="button" class="e130-btn" data-e132promptget="'+i+'">'+ico('arrow')+'<span>'+esc(t('getPrompt'))+'</span></button></div>').join('')+'</div>' +
+    const listHtml=ins.items.map((pr,i)=>'<div class="e132-item"><div><b>'+esc(pr.name||'')+'</b>'+(pr.description?'<p>'+esc(pr.description)+'</p>':'')+((pr.arguments||[]).length?'<span class="e132-sub">'+esc((pr.arguments||[]).map(a=>a.name+(a.required?'*':'')).join(', '))+'</span>':'')+'</div><div class="e137-promptbtns">'+((pr.arguments||[]).length?'<button type="button" class="e130-btn e137-compbtn" data-e137complete="'+i+'">'+ico('spark')+'<span>'+esc(t('e137Complete'))+'</span></button>':'')+'<button type="button" class="e130-btn" data-e132promptget="'+i+'">'+ico('arrow')+'<span>'+esc(t('getPrompt'))+'</span></button></div></div>').join('');
+    body='<div style="display:grid;gap:6px">'+listHtml+'</div>' + completionBox(rec, ins) +
       '<label class="e134-field"><span>'+esc(t('promptArgs'))+'</span><textarea class="e130-textarea" id="e132PromptArgs" placeholder="{}">'+esc(ins.args||'{}')+'</textarea></label>';
   }
   return '<div class="e132-inspect" id="e132InspectBox" data-kind="'+esc(ins.kind)+'">'+head+body+
     (ins.result?'<div class="e132-sub">'+esc(t(ins.kind==='resources'?'resResult':'promptResult'))+'</div><pre class="e130-result" id="e132InspectResult">'+esc(ins.result)+'</pre>':'')+'</div>';
+}
+function completionBox(rec, ins){
+  const c=ins&&ins.complete; if (!c) return '';
+  const pr=(ins.items||[])[c.promptIndex]; if (!pr) return '';
+  const args=(pr.arguments||[]).map(a=>a.name);
+  const sug=Array.isArray(c.suggestions)?c.suggestions:[];
+  return '<div class="e137-complete" id="e137CompleteBox"><div class="e137-complete-head"><b>'+esc(t('e137CompleteTitle'))+' · '+esc(pr.name||'')+'</b><button type="button" class="e130-btn e137-linkbtn" data-e137completeclose="1">'+esc(t('close'))+'</button></div>'+
+    '<div class="e137-complete-row"><label class="e134-field"><span>'+esc(t('e137CompleteArg'))+'</span><select class="e130-select" id="e137CompleteArg">'+args.map(a=>'<option value="'+esc(a)+'"'+(c.argument===a?' selected':'')+'>'+esc(a)+'</option>').join('')+'</select></label>'+
+    '<label class="e134-field"><span>'+esc(t('e137CompleteValue'))+'</span><input class="e130-input" id="e137CompleteValue" autocomplete="off" value="'+esc(c.value||'')+'" placeholder="'+esc(t('e137CompleteValue'))+'"></label>'+
+    '<button type="button" class="e130-btn e137-compbtn" data-e137completionrun="1"'+(c.busy?' disabled':'')+'>'+ico('spark')+'<span>'+esc(c.busy?t('e137CompleteBusy'):t('e137CompleteRun'))+'</span></button></div>'+
+    (c.error?'<p class="e130-err">'+esc(c.error)+'</p>':'')+
+    (!c.busy && c.ran ? (sug.length ? '<div class="e137-suggests" role="group" aria-label="'+esc(t('e137CompleteTitle'))+'">'+sug.map((v,ix)=>'<button type="button" class="e137-chip" data-e137suggestion="'+ix+'">'+esc(String(v))+'</button>').join('')+'</div><p class="e137-complete-hint">'+esc(t('e137CompletePick', c.argument))+'</p>' : '<p class="e130-muted" style="margin:0">'+esc(t('e137CompleteEmpty'))+'</p>') : '')+
+  '</div>';
+}
+async function openComplete(idx){
+  const ins=S.inspect; if (!ins || ins.kind!=='prompts') return;
+  const pr=(ins.items||[])[idx]; if (!pr) return;
+  const args=(pr.arguments||[]);
+  if (!args.length){ S.notice=t('e137CompleteEmpty'); S.noticeKind='err'; render(); return; }
+  if (ins.complete && ins.complete.promptIndex===idx && !ins.complete.ran){ render(); return; }
+  ins.complete={ promptIndex:idx, argument:args[0].name, value:'', suggestions:[], total:0, hasMore:false, busy:false, ran:false, error:'' };
+  ins.busy=false;
+  render();
+  const box=modal && modal.querySelector('#e137CompleteBox'); if (box && box.scrollIntoView) try{ box.scrollIntoView({block:'nearest'}); }catch(_){}
+}
+async function runCompletion(){
+  const ins=S.inspect; const c=ins&&ins.complete; if (!ins || !c || c.busy) return;
+  const rec=(S.servers||[]).find(x=>x.id===ins.serverId); const pr=(ins.items||[])[c.promptIndex]; if (!rec || !pr) return;
+  const sel=modal.querySelector('#e137CompleteArg'); const inp=modal.querySelector('#e137CompleteValue');
+  if (sel) c.argument=sel.value; if (inp) c.value=inp.value;
+  const req={ name:pr.name, argument:c.argument, value:c.value || '' };
+  c.busy=true; c.error=''; c.ran=false; c.suggestions=[]; render();
+  try{
+    const j=await call('/mcp-servers/'+encodeURIComponent(ins.serverId)+'/completion', { method:'POST', json:req });
+    const comp=(j&&j.completion)||{};
+    c.suggestions=Array.isArray(comp.values)?comp.values.map(String).slice(0,50):[];
+    c.total=typeof comp.total==='number'?comp.total:c.suggestions.length; c.hasMore=!!comp.hasMore;
+  }catch(e){ c.error=String((e&&e.message)||e); }
+  finally{ c.busy=false; c.ran=true; if (S.open) render(); }
+}
+function applySuggestion(idx){
+  const ins=S.inspect; const c=ins&&ins.complete; if (!ins || !c) return;
+  const val=(c.suggestions||[])[idx]; if (val===undefined) return;
+  let args={}; try{ args=parseJsonObject(ins.args||'{}', t('promptArgs')); }catch(_){ args={}; }
+  args[c.argument]=val; ins.args=JSON.stringify(args,null,2);
+  S.notice=t('e137CompleteFilled', c.argument); S.noticeKind='ok';
+  render();
 }
 function toolDefFor(rec, name){
   const list=Array.isArray(rec&&rec.tools)?rec.tools:[];
@@ -30209,6 +30433,8 @@ function schemaPanel(rec, toolName){
       if (Object.prototype.hasOwnProperty.call(p,'default')) attrs.push('<span>'+esc(t('e136Default'))+' <code>'+esc(JSON.stringify(p.default))+'</code></span>');
       if (Array.isArray(p.enum)&&p.enum.length) attrs.push('<span>'+esc(t('e136EnumVal'))+' <code>'+esc(p.enum.map(x=>JSON.stringify(x)).join(' / '))+'</code></span>');
       if (typeof p.minimum==='number'||typeof p.maximum==='number') attrs.push('<span>'+esc(t('e136Range'))+' <code>'+esc((typeof p.minimum==='number'?p.minimum:'-∞')+' … '+(typeof p.maximum==='number'?p.maximum:'∞'))+'</code></span>');
+      if (p.items && typeof p.items==='object' && !Array.isArray(p.items)) attrs.push('<span>'+esc(t('e137Items'))+' <code>'+esc(schemaTypeLabel(p.items))+'</code></span>');
+      if (p.properties && typeof p.properties==='object' && !Array.isArray(p.properties)){ const pk=Object.keys(p.properties); if (pk.length) attrs.push('<span>'+esc(t('e137ObjFields'))+' <code>'+esc(pk.slice(0,6).join(', ')+(pk.length>6?' …':''))+'</code></span>'); }
       return '<li class="e136-prop"><div class="e136-propname"><code>'+esc(k)+'</code><span class="e136-type">'+esc(schemaTypeLabel(p))+'</span>'+(req.has(k)?'<span class="e136-req">★ '+esc(t('e136Req'))+'</span>':'<span class="e136-opt">'+esc(t('e136Opt'))+'</span>')+'</div>'+
         (p.description?'<p class="e136-propdesc">'+esc(String(p.description))+'</p>':'')+(attrs.length?'<div class="e136-attr">'+attrs.join('')+'</div>':'')+'</li>';
     }).join('');
@@ -30223,7 +30449,7 @@ function callBox(rec){
   const chead='<div class="e130-boxhead e134-insethead"><h3>'+ico('wrench')+'<span>'+esc(t('callBtn'))+'</span></h3></div>';
   if (!tools.length) return '<div class="e130-call" id="e130CallBox">'+chead+'<p class="e130-muted">'+esc(t('noToolsAllowed'))+'</p></div>';
   const def=toolDefFor(rec,c.tool);
-  const contentText=c.result?resultContentText(c.result):'';
+  const contentText=(typeof c.contentText==='string'&&c.contentText)?c.contentText:(c.result?resultContentText(c.result):'');
   const hasContent=!!contentText;
   let view=c.resultView|| (hasContent?'content':'raw'); if (view==='content' && !hasContent) view='raw';
   const shownText=view==='content' && hasContent ? contentText : (c.result||'');
@@ -30261,7 +30487,7 @@ function serverCard(rec){
   const insp=(kind,ic,label)=>'<button type="button" class="e130-btn e134-inspectbtn'+(inspOn(kind)?' on':'')+'" data-e132inspect="'+kind+'" data-e132sid="'+esc(rec.id)+'" aria-expanded="'+(inspOn(kind)?'true':'false')+'">'+ico(ic)+'<span>'+esc(label)+'</span></button>';
   const inspBtns=((rec.resourceCount||rec.resourceTemplateCount)?insp('resources','resource',t('inspectRes',rec.resourceCount||0)):'')+(rec.promptCount?insp('prompts','prompt',t('inspectPrompts',rec.promptCount)):'')+(callCount?insp('calls','clock',t('recentCalls',callCount)):'');
   const initial=(String(rec.name||'?').trim().charAt(0)||'?').toUpperCase();
-  return '<article class="e130-server e134-server'+(off?' is-off':'')+'" data-e130server="'+esc(rec.id)+'">' +
+  return '<article class="e130-server e134-server is-'+serverStatusKey(rec)+(off?' is-off':'')+'" data-e130server="'+esc(rec.id)+'">' +
     '<div class="e134-shead"><span class="e134-avatar" aria-hidden="true">'+esc(initial)+'</span>' +
       '<div class="e134-sidentity"><div class="e130-serverhead"><b>'+esc(rec.name)+'</b><span class="e130-badge">'+esc(rec.transport==='stdio'?t('stdioLabel'):t('httpLabel'))+'</span>'+statusBadge(rec)+(off?'<span class="e130-status warn">'+esc(t('disabledTag'))+'</span>':'')+'</div>' +
         '<div class="e134-stats">'+stats.map(x=>'<span class="e134-stat'+x.cls+'">'+esc(x.text)+'</span>').join('')+'</div></div></div>' +
@@ -30269,7 +30495,7 @@ function serverCard(rec){
     (rec.lastError?'<p class="e130-err">'+esc(rec.lastError)+'</p>':'') +
     '<div class="e134-actions"><div class="e130-row e134-actions-main">' +
       '<button type="button" class="e130-btn primary" data-e130callopen="'+esc(rec.id)+'"'+(usableTools.length&&!off?'':' disabled')+'>'+ico('wrench')+'<span>'+esc(S.call && S.call.serverId===rec.id?t('hideCall'):t('callBtn'))+'</span></button>' +
-      '<button type="button" class="e130-btn" data-e130test="'+esc(rec.id)+'"'+(busy?' disabled':'')+'>'+ico('refresh')+'<span>'+esc(busy?t('testing'):t('testBtn'))+'</span></button>' +
+      '<button type="button" class="e130-btn" data-e130test="'+esc(rec.id)+'"'+(busy||S.testingAll?' disabled':'')+'>'+ico('refresh')+'<span>'+esc(busy?t('testing'):t('testBtn'))+'</span></button>' +
       '<button type="button" class="e130-btn" data-e130edit="'+esc(rec.id)+'">'+ico('edit')+'<span>'+esc(t('editBtn'))+'</span></button>' +
       '<button type="button" class="e130-btn" data-e130toggle="'+esc(rec.id)+'">'+ico('power')+'<span>'+esc(off?t('enableBtn'):t('disableBtn'))+'</span></button>' +
       '<button type="button" class="e130-btn danger" data-e130del="'+esc(rec.id)+'">'+ico('trash')+'<span>'+esc(t('deleteBtn'))+'</span></button></div>' +
@@ -30279,6 +30505,8 @@ function serverCard(rec){
 }
 function renderForm(){
   const ed=S.editing ? (S.servers||[]).find(x=>x.id===S.editing) : null;
+  const df=S.formDraft && S.formDraft.editing===(S.editing||'') ? S.formDraft.v : null;
+  const fv=(id, fallback)=> df && df[id]!==undefined ? df[id] : fallback;
   const jv = v => v==null ? '' : esc(v);
   const headers = ed && ed.headers && Object.keys(ed.headers).length ? JSON.stringify(ed.headers, null, 2) : '';
   const env = ed && ed.env && Object.keys(ed.env).length ? JSON.stringify(ed.env, null, 2) : '';
@@ -30286,36 +30514,37 @@ function renderForm(){
   const allowedStr = ed && Array.isArray(ed.allowedTools) ? ed.allowedTools.join(', ') : '';
   const allowedResStr = ed && Array.isArray(ed.allowedResources) ? ed.allowedResources.join(', ') : '';
   const allowedPromptStr = ed && Array.isArray(ed.allowedPrompts) ? ed.allowedPrompts.join(', ') : '';
+  const trVal=String(fv('e130Transport', ed?ed.transport:'http')||'http');
   const field = (label, inner) => '<label class="e134-field"><span>'+esc(label)+'</span>'+inner+'</label>';
   return '<form class="e130-form e134-form" id="e130ServerForm">' +
     '<div class="e134-formhead"><div><h3>'+esc(t(ed?'editTitle':'addTitle'))+'</h3><p class="e134-formsub">'+esc(t('formSub'))+'</p></div></div>' +
     '<div class="e134-formrow">' +
-      field(t('name'), '<input class="e130-input" id="e130Name" maxlength="60" autocomplete="off" placeholder="'+esc(t('namePh'))+'" value="'+jv(ed?ed.name:'')+'">') +
-      field(t('transport'), '<select class="e130-select" id="e130Transport"><option value="http"'+(ed&&ed.transport==='http'?' selected':'')+'>'+esc(t('httpLabel'))+'</option><option value="stdio"'+(ed&&ed.transport==='stdio'?' selected':'')+'>'+esc(t('stdioLabel'))+'</option></select>') +
-      field(t('timeout'), '<input class="e130-input" id="e130Timeout" type="number" min="1000" max="60000" step="500" placeholder="15000" value="'+jv(ed&&ed.timeoutMs?ed.timeoutMs:'')+'">') +
+      field(t('name'), '<input class="e130-input" id="e130Name" maxlength="60" autocomplete="off" placeholder="'+esc(t('namePh'))+'" value="'+jv(fv('e130Name', ed?ed.name:''))+'">') +
+      field(t('transport'), '<select class="e130-select" id="e130Transport"><option value="http"'+(trVal==='http'?' selected':'')+'>'+esc(t('httpLabel'))+'</option><option value="stdio"'+(trVal==='stdio'?' selected':'')+'>'+esc(t('stdioLabel'))+'</option></select>') +
+      field(t('timeout'), '<input class="e130-input" id="e130Timeout" type="number" min="1000" max="60000" step="500" placeholder="15000" value="'+jv(fv('e130Timeout', ed&&ed.timeoutMs?ed.timeoutMs:''))+'">') +
     '</div>' +
     '<div class="e130-formgrid e134-formgrid" data-e130mode="http">' +
-      field(t('fieldUrl'), '<input class="e130-input" id="e130Url" autocomplete="off" placeholder="'+esc(t('urlPh'))+'" value="'+jv(ed?ed.url:'')+'">') +
-      field(t('fieldHeaders'), '<textarea class="e130-textarea" id="e130Headers" placeholder="'+esc(t('headersPh'))+'">'+jv(headers)+'</textarea>') +
+      field(t('fieldUrl'), '<input class="e130-input" id="e130Url" autocomplete="off" placeholder="'+esc(t('urlPh'))+'" value="'+jv(fv('e130Url', ed?ed.url:''))+'">') +
+      field(t('fieldHeaders'), '<textarea class="e130-textarea" id="e130Headers" placeholder="'+esc(t('headersPh'))+'">'+jv(fv('e130Headers', headers))+'</textarea>') +
     '</div>' +
     '<div class="e130-formgrid e134-formgrid" data-e130mode="stdio" hidden>' +
-      field(t('fieldCommand'), '<input class="e130-input" id="e130Command" autocomplete="off" placeholder="'+esc(t('commandPh'))+'" value="'+jv(ed?ed.command:'')+'">') +
-      field(t('fieldArgs'), '<input class="e130-input" id="e130Args" autocomplete="off" placeholder="'+esc(t('argsPh'))+'" value="'+jv(argsStr)+'">') +
-      field(t('fieldEnv'), '<textarea class="e130-textarea" id="e130Env" placeholder="'+esc(t('envPh'))+'">'+jv(env)+'</textarea>') +
+      field(t('fieldCommand'), '<input class="e130-input" id="e130Command" autocomplete="off" placeholder="'+esc(t('commandPh'))+'" value="'+jv(fv('e130Command', ed?ed.command:''))+'">') +
+      field(t('fieldArgs'), '<input class="e130-input" id="e130Args" autocomplete="off" placeholder="'+esc(t('argsPh'))+'" value="'+jv(fv('e130Args', argsStr))+'">') +
+      field(t('fieldEnv'), '<textarea class="e130-textarea" id="e130Env" placeholder="'+esc(t('envPh'))+'">'+jv(fv('e130Env', env))+'</textarea>') +
     '</div>' +
     '<div class="e134-allowgrid"><div class="e134-subhead"><b>'+esc(t('allowGroup'))+'</b><span>'+esc(t('allowGroupHint'))+'</span></div>' +
-      field(t('allowedLabel'), '<input class="e130-input" id="e130Allowed" autocomplete="off" value="'+jv(allowedStr)+'">') +
-      field(t('allowedResLabel'), '<input class="e130-input" id="e130AllowedResources" autocomplete="off" value="'+jv(allowedResStr)+'">') +
-      field(t('allowedPromptsLabel'), '<input class="e130-input" id="e130AllowedPrompts" autocomplete="off" value="'+jv(allowedPromptStr)+'">') +
+      field(t('allowedLabel'), '<input class="e130-input" id="e130Allowed" autocomplete="off" value="'+jv(fv('e130Allowed', allowedStr))+'">') +
+      field(t('allowedResLabel'), '<input class="e130-input" id="e130AllowedResources" autocomplete="off" value="'+jv(fv('e130AllowedResources', allowedResStr))+'">') +
+      field(t('allowedPromptsLabel'), '<input class="e130-input" id="e130AllowedPrompts" autocomplete="off" value="'+jv(fv('e130AllowedPrompts', allowedPromptStr))+'">') +
     '</div>' +
     '<div class="e134-formactions"><button type="submit" class="e130-btn primary">'+ico('wrench')+'<span>'+esc(t(ed?'saveEdit':'saveBtn'))+'</span></button>' +
       (ed?'<button type="button" class="e130-btn" data-e130canceledit="1">'+esc(t('cancelEdit'))+'</button>':'') +
       '<span class="e130-err" id="e130FormErr">'+esc(S.formErr||'')+'</span></div>' +
     '<details class="e130-details"><summary>'+ico('import')+'<span>'+esc(t('importSummary'))+'</span><span class="e134-sumchev" aria-hidden="true">'+ico('chevron')+'</span></summary><div class="e134-formgrid" style="margin-top:7px">' +
-      '<textarea class="e130-textarea" id="e130Import" placeholder="'+esc(t('importPh'))+'"></textarea>' +
+      '<textarea class="e130-textarea" id="e130Import" placeholder="'+esc(t('importPh'))+'">'+jv(fv('e130Import', ''))+'</textarea>' +
       '<div class="e134-formactions"><button type="button" class="e130-btn" data-e130import="1">'+esc(t('importBtn'))+'</button><span class="e130-err" id="e130ImportErr">'+esc(S.importErr||'')+'</span></div></div></details></form>';
 }
-function clientSection(){
+function clientSection(stagger){
   const list=S.servers||[];
   const shown=visibleServers();
   const counts={ all:list.length, connected:0, error:0, idle:0, disabled:0 };
@@ -30328,28 +30557,35 @@ function clientSection(){
         '<span class="e135-kbd" title="'+esc(t('searchKbd'))+'">/</span></div>' +
       '<div class="e135-filters" role="group" aria-label="'+esc(t('statusFilterLabel'))+'">'+fbtn('all',t('fAll'))+fbtn('connected',t('fConnected'))+fbtn('error',t('fError'))+fbtn('idle',t('fIdle'))+fbtn('disabled',t('fDisabled'))+'</div>' +
       '<span class="e135-count" id="e135ServerCount" role="status">'+esc(t('serversShown', shown.length, list.length))+'</span></div>' : '';
+  const listActs=list.length ? '<button type="button" class="e130-btn e137-testall" data-e137testall="1"'+(S.testingAll?' disabled':'')+'>'+ico('refresh')+'<span>'+esc(S.testingAll?t('e137TestAllBusy', S.testingAll.done, S.testingAll.total):t('e137TestAll'))+'</span></button>' +
+      '<button type="button" class="e130-btn e137-export" data-e137export="1"'+(S.testingAll?' disabled':'')+'>'+ico('import')+'<span>'+esc(t('e137Export'))+'</span></button>' : '';
   let cards='';
   if (list.length && !shown.length) cards='<div class="e135-empty" id="e135ServerEmpty"><b>'+esc(t('noServerMatch'))+'</b><span>'+esc(t('noServerMatchHint'))+'</span><button type="button" data-e135clear="1">'+esc(t('clearFilter'))+'</button></div>';
-  else cards='<div class="e130-servers">'+(shown.length?shown.map(serverCard).join(''):'<p class="e130-note">'+esc(t('noServers'))+'</p>')+'</div>';
+  else cards='<div class="e130-servers'+(stagger&&shown.length?' e137-stagger':'')+'">'+(shown.length?shown.map(serverCard).join(''):'<p class="e130-note">'+esc(t('noServers'))+'</p>')+'</div>';
   return '<section class="e130-box e134-section" id="e130ClientBox">' +
     '<div class="e134-sectionhead"><div class="e134-secheadmain"><span class="e134-sectile" aria-hidden="true">'+ico('bridge')+'</span><div><h3>'+esc(t('clientTitle'))+'</h3><p class="e134-secsub">'+esc(t('clientSubhead'))+'</p></div></div>' +
-      '<div class="e134-sectiontools"><span class="e130-muted">'+esc(t('clientSub', list.length))+'</span>'+(list.length?'<button type="button" class="e130-btn e134-addbtn" data-e134add="1">'+ico('plus')+'<span>'+esc(t('addBtn'))+'</span></button>':'')+'</div></div>' +
+      '<div class="e134-sectiontools"><span class="e130-muted">'+esc(t('clientSub', list.length))+'</span>'+listActs+(list.length?'<button type="button" class="e130-btn e134-addbtn" data-e134add="1">'+ico('plus')+'<span>'+esc(t('addBtn'))+'</span></button>':'')+'</div></div>' +
     '<div class="e134-secbody">' +
       (S.loading && !S.info ? '<p class="e130-note">'+esc(t('loading'))+'</p>' : '') +
       (S.error ? '<p class="e130-err">'+esc(t('loadErr', S.error))+'</p>' : '') +
       toolbar + cards +
       '<div class="e134-formwrap">'+renderForm()+'</div></div></section>';
 }
-function render(){
+function render(opts){
   if (!modal) return;
+  const keepDraft=!(opts&&opts.draft===false);
+  if (keepDraft) snapshotFormDraft(); else S.formDraft=null;
+  const body=modal.querySelector('#e130Body');
+  const oldTop=body?body.scrollTop:0;
   modal.querySelector('#e130Eyebrow').textContent=t('eyebrow');
   modal.querySelector('#e130Title').textContent=t('title');
   const rl=modal.querySelector('#e130RefreshLabel'); if (rl) rl.textContent=t('refresh');
   modal.querySelector('#e130Foot').textContent=t('foot');
   modal.querySelector('#e130Close').setAttribute('aria-label', t('close'));
-  const body=modal.querySelector('#e130Body');
-  body.innerHTML = (S.notice ? '<p class="'+(S.noticeKind==='err'?'e130-err':'e130-ok')+'" id="e130Notice" role="status">'+esc(S.notice)+'</p>' : '') + jumpBar() + serverSection() + clientSection();
+  const enter=!!S.enter && (S.servers||[]).length>0; if (enter) S.enter=false;
+  body.innerHTML = (S.notice ? '<p class="'+(S.noticeKind==='err'?'e130-err':'e130-ok')+'" id="e130Notice" role="status">'+esc(S.notice)+'</p>' : '') + jumpBar() + serverSection() + clientSection(enter);
   const sel=modal.querySelector('#e130Transport'); if (sel) syncTransport();
+  if (body && oldTop) body.scrollTop=oldTop;
 }
 function syncTransport(){
   const sel=modal&&modal.querySelector('#e130Transport'); if (!sel) return;
@@ -30370,13 +30606,19 @@ function splitArgs(text){
 }
 async function loadData(showLoading){
   if (showLoading){ S.loading=true; S.error=''; render(); }
+  let same=false;
   try{
+    const prevSig=JSON.stringify([S.info,S.servers]);
     const [info, servers] = await Promise.all([ call('/mcp/info'), call('/mcp-servers') ]);
     S.info=info; S.servers=(servers&&servers.servers)||[]; S.error='';
+    if (S.call && !S.servers.some(x=>x.id===S.call.serverId)) S.call=null;
+    if (S.inspect && !S.servers.some(x=>x.id===S.inspect.serverId)) S.inspect=null;
+    same=prevSig===JSON.stringify([S.info,S.servers]);
   }catch(e){ S.error=String((e&&e.message)||e); }
-  finally{ S.loading=false; if (S.open) render(); }
+  finally{ S.loading=false; if (S.open && (showLoading || !same)) render(); }
 }
 async function testServer(id){
+  if (S.testingAll) return;
   const rec=(S.servers||[]).find(x=>x.id===id); if (!rec) return;
   S.testing=id; S.notice=''; render();
   try{
@@ -30386,6 +30628,54 @@ async function testServer(id){
     else { S.notice=t('testFailed', j.error||''); S.noticeKind='err'; }
   }catch(e){ S.notice=t('testFailed', String((e&&e.message)||e)); S.noticeKind='err'; }
   finally{ S.testing=''; if (S.open) render(); }
+}
+async function exportConfig(){
+  if (S.testingAll) return;
+  if (!(S.servers||[]).length){ S.notice=t('e137ExportEmpty'); S.noticeKind='err'; render(); return; }
+  try{
+    const j=await call('/mcp-servers/export');
+    const body=JSON.stringify(j,null,2);
+    const blob=new Blob([body], { type:'application/json' });
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='yunshu-mcp-servers.json'; a.style.display='none'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(_){} }, 1500);
+    const n=j&&j.count!=null?j.count:Object.keys((j&&j.mcpServers)||{}).length;
+    S.notice=t('e137Exported', n); S.noticeKind='ok'; render();
+  }catch(e){ S.notice=t('e137ExportFailed', String((e&&e.message)||e)); S.noticeKind='err'; render(); }
+}
+async function testAllServers(){
+  if (S.testingAll) return;
+  const all=S.servers||[]; const targets=all.filter(x=>x.enabled!==false);
+  const offN=all.filter(x=>x.enabled===false).length;
+  if (!targets.length){ S.notice=t('e137TestAllDone', 0, 0, offN); S.noticeKind='ok'; render(); return; }
+  S.testingAll={ done:0, total:targets.length }; S.notice=''; S.testing=''; render();
+  let okN=0, errN=0;
+  for (const rec of targets){
+    S.testingAll.done += 1; render();
+    try{
+      const j=await call('/mcp-servers/'+encodeURIComponent(rec.id)+'/test', { method:'POST', json:{} });
+      if (j.server) S.servers=S.servers.map(x=>x.id===rec.id?j.server:x);
+      if (j.ok) okN++; else errN++;
+    }catch(e){
+      errN++;
+      S.servers=S.servers.map(x=>x.id===rec.id?Object.assign({},x,{lastStatus:'error',lastError:String((e&&e.message)||e)}):x);
+    }
+    render();
+  }
+  S.testingAll=null;
+  S.notice=t('e137TestAllDone', okN, errN, (S.servers||[]).filter(x=>x.enabled===false).length); S.noticeKind=errN?'err':'ok';
+  render();
+}
+async function clearCalls(id){
+  const rec=(S.servers||[]).find(x=>x.id===id); if (!rec) return;
+  if (!window.confirm(t('e137ClearCallsConfirm', rec.name))) return;
+  try{
+    const j=await call('/mcp-servers/'+encodeURIComponent(id)+'/calls', { method:'DELETE' });
+    if (j.server) S.servers=S.servers.map(x=>x.id===id?j.server:x);
+    else S.servers=S.servers.map(x=>x.id===id?Object.assign({},x,{recentCalls:[]}):x);
+    S.callQuery=''; S.callStatus='all';
+    S.notice=t('e137Cleared'); S.noticeKind='ok'; render();
+  }catch(e){ S.notice=String((e&&e.message)||e); S.noticeKind='err'; render(); }
 }
 async function saveServer(){
   const name=(modal.querySelector('#e130Name')||{}).value||'';
@@ -30415,9 +30705,9 @@ async function saveServer(){
   try{
     const j=await call('/mcp-servers', { method:'POST', json:payload });
     const rec=j.server;
-    S.editing=''; S.formErr='';
+    S.editing=''; S.formErr=''; S.formDraft=null;
     if (prev) S.servers=S.servers.map(x=>x.id===rec.id?rec:x); else S.servers=S.servers.concat([rec]);
-    S.notice=''; render();
+    S.notice=''; render({draft:false});
     await testServer(rec.id);
     const fresh=(S.servers||[]).find(x=>x.id===rec.id);
     if (fresh && fresh.lastStatus==='ok'){ S.notice=t('saved', rec.name, fresh.toolCount||0); S.noticeKind='ok'; }
@@ -30430,7 +30720,7 @@ async function toggleServer(id){
   try{
     const j=await call('/mcp-servers/'+encodeURIComponent(id), { method:'PATCH', json:{ enabled:want } });
     if (j.server) S.servers=S.servers.map(x=>x.id===id?j.server:x);
-    if (!want && S.call && S.call.serverId===id) S.call=null;
+    if (!want){ if (S.call && S.call.serverId===id) S.call=null; if (S.inspect && S.inspect.serverId===id) S.inspect=null; }
     S.notice=t(want?'enabledNotice':'disabledNotice', rec.name); S.noticeKind='ok'; render();
   }catch(e){ S.notice=String((e&&e.message)||e); S.noticeKind='err'; render(); }
 }
@@ -30441,6 +30731,8 @@ async function deleteServer(id){
     await call('/mcp-servers/'+encodeURIComponent(id), { method:'DELETE' });
     S.servers=S.servers.filter(x=>x.id!==id);
     if (S.call && S.call.serverId===id) S.call=null;
+    if (S.inspect && S.inspect.serverId===id) S.inspect=null;
+    if (S.testing===id) S.testing='';
     S.notice=t('deleted'); S.noticeKind='ok'; render();
   }catch(e){ S.notice=String((e&&e.message)||e); S.noticeKind='err'; render(); }
 }
@@ -30458,7 +30750,8 @@ async function importServers(){
 async function openInspect(id, kind){
   const cur=S.inspect;
   if (cur && cur.serverId===id && cur.kind===kind){ S.inspect=null; render(); return; }
-  S.inspect={ serverId:id, kind, busy:kind!=='calls', items:[], templates:[], error:'', result:'', args:'{}' };
+  if (kind==='calls' && (!cur || cur.serverId!==id || cur.kind!=='calls')){ S.callQuery=''; S.callStatus='all'; }
+  S.inspect={ serverId:id, kind, busy:kind!=='calls', items:[], templates:[], error:'', result:'', args:'{}', complete:null };
   render();
   if (kind==='calls') return;
   try{
@@ -30501,7 +30794,7 @@ async function getInspectPrompt(id, idx){
 async function runToolCall(id){
   const c=S.call; if (!c || c.serverId!==id) return;
   const ta=modal.querySelector('#e130CallArgs'); const sel=modal.querySelector('#e130CallTool');
-  c.tool=sel?sel.value:c.tool; c.args=ta?ta.value:'{}'; c.error=''; c.result=''; c.resultView=''; c.validation=[]; c.keptHint=false;
+  c.tool=sel?sel.value:c.tool; c.args=ta?ta.value:'{}'; c.error=''; c.result=''; c.contentText=''; c.resultView=''; c.validation=[]; c.keptHint=false;
   let args; try{ args=parseJsonObject(c.args, t('callArgs')); }catch(e){ c.error=String((e&&e.message)||e); render(); return; }
   const rec=(S.servers||[]).find(x=>x.id===id); const def=toolDefFor(rec,c.tool);
   const errs=validateToolArgs(def&&def.inputSchema,args);
@@ -30509,20 +30802,30 @@ async function runToolCall(id){
   c.busy=true; render();
   try{
     const j=await call('/mcp-servers/'+encodeURIComponent(id)+'/call', { method:'POST', json:{ tool:c.tool, arguments:args } });
-    c.resultOk=!!j.ok; c.result=JSON.stringify(j.result==null?j:j.result, null, 2); if (c.result.length>6000) c.result=c.result.slice(0,6000)+'\n…';
-    c.resultView=resultContentText(c.result)?'content':'raw';
+    const full=j.result==null?j:j.result;
+    const text=extractMcpText(full);
+    c.contentText=text;
+    c.resultOk=!!j.ok; c.result=JSON.stringify(full, null, 2); if (c.result.length>6000) c.result=c.result.slice(0,6000)+'\n…';
+    c.resultView=text?'content':'raw';
     if (c.resultOk){ S.notice=t('callDone'); S.noticeKind='ok'; } else { S.notice=t('callError'); S.noticeKind='err'; }
   }catch(e){ c.error=String((e&&e.message)||e); }
   finally{ c.busy=false; if (S.open){ render(); loadData(false); } }
 }
 async function onClick(e){
   if (e.target.closest('#e130Close')){ close(); return; }
+  if (e.target.closest('[data-e137export]')){ exportConfig(); return; }
+  if (e.target.closest('[data-e137testall]')){ testAllServers(); return; }
+  const ccb=e.target.closest('[data-e137clearcalls]'); if (ccb){ clearCalls(ccb.dataset.e137clearcalls); return; }
+  const cpb=e.target.closest('[data-e137complete]'); if (cpb){ openComplete(Number(cpb.dataset.e137complete)); return; }
+  if (e.target.closest('[data-e137completeclose]')){ if (S.inspect){ S.inspect.complete=null; render(); } return; }
+  if (e.target.closest('[data-e137completionrun]')){ runCompletion(); return; }
+  const sgb=e.target.closest('[data-e137suggestion]'); if (sgb){ applySuggestion(Number(sgb.dataset.e137suggestion)); return; }
   const tpl=e.target.closest('[data-e136template]');
-  if (tpl){ const c=S.call; if (c){ const rec=(S.servers||[]).find(x=>x.id===c.serverId); const def=toolDefFor(rec,c.tool); c.template=toolTemplate(def); c.args=c.template; c.keptHint=false; c.validation=[]; c.error=''; c.result=''; c.resultView=''; render(); const ta=modal.querySelector('#e130CallArgs'); if (ta){ try{ ta.focus({preventScroll:true}); ta.setSelectionRange(0,0); }catch(_){} } } return; }
+  if (tpl){ const c=S.call; if (c){ const rec=(S.servers||[]).find(x=>x.id===c.serverId); const def=toolDefFor(rec,c.tool); c.template=toolTemplate(def); c.args=c.template; c.keptHint=false; c.validation=[]; c.error=''; c.result=''; c.contentText=''; c.resultView=''; render(); const ta=modal.querySelector('#e130CallArgs'); if (ta){ try{ ta.focus({preventScroll:true}); ta.setSelectionRange(0,0); }catch(_){} } } return; }
   const vw=e.target.closest('[data-e136view]');
   if (vw){ const c=S.call; if (c){ c.resultView=vw.dataset.e136view==='raw'?'raw':'content'; render(); } return; }
   const cpy=e.target.closest('[data-e136copyresult]');
-  if (cpy){ const c=S.call; if (c&&c.result){ const txt=(c.resultView==='content' && resultContentText(c.result))?resultContentText(c.result):c.result; try{ await copyTextToClipboard(txt); cpy.dataset.copied='1'; const sp=cpy.querySelector('span'); if (sp) sp.textContent=t('e136Copied'); }catch(err){ const sp=cpy.querySelector('span'); if (sp) sp.textContent=t('e136CopyFailed'); } } return; }
+  if (cpy){ const c=S.call; if (c&&c.result){ const ct=(typeof c.contentText==='string'&&c.contentText)?c.contentText:resultContentText(c.result); const txt=(c.resultView==='content' && ct)?ct:c.result; try{ await copyTextToClipboard(txt); cpy.dataset.copied='1'; const sp=cpy.querySelector('span'); if (sp) sp.textContent=t('e136Copied'); }catch(err){ const sp=cpy.querySelector('span'); if (sp) sp.textContent=t('e136CopyFailed'); } } return; }
   const sf=e.target.closest('[data-e135status]');
   if (sf){ S.serverStatus=sf.dataset.e135status||'all'; rerenderKeep(''); return; }
   if (e.target.closest('[data-e135clear]')){ S.serverQuery=''; S.serverStatus='all'; rerenderKeep(''); return; }
@@ -30532,7 +30835,7 @@ async function onClick(e){
   const jb=e.target.closest('[data-e134jump]');
   if (jb){ S.jump=jb.dataset.e134jump; modal.querySelectorAll('.e134-jump').forEach(b=>{ const on=b.dataset.e134jump===S.jump; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); }); const bodyEl=modal.querySelector('#e130Body'); const target=modal.querySelector('#'+S.jump); if (bodyEl && target){ const br=bodyEl.getBoundingClientRect(), tr=target.getBoundingClientRect(); const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; bodyEl.scrollTo({ top:Math.max(0, bodyEl.scrollTop+(tr.top-br.top)-54), behavior:reduce?'auto':'smooth' }); } return; }
   const ab=e.target.closest('[data-e134add]');
-  if (ab){ if (S.editing){ S.editing=''; S.formErr=''; render(); } const bodyEl=modal.querySelector('#e130Body'); const fm=modal.querySelector('#e130ServerForm'); if (bodyEl && fm){ const br=bodyEl.getBoundingClientRect(), fr=fm.getBoundingClientRect(); const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; bodyEl.scrollTo({ top:Math.max(0, bodyEl.scrollTop+(fr.top-br.top)-68), behavior:reduce?'auto':'smooth' }); const inp=fm.querySelector('#e130Name'); if (inp) setTimeout(()=>{ try{ inp.focus({preventScroll:true}); }catch(_){} }, 80); } return; }
+  if (ab){ if (S.editing){ S.editing=''; S.formErr=''; S.formDraft=null; render({draft:false}); } const bodyEl=modal.querySelector('#e130Body'); const fm=modal.querySelector('#e130ServerForm'); if (bodyEl && fm){ const br=bodyEl.getBoundingClientRect(), fr=fm.getBoundingClientRect(); const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; bodyEl.scrollTo({ top:Math.max(0, bodyEl.scrollTop+(fr.top-br.top)-68), behavior:reduce?'auto':'smooth' }); const inp=fm.querySelector('#e130Name'); if (inp) setTimeout(()=>{ try{ inp.focus({preventScroll:true}); }catch(_){} }, 80); } return; }
   const insb=e.target.closest('[data-e132inspect]'); if (insb){ openInspect(insb.dataset.e132sid, insb.dataset.e132inspect); return; }
   if (e.target.closest('[data-e132inspectclose]')){ S.inspect=null; render(); return; }
   const rdb=e.target.closest('[data-e132read]'); if (rdb && S.inspect){ readInspectResource(S.inspect.serverId, Number(rdb.dataset.e132read)); return; }
@@ -30542,8 +30845,8 @@ async function onClick(e){
   const tb=e.target.closest('[data-e130test]'); if (tb){ testServer(tb.dataset.e130test); return; }
   const db=e.target.closest('[data-e130del]'); if (db){ deleteServer(db.dataset.e130del); return; }
   const tg=e.target.closest('[data-e130toggle]'); if (tg){ toggleServer(tg.dataset.e130toggle); return; }
-  const ed=e.target.closest('[data-e130edit]'); if (ed){ S.editing=ed.dataset.e130edit; S.formErr=''; render(); const fm=modal.querySelector('#e130ServerForm'); if (fm && fm.scrollIntoView) try{ fm.scrollIntoView({block:'nearest'}); }catch(_){} return; }
-  if (e.target.closest('[data-e130canceledit]')){ S.editing=''; S.formErr=''; render(); return; }
+  const ed=e.target.closest('[data-e130edit]'); if (ed){ S.editing=ed.dataset.e130edit; S.formErr=''; S.formDraft=null; render({draft:false}); const fm=modal.querySelector('#e130ServerForm'); if (fm && fm.scrollIntoView) try{ fm.scrollIntoView({block:'nearest'}); }catch(_){} return; }
+  if (e.target.closest('[data-e130canceledit]')){ S.editing=''; S.formErr=''; S.formDraft=null; render({draft:false}); return; }
   const imp=e.target.closest('[data-e130import]'); if (imp){ importServers(); return; }
   const co=e.target.closest('[data-e130callopen]');
   if (co){
@@ -30553,7 +30856,7 @@ async function onClick(e){
     const allow=Array.isArray(rec.allowedTools)?rec.allowedTools:[];
     const tools=(Array.isArray(rec.tools)?rec.tools:[]).filter(x=>!allow.length || allow.includes(x.name));
     const firstTool=(tools[0]&&tools[0].name)||''; const firstDef=toolDefFor(rec, firstTool); const firstTpl=toolTemplate(firstDef);
-    S.call={ serverId:id, tool:firstTool, args:firstTpl, template:firstTpl, keptHint:false, validation:[], result:'', resultView:'', error:'', busy:false, resultOk:true };
+    S.call={ serverId:id, tool:firstTool, args:firstTpl, template:firstTpl, keptHint:false, validation:[], result:'', contentText:'', resultView:'', error:'', busy:false, resultOk:true };
     render();
     const box=modal.querySelector('#e130CallBox'); if (box && box.scrollIntoView) try{ box.scrollIntoView({block:'nearest'}); }catch(_){}
     return;
@@ -30566,16 +30869,20 @@ function onChange(e){
     const c=S.call; const rec=(S.servers||[]).find(x=>x.id===c.serverId); const next=e.target.value;
     const def=toolDefFor(rec,next); const prevTpl=String(c.template||'{}').trim(); const cur=String(c.args||'').trim();
     const pristine=!cur || cur===prevTpl || (cur==='{}' && prevTpl==='{}');
-    c.tool=next; c.template=toolTemplate(def); c.validation=[]; c.error=''; c.result=''; c.resultView=''; c.keptHint=false;
+    c.tool=next; c.template=toolTemplate(def); c.validation=[]; c.error=''; c.result=''; c.contentText=''; c.resultView=''; c.keptHint=false;
     if (pristine) c.args=c.template; else c.keptHint=true;
     render(); return;
+  }
+  if (e.target && e.target.id==='e137CompleteArg' && S.inspect && S.inspect.complete){
+    const c=S.inspect.complete; const inp=modal.querySelector('#e137CompleteValue'); if (inp) c.value=inp.value;
+    c.argument=e.target.value; c.suggestions=[]; c.ran=false; c.error=''; render(); return;
   }
 }
 function onInput(e){
   if (e.target && e.target.id==='e130CallArgs' && S.call){ S.call.args=e.target.value; S.call.keptHint=false; if (S.call.validation && S.call.validation.length){ S.call.validation=[]; const box=modal.querySelector('#e136ArgsError'); if (box) box.remove(); } return; }
   if (e.target && e.target.id==='e135ServerSearch'){ S.serverQuery=e.target.value||''; rerenderKeep('e135ServerSearch'); return; }
   if (e.target && e.target.id==='e135CallSearch'){ S.callQuery=e.target.value||''; rerenderKeep('e135CallSearch'); return; }
-  if (e.target && e.target.id==='e130CallArgs' && S.call){ S.call.args=e.target.value; return; }
+  if (e.target && e.target.id==='e137CompleteValue' && S.inspect && S.inspect.complete){ S.inspect.complete.value=e.target.value; return; }
   if (e.target && e.target.id==='e132PromptArgs' && S.inspect){ S.inspect.args=e.target.value; return; }
   if (e.target && e.target.id==='e130Import' && S.importErr){ S.importErr=''; const el=modal.querySelector('#e130ImportErr'); if (el) el.textContent=''; return; }
 }
@@ -30596,19 +30903,52 @@ function injectEntry(){
 }
 function syncEntryLabel(){ const el=document.querySelector('#e130McpNav .e72-nm'); if (el) el.textContent=t('nav'); }
 function open(){
-  ensure(); S.open=true; lastFocus=document.activeElement; S.jump='e130ServerBox'; S.serverQuery=''; S.serverStatus='all'; S.callQuery=''; S.callStatus='all'; modal.hidden=false; render(); const b=modal.querySelector('#e130Body'); if (b) b.scrollTop=0; loadData(true);
-  setTimeout(()=>{ const c=modal.querySelector('#e130Close'); if (c) try{ c.focus(); }catch(_){} }, 30);
+  ensure();
+  if (closeTimer){ clearTimeout(closeTimer); closeTimer=0; }
+  dragState=null;
+  S.open=true; lastFocus=document.activeElement;
+  S.jump='e130ServerBox'; S.serverQuery=''; S.serverStatus='all'; S.callQuery=''; S.callStatus='all';
+  S.editing=''; S.formErr=''; S.importErr=''; S.formDraft=null; S.call=null; S.inspect=null; S.notice=''; S.noticeKind=''; S.testingAll=null; S.testing='';
+  S.enter=true;
+  modal.classList.remove('is-closing','is-dragging');
+  modal.style.backgroundColor='';
+  const card=modal.querySelector('.e130-card'); if (card){ card.style.transition=''; card.style.transform=''; card.style.opacity=''; }
+  modal.hidden=false;
+  try{ void modal.offsetWidth; }catch(_){}
+  modal.classList.add('is-open');
+  S.loading=!(S.info && (S.servers||[]).length);
+  render({draft:false});
+  const b=modal.querySelector('#e130Body'); if (b) b.scrollTop=0;
+  loadData(false);
+  setTimeout(()=>{ const c=modal.querySelector('#e130Close'); if (c && S.open) try{ c.focus(); }catch(_){} }, 30);
 }
-function close(){ if (!S.open) return; S.open=false; if (modal) modal.hidden=true; try{ if (lastFocus && lastFocus.focus) lastFocus.focus(); }catch(_){} }
+function close(){
+  if (!S.open) return;
+  S.open=false; dragState=null;
+  try{ if (lastFocus && lastFocus.focus) lastFocus.focus(); }catch(_){}
+  if (!modal) return;
+  modal.classList.remove('is-open'); modal.classList.add('is-closing');
+  const finish=()=>{
+    if (S.open) return;
+    closeTimer=0;
+    modal.hidden=true; modal.classList.remove('is-closing','is-dragging');
+    const card=modal.querySelector('.e130-card'); if (card){ card.style.transition=''; card.style.transform=''; card.style.opacity=''; }
+    modal.style.backgroundColor='';
+  };
+  if (animationsOff()){ finish(); return; }
+  if (closeTimer) clearTimeout(closeTimer);
+  closeTimer=setTimeout(finish, 230);
+}
 new MutationObserver(()=>injectEntry()).observe(document.body, { childList:true, subtree:true });
 setTimeout(injectEntry, 0);
 window.addEventListener('ys:langchange', ()=>{ syncEntryLabel(); if (S.open) render(); });
 window.__E130 = {
-  version:'E136', open, close, loadData, testServer, deleteServer, runToolCall, saveServer, toggleServer, openInspect, readInspectResource, getInspectPrompt,
+  version:'E137', open, close, loadData, testServer, deleteServer, runToolCall, saveServer, toggleServer, openInspect, readInspectResource, getInspectPrompt, exportConfig, testAllServers, clearCalls, openComplete, runCompletion, applySuggestion,
   state: ()=>({ open:S.open, loading:S.loading, error:S.error, info:S.info ? { endpoint:S.info.endpoint, toolCount:S.info.toolCount } : null,
     editing:S.editing, servers:(S.servers||[]).map(x=>({ id:x.id, name:x.name, transport:x.transport, enabled:x.enabled!==false, lastStatus:x.lastStatus, toolCount:x.toolCount, allowedTools:Array.isArray(x.allowedTools)?x.allowedTools:[], allowedResources:Array.isArray(x.allowedResources)?x.allowedResources:[], allowedPrompts:Array.isArray(x.allowedPrompts)?x.allowedPrompts:[], resourceCount:x.resourceCount||0, resourceTemplateCount:x.resourceTemplateCount||0, promptCount:x.promptCount||0, tools:(x.tools||[]).map(t=>t.name), recentCalls:(x.recentCalls||[]).map(c=>({ tool:c.tool, ok:!!c.ok, ms:c.ms, code:c.code||'', error:c.error||'' })), lastError:x.lastError })),
-    jump:S.jump, notice:S.notice, serverQuery:S.serverQuery, serverStatus:S.serverStatus, callQuery:S.callQuery, callStatus:S.callStatus, visibleServers:visibleServers().map(x=>x.id), call:S.call ? { serverId:S.call.serverId, tool:S.call.tool, args:S.call.args, template:S.call.template, validation:(S.call.validation||[]).slice(), resultView:S.call.resultView, result:S.call.result, error:S.call.error, resultOk:S.call.resultOk } : null,
-    inspect:S.inspect ? { serverId:S.inspect.serverId, kind:S.inspect.kind, busy:!!S.inspect.busy, items:(S.inspect.items||[]).length, templates:(S.inspect.templates||[]).length, result:S.inspect.result, error:S.inspect.error, args:S.inspect.args } : null }),
+    jump:S.jump, notice:S.notice, serverQuery:S.serverQuery, serverStatus:S.serverStatus, callQuery:S.callQuery, callStatus:S.callStatus, visibleServers:visibleServers().map(x=>x.id), testingAll:S.testingAll?{ done:S.testingAll.done, total:S.testingAll.total }:null, testing:S.testing, enter:S.enter, formDraft:!!S.formDraft,
+    call:S.call ? { serverId:S.call.serverId, tool:S.call.tool, args:S.call.args, template:S.call.template, validation:(S.call.validation||[]).slice(), resultView:S.call.resultView, result:S.call.result, contentText:S.call.contentText||'', error:S.call.error, resultOk:S.call.resultOk } : null,
+    inspect:S.inspect ? { serverId:S.inspect.serverId, kind:S.inspect.kind, busy:!!S.inspect.busy, items:(S.inspect.items||[]).length, templates:(S.inspect.templates||[]).length, result:S.inspect.result, error:S.inspect.error, args:S.inspect.args, complete:S.inspect.complete ? { promptIndex:S.inspect.complete.promptIndex, argument:S.inspect.complete.argument, value:S.inspect.complete.value, suggestions:(S.inspect.complete.suggestions||[]).slice(), busy:!!S.inspect.complete.busy, ran:!!S.inspect.complete.ran, error:S.inspect.complete.error||'' } : null } : null }),
   fill: (o)=>{ if(!modal||!o) return; for(const [id,v] of Object.entries(o)){ const el=modal.querySelector('#'+id); if(!el) continue; el.value=v; if(id==='e130Transport') syncTransport(); } },
 };
 })();

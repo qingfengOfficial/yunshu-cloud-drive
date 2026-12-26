@@ -149,7 +149,7 @@ def main():
             r = subprocess.run(['node', '-e', node_code], cwd=str(ROOT), capture_output=True, text=True, timeout=40)
             eq(r.returncode, 0, f'node compile exit {r.returncode} {r.stderr}')
             compiled = json.loads(r.stdout.strip().splitlines()[-1])
-            eq(compiled['count'], 52, 'inline script count stays 52 (E125 shares E83 script tag)')
+            eq(compiled['count'], 53, 'inline script count stays 53 (E125 shares E83 script tag; E130 added e130-mcp-script)')
             eq(compiled['bad'], [], 'all inline scripts compile')
         test('E125-A 静态契约：样式块零外链、脚本可编译、内联脚本数不变', static_contract)
 

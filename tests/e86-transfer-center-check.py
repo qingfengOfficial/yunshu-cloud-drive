@@ -241,7 +241,7 @@ while((m=re.exec(s))){ if(/\bsrc\s*=/.test(m[1])) continue; c++; try{ new Functi
 console.log(JSON.stringify({c,bad}));
 '''
             cp = subprocess.run(['node', '-e', js, str(ROOT / 'index.html')], capture_output=True, text=True, check=True)
-            info = json.loads(cp.stdout.strip()); eq(info['bad'], [], f'inline compile bad {info}'); eq(info['c'], 52, f'inline scripts 52 {info["c"]}')
+            info = json.loads(cp.stdout.strip()); eq(info['bad'], [], f'inline compile bad {info}'); eq(info['c'], 53, f'inline scripts 53 (E130 added e130-mcp-script) {info["c"]}')
             subprocess.run(['node', '--check', 'server.js'], cwd=str(ROOT), check=True, capture_output=True, text=True)
 
             st, h, _ = japi(srv, 'GET', '/health'); eq(st, 200, 'health')

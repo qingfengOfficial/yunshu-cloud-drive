@@ -1,8 +1,21 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E136 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E137 维护）
 
-> 本文件合并 E20 至 E136 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E137 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E137 · MCP 收尾版：配置导出、全部测试、调用清空、提示词补全与动效/交互打磨（2026-12-26）
+
+> 属于 **v2.1.0 星桥版** 的维护增强（功能基线仍为 E130，RELEASE 元数据不变）。新增 2 个管理员接口、扩展 1 个检索字段与前端样式/脚本；测试为项目自测，**不是第三方安全审计**。
+
+- **配置导出与回导：** 新增 `GET /mcp-servers/export`（管理员；未认证 401），输出 `{ok,version:1,exportedAt,count,mcpServers:{名称:{transport,enabled,timeoutMs,url/headers 或 command/args/env/cwd,allowedTools,allowedResources,allowedPrompts}}}`（含请求头/环境变量原值，便于完整往返；同名冲突追加 `-2` 后缀作防御），写审计 `MCP_SERVERS_EXPORT`；导出结果可直接交给 `POST /mcp-servers/import` 再导入。网页面板新增「导出配置」按钮下载 `yunshu-mcp-servers.json`。
+- **清空调用历史：** 新增 `DELETE /mcp-servers/:id/calls`（管理员），清空该服务器 `recentCalls` 并写审计 `MCP_CALLS_CLEAR`，返回 `{ok,cleared,server}`；缺失服务器 404 `MCP_SERVER_NOT_FOUND`。最近调用面板检查头新增「清空调用」按钮（`window.confirm` 二次确认）。
+- **批量测试与检索扩展：** 网页面板新增「测试全部」按钮，逐个调用 `POST /mcp-servers/:id/test` 并汇总成功/失败/已停用数量（执行期间禁用单台测试、导出与测试全部）；`GET /mcp-servers?q=` 搜索范围扩展加入 `allowedResources`、`allowedPrompts` 与 `serverInfo.name`。
+- **提示词参数补全与嵌套 Schema：** 提示词面板新增「补全」入口：选择参数、输入当前值、调用 `POST /mcp-servers/:id/completion` 获取建议 chips，点击回填并写入参数 JSON；E136 Schema 面板补充分组数组 `items` 类型与嵌套对象字段摘要。
+- **UI/动效与手势：** `index.html` 新增 `<style id="e137-mcp-style">`：弹层改可打断 CSS transition（scrim 淡入淡出、桌面卡片 `translateY(10px) scale(.98)`→原位 240ms `cubic-bezier(.23,1,.32,1)`、移动 `translateY(26px)`；关闭中 `pointer-events:none`、重开取消旧定时器、焦点立即归还、230ms 后 hidden）；卡片错峰入场（0/30/55/75/90/105/120ms `e137CardIn` 220ms backwards）；卡片左侧状态色条（已连接绿/失败印泥红/停用灰）；按钮/芯片 0.97 按压；390px 移动端 34/36px 触控高度与补全行单列；移动底部弹层头部 1:1 下拉（pointer capture、仅写 `translate3d`、8px 起拖、上拉 0.16 rubber-band、scrim 透明度联动、速度 0.55 或距离 `max(64,min(140,h*.26))` 关闭、关闭 200ms 清理、未达阈值 240ms 回弹）；Tab 焦点陷阱（`checkVisibility` 过滤关闭的 `<details>`）；`prefers-reduced-transparency`、`prefers-contrast: more`、`prefers-reduced-motion`、`:root[data-anim="off"]` 全覆盖，新增层无 `transition: all`、无常驻 `will-change`。
+- **缺陷修复：** 重渲染（如复制、校验）保留表单草稿与 `#e130Body.scrollTop`；重开面板重置筛选/选中/提示/测试态/编辑态/草稿/拖拽内联样式；`loadData` 在数据未变时跳过重渲染以免打断入场错峰；删除/停用/数据更新时清理失效的检查、调用与测试中状态；工具结果复制改用截断前提取的完整文本（原文仍显示 6000 字符上限）；切换服务器检查时重置调用筛选与补全状态；移除 `onInput` 重复死分支；补齐 `landing.html` 英文词典中的 `<meta name="description">` 条目（英文态描述含 self-hosted cloud drive，E60 10/10）。
+- **测试：** 新增 `tests/e137-mcp-export-check.py` 5/5（扩展搜索字段、清空调用及 404/401、导出结构与鉴权、改名再导入完整还原与重复导入跳过）、`tests/e137-mcp-ui-check.py` 14/14（弹层状态类/错峰与重开取消定时器、焦点陷阱、草稿与滚动保持、提示词补全、嵌套 Schema 与大结果全文、清空调用、测试全部汇总、导出下载、重开重置、reduced-motion、390×844 移动端与拖拽回弹/关闭、0 console/page error）；E131–E136 UI 版本断言放宽接受 `E137`；将 E83/E85/E86/E124–E126 测试中的内联脚本数断言由 52 更新为 53（E130 新增 `e130-mcp-script` 后遗留）；全量 97 个测试脚本在本机复跑通过（e88 在打包后校验）。
+- **边界：** `window.__E130.version` 更新为 `E137`；导出文件包含外部服务器请求头/环境变量中的密钥，请按敏感文件保管；清空调用历史不可恢复；测试全部与移动端下拉为前端交互，不改变服务端调用语义；`server.js` RELEASE 元数据仍为 `version:2.1.0 / baseline:E130`。
 
 ## E136 · MCP 工具调用辅助：Schema 参数模板、校验与结果视图（2026-12-26）
 

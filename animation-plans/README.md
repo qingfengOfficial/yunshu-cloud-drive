@@ -47,6 +47,7 @@
 | 001 | 动效编排与触感（E124） | MEDIUM/LOW | DONE | 列表 240ms 错峰、搜索/右键原点、抽屉曲线、按压与官网指针门控 |
 | 002 | 状态连续性与可中断反馈（E125） | HIGH/MEDIUM | DONE | Toast 过渡化、修正 E124 rowIn backwards、视图方向 VT、侧栏标记连续性、触屏按压、官网工作流/FAQ 收紧 |
 | 003 | 可打断手势与性能/无障碍收口（E126） | HIGH/MEDIUM | DONE | 移动抽屉保留 baseX + 关闭中重抓、快捷面板过渡化/1:1 下拉/速度关闭/scrim 穿透、reduced transparency/contrast、性能审计 |
+| 004 | MCP 面板可打断弹层、错峰入场与移动端下拉手势（E137） | HIGH/MEDIUM/LOW | DONE | 弹层 keyframes→可打断 transition、卡片 0–120ms 错峰、状态色条、0.97 按压、移动弹层头部 1:1 下拉/速度距离关闭/scrim 联动/回弹、焦点陷阱与无障碍降级 |
 
 ### E125（2026-12-24，基线 5e444bd）
 
@@ -54,3 +55,7 @@
 ### E126（2026-12-24，基线 975faef）
 
 见 [003-interruptible-gestures-and-performance.md](003-interruptible-gestures-and-performance.md)：按 `interrupt-ui` / `gestures` / `animation-performance` / `apple-design` / `animate` 修补 E48 移动详情抽屉丢失水平居中基准（拖动/收起 195px 跳动）与关闭中重抓不取消旧 settle 定时器的问题；E62 快捷面板从 keyframe 改为可打断 transition，加入 1:1 下拉跟手、scrim 进度联动、速度/距离关闭、关闭中 scrim 穿透与重新抓住、按钮 `.97` 按压；补齐 `prefers-reduced-transparency`、`prefers-contrast: more`、`data-anim=off` 覆盖。`animate-expo` 为 RN 专用未套用。`review-animations` Verdict: Approve。
+
+### E137（2026-12-26，基线 2737799）
+
+见 [004-mcp-panel-motion-and-gestures.md](004-mcp-panel-motion-and-gestures.md)：按 `interrupt-ui` / `gestures` / `animation-performance` / `review-animations` / `choreograph` / `apple-design` 把 E134 MCP 接入弹层从 keyframes 改为可打断 CSS transition（关闭中穿透、重开清旧定时器、焦点立即归还），服务器卡片 0–120ms 错峰 + 左侧状态色条，按钮 0.97 按压，移动底部弹层头部 1:1 下拉（上拉阻尼、scrim 联动、速度/距离关闭、回弹），Tab 焦点陷阱与 reduced-transparency/contrast/reduced-motion/data-anim=off 降级；`review-animations` Verdict: Approve。

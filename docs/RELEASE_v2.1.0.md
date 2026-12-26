@@ -1,11 +1,11 @@
-# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 + E134 + E135 + E136 增强）
+# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 + E134 + E135 + E136 + E137 增强）
 
 - 发布日期：2026-12-26
-- 功能基线：E130（E131、E132、E133、E134、E135、E136 为同版本维护增强）
+- 功能基线：E130（E131、E132、E133、E134、E135、E136、E137 为同版本维护增强）
 - 源码包：`yunshu-drive-v2.1.0-<sha8>.zip`（构建后生成，见 `docs/releases/`）
 - 发布元数据（`/health` → `release`）：`{"name":"Yunshu Drive","edition":"Final","version":"2.1.0","baseline":"E130","codename":"星桥","releasedAt":"2026-12-26"}`
 
-## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133/E134/E135/E136）
+## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133/E134/E135/E136/E137）
 
 **云枢作为 MCP 服务端**
 
@@ -69,11 +69,22 @@
 - **测试：** 新增 `tests/e136-mcp-ui-check.py` 8/8；E131～E135 UI 版本断言接受 E136；回归 E130 6/6、E131 5/5、E132 6/6、E133 6/6、E134 8/8、E135 7/7、E135 API 6/6、E130 API 10/10、E96 5/5、E88 4/4。
 - **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E136。
 
+### E137 维护增强（同日）
+
+- **配置导出与回导：** 新增 `GET /mcp-servers/export`（管理员；未认证 401），输出含 `mcpServers` 映射（`transport`/`enabled`/`timeoutMs`/`url`/`headers` 或 `command`/`args`/`env`/`cwd`/`allowedTools`/`allowedResources`/`allowedPrompts`）的 JSON，可直接交由 `POST /mcp-servers/import` 回导；写审计 `MCP_SERVERS_EXPORT`；面板「导出配置」下载 `yunshu-mcp-servers.json`。
+- **清空调用历史：** 新增 `DELETE /mcp-servers/:id/calls`（管理员，审计 `MCP_CALLS_CLEAR`，缺失服务器 404 `MCP_SERVER_NOT_FOUND`）；面板「清空调用」需二次确认。
+- **批量测试与检索：** 面板「测试全部」逐台 `POST /mcp-servers/:id/test` 并汇总成功/失败/已停用（期间禁用单测/导出/测试全部）；`GET /mcp-servers?q=` 搜索范围扩展 `allowedResources`/`allowedPrompts`/`serverInfo.name`。
+- **提示词补全与嵌套 Schema：** 提示词面板支持选参数/填当前值/获取 `completion/complete` 建议并点击回填参数 JSON；Schema 面板补数组 `items` 类型与嵌套对象字段摘要。
+- **UI/动效与手势：** 弹层改可打断 CSS transition（240ms `cubic-bezier(.23,1,.32,1)`、关闭中穿透、重开取消旧定时器、焦点立即归还）、卡片 0–120ms 错峰入场、左侧状态色条、0.97 按压、移动底部弹层头部 1:1 下拉（速度/距离关闭、scrim 联动、回弹）、Tab 焦点陷阱、移动端 34/36px 触控高度；reduced-transparency / contrast / reduced-motion / `data-anim=off` 全覆盖。
+- **缺陷修复：** 重渲染保留表单草稿与滚动位置；重开/删除/停用/切换时清理失效状态；工具结果复制使用截断前全文；`loadData` 数据未变跳过重渲染避免打断错峰。
+- **测试：** 新增 `tests/e137-mcp-export-check.py` 5/5、`tests/e137-mcp-ui-check.py` 14/14；E131–E136 UI 版本断言接受 E137；将 E83/E85/E86/E124–E126 的内联脚本数断言更新为 53（E130 遗留）；修复 landing 英文 meta description 词典条目（E60 10/10）；全量 97 个测试脚本本机复跑通过（E88 打包后校验），含安全自测、动效回归与 E96。
+- **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E137，新增 `animation-plans/004-mcp-panel-motion-and-gestures.md`。
+
 ## 同时包含的既有维护
 
 - E128：分享复制只写入纯链接，兼容旧剪贴板尾随“提取码”文本。
 - E129：WorkBuddy 托管域名入口 `?sharecode=` 保留与缺失提示。
-- E130–E136 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
+- E130–E137 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
 
 ## 升级与兼容
 

@@ -4933,6 +4933,31 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     const totalResourceTemplates = out.reduce((n, s) => n + s.resourceTemplates.length, 0);
     return send(res, 200, { servers: out, totalResourceTemplates, unfilteredResourceTemplates: out.reduce((n, s) => n + s.unfilteredResourceTemplates, 0), query: q, serverId: wanted });
   }
+  if (p[0] === 'mcp-servers' && p[1] === 'export' && p.length === 2 && req.method === 'GET'){
+    // E137：导出可再次导入的 mcpServers 配置（仅管理员；含 headers/env，请妥善保管导出文件）
+    const mcpServers = {};
+    for (const rec of list){
+      if (!rec || !rec.name) continue;
+      let name = rec.name, n = 2;
+      while (Object.prototype.hasOwnProperty.call(mcpServers, name)) name = rec.name + '-' + (n++);
+      const cfg = { transport: rec.transport, enabled: rec.enabled !== false, timeoutMs: rec.timeoutMs || (rec.transport === 'stdio' ? 20000 : 15000) };
+      if (rec.transport === 'stdio'){
+        cfg.command = rec.command || '';
+        cfg.args = Array.isArray(rec.args) ? rec.args.slice() : [];
+        cfg.env = rec.env && typeof rec.env === 'object' && !Array.isArray(rec.env) ? rec.env : {};
+        if (rec.cwd) cfg.cwd = rec.cwd;
+      } else {
+        cfg.url = rec.url || '';
+        cfg.headers = rec.headers && typeof rec.headers === 'object' && !Array.isArray(rec.headers) ? rec.headers : {};
+      }
+      if (Array.isArray(rec.allowedTools) && rec.allowedTools.length) cfg.allowedTools = rec.allowedTools.slice();
+      if (Array.isArray(rec.allowedResources) && rec.allowedResources.length) cfg.allowedResources = rec.allowedResources.slice();
+      if (Array.isArray(rec.allowedPrompts) && rec.allowedPrompts.length) cfg.allowedPrompts = rec.allowedPrompts.slice();
+      mcpServers[name] = cfg;
+    }
+    auditRecord({ actor: req._principal.username, method: 'MCP_SERVERS_EXPORT', path: '/mcp-servers/export', status: 200, target: Object.keys(mcpServers).join(',') });
+    return send(res, 200, { ok: true, version: 1, exportedAt: new Date().toISOString(), count: Object.keys(mcpServers).length, mcpServers });
+  }
   if (p[0] === 'mcp-servers' && p.length === 1 && req.method === 'GET'){
     const q = mcpFilterQuery(u);
     const status = String(u.searchParams.get('status') || 'all').trim().toLowerCase() || 'all';
@@ -4946,7 +4971,7 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
       if (status === 'error') return rec.lastStatus === 'error';
       return rec.lastStatus !== 'ok' && rec.lastStatus !== 'error';
     };
-    const matched = list.filter(rec => statusOk(rec) && mcpFilterMatch(q, [rec.name, rec.transport, rec.url, rec.command, (rec.args || []).join(' '), rec.lastError, (rec.tools || []).map(x => x && x.name).join(' '), (rec.allowedTools || []).join(' ')]));
+    const matched = list.filter(rec => statusOk(rec) && mcpFilterMatch(q, [rec.name, rec.transport, rec.url, rec.command, (rec.args || []).join(' '), rec.lastError, (rec.tools || []).map(x => x && x.name).join(' '), (rec.allowedTools || []).join(' '), (rec.allowedResources || []).join(' '), (rec.allowedPrompts || []).join(' '), rec.serverInfo && rec.serverInfo.name]));
     return send(res, 200, { servers: matched.map(mcpServerView), total: list.length, matched: matched.length, query: q, status });
   }
   if (p[0] === 'mcp-servers' && p.length === 1 && req.method === 'POST'){
@@ -4994,6 +5019,14 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
       return mcpFilterMatch(q, [c.tool, c.code, c.error, c.ok ? 'ok success' : 'failed error']);
     });
     return send(res, 200, { calls, total: all.length, matched: calls.length, query: q, status, serverId: rec.id });
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p[2] === 'calls' && p.length === 3 && req.method === 'DELETE'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP server not found', code: 'MCP_SERVER_NOT_FOUND' });
+    const cleared = Array.isArray(rec.recentCalls) ? rec.recentCalls.length : 0;
+    rec.recentCalls = []; rec.updatedAt = new Date().toISOString();
+    save();
+    auditRecord({ actor: req._principal.username, method: 'MCP_CALLS_CLEAR', path: '/mcp-servers/' + p[1] + '/calls', status: 200, target: rec.name, cleared });
+    return send(res, 200, { ok: true, cleared, server: mcpServerView(rec) });
   }
   if (p[0] === 'mcp-servers' && p[1] && p.length === 2 && req.method === 'PATCH'){
     const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP 服务器不存在' });

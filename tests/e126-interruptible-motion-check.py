@@ -128,7 +128,7 @@ def main():
                          "console.log(JSON.stringify({count:i,bad}))")
             r = subprocess.run(['node', '-e', node_code], cwd=str(ROOT), capture_output=True, text=True, timeout=40)
             eq(r.returncode, 0, f'node compile exit {r.returncode} {r.stderr}')
-            c = json.loads(r.stdout.strip().splitlines()[-1]); eq(c['count'], 52, 'inline script count stays 52'); eq(c['bad'], [], 'all inline scripts compile')
+            c = json.loads(r.stdout.strip().splitlines()[-1]); eq(c['count'], 53, 'inline script count stays 53 (E130 added e130-mcp-script)'); eq(c['bad'], [], 'all inline scripts compile')
         test('E126-A 静态契约：零外链、禁止 transition:all、内联脚本仍 52 且可编译、无障碍规则齐全', static_contract)
 
         def drawer_interrupt():
