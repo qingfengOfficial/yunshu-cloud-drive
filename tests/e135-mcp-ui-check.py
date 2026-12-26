@@ -52,7 +52,7 @@ def main():
             page.wait_for_selector('#e130McpNav', timeout=20000)
             page.click('#e130McpNav')
             page.wait_for_selector('#e130Mcp:not([hidden])', timeout=8000)
-            page.wait_for_function("() => window.__E130 && window.__E130.version === 'E135' && window.__E130.state().info && !window.__E130.state().loading", timeout=15000)
+            page.wait_for_function("() => window.__E130 && ['E135','E136'].includes(window.__E130.version) && window.__E130.state().info && !window.__E130.state().loading", timeout=15000)
             page.wait_for_function("() => window.__E130.state().servers.length === 4", timeout=10000)
 
             def card_ids():

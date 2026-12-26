@@ -1,8 +1,18 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E135 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E136 maintenance)
 
-> This file combines stage announcements from E20 through E135. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E136. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E136 · MCP tool-call assistant: schema templates, validation and result view (2026-12-26)
+
+> A maintenance enhancement on **v2.1.0 Star Bridge** (feature baseline remains E130; RELEASE metadata unchanged). Front-end styles/scripts and tests only; no backend API or data-format changes. Tests are author self-tests, **not a third-party security audit**.
+
+- **Parameter help and template:** the call panel reads `rec.tools[].inputSchema` and shows field name, type, required ★/optional, description, default, enum values and numeric range in a scrollable `.e136-schema` box; it generates a JSON argument template from defaults/first enum value/types. Opening the panel or switching tools auto-applies the new template only while arguments are untouched; manual edits are kept with a hint; Fill template overwrites and focuses the textarea; tools without schema/properties get `{}` with a note.
+- **Local pre-call validation:** beyond JSON-object parsing, validates required fields, types (string/number/integer/boolean/array/object/null), enum, minimum/maximum and minLength/maxLength; failures render a `role=alert` error list (`#e136ArgsError`) and **never reach the upstream server**; typing clears stale validation errors; JSON syntax errors still go to `state().call.error` for compatibility with old E130 tests.
+- **Result view and copy:** extracts MCP `content[type=text]` lines into the default Text view, switchable to Raw JSON; text-less structured results show raw JSON only without a toggle; success/failure status pill; Copy copies the current view (Clipboard API with hidden-textarea `execCommand` fallback) and changes the button to Copied.
+- **Tests:** adds `tests/e136-mcp-ui-check.py` 8/8 (schema fields/required/description/enum/default, auto template and Fill template, JSON syntax/required/type/enum/max blocks without upstream requests, valid call text view, copy text/raw and switch back, tool switch keeps manual args/no-schema fallback/isError failure, 390×844 overflow-free layout with 34px touch targets, 0 console/page errors); E131–E135 UI version assertions accept `E136`; regressions E130 6/6, E131 5/5, E132 6/6, E133 6/6, E134 8/8, E135 7/7, E135 API 6/6, E130 API 10/10, E96 5/5 and E88 4/4.
+- **Limits:** `window.__E130.version` becomes `E136`; validation is a front-end aid and does not change server call semantics (the server still forwards `arguments` verbatim to external MCP servers); `server.js` RELEASE metadata stays `version:2.1.0 / baseline:E130`.
 
 ## E135 · MCP Access panel search/filter and aggregate API queries (2026-12-26)
 

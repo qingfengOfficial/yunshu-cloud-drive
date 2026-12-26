@@ -29794,6 +29794,67 @@ html.e125-view-up::view-transition-new(ledger-list){ animation: e125VtInUp 220ms
 }
 :root[data-anim="off"] .e135-search input,:root[data-anim="off"] .e135-fbtn,:root[data-anim="off"] .e135-empty button{ transition:none; }
 </style>
+<style id="e136-mcp-style">
+.e136-callhead{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.e130-call #e130CallArgs{ min-height:132px; }
+.e136-schema{ margin:9px 0 10px; padding:10px 11px; border:1px solid var(--rule); border-radius:10px; background:var(--paper-2); }
+.e136-schema-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:7px; }
+.e136-schema-title{ font-size:12px; font-weight:600; color:var(--ink-2); letter-spacing:.02em; }
+.e136-schema-count{ font-size:11px; color:var(--ink-3); font-variant-numeric:tabular-nums; }
+.e136-tooldesc{ margin:0 0 7px; font-size:12.5px; line-height:1.55; color:var(--ink-2); }
+.e136-props{ list-style:none; margin:0; padding:0; display:grid; gap:6px; max-height:230px; overflow:auto; overscroll-behavior:contain; }
+.e136-prop{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 10px; padding:7px 9px; border:1px solid var(--rule); border-radius:8px; background:var(--paper); }
+.e136-propname{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0; }
+.e136-propname code{ font-size:12px; font-weight:600; color:var(--ink); overflow-wrap:anywhere; }
+.e136-type{ font-size:11px; color:var(--ink-3); padding:1px 6px; border-radius:5px; background:var(--paper-2); border:1px solid var(--rule); }
+.e136-req{ font-size:10.5px; padding:1px 6px; border-radius:999px; color:var(--seal); border:1px solid color-mix(in oklab, var(--seal) 35%, var(--rule)); background:color-mix(in oklab, var(--seal) 8%, var(--paper)); }
+.e136-opt{ font-size:10.5px; padding:1px 6px; border-radius:999px; color:var(--ink-3); border:1px solid var(--rule); }
+.e136-propdesc{ grid-column:1 / -1; margin:0; font-size:12px; line-height:1.5; color:var(--ink-2); overflow-wrap:anywhere; }
+.e136-attr{ grid-column:1 / -1; display:flex; gap:8px; flex-wrap:wrap; font-size:11px; color:var(--ink-3); }
+.e136-attr code{ color:var(--ink-2); }
+.e136-kept{ margin:0 0 6px; font-size:12px; color:var(--ink-3); }
+.e136-tplbtn{ display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 10px; border:1px solid var(--rule); border-radius:8px; background:var(--paper); color:var(--ink); font:inherit; font-size:12px; cursor:pointer; transition:background-color 150ms ease, border-color 150ms ease, transform 150ms cubic-bezier(.23,1,.32,1); }
+.e136-tplbtn:active{ transform:scale(.97); }
+.e136-tplbtn:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.e136-invalid{ margin:8px 0 6px; padding:9px 11px; border:1px solid color-mix(in oklab, var(--seal) 40%, var(--rule)); border-left-width:3px; border-radius:9px; background:color-mix(in oklab, var(--seal) 7%, var(--paper)); color:var(--ink); font-size:12.5px; line-height:1.55; }
+.e136-invalid strong{ display:block; margin-bottom:3px; font-size:12px; color:var(--seal); }
+.e136-invalid ul{ margin:0; padding-left:18px; display:grid; gap:2px; }
+.e136-invalid code{ font-size:11.5px; overflow-wrap:anywhere; }
+.e136-result{ margin-top:10px; border:1px solid var(--rule); border-radius:10px; background:var(--paper-2); overflow:hidden; }
+.e136-resulthead{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 10px; border-bottom:1px solid var(--rule); }
+.e136-resulttitle{ display:flex; align-items:center; gap:7px; font-size:12px; font-weight:600; color:var(--ink-2); }
+.e136-status{ display:inline-flex; align-items:center; gap:4px; font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--rule); }
+.e136-status.is-ok{ color:#1e6a3d; background:#eaf5ee; border-color:#bfdfca; }
+.e136-status.is-err{ color:var(--seal); background:color-mix(in oklab, var(--seal) 8%, var(--paper)); border-color:color-mix(in oklab, var(--seal) 35%, var(--rule)); }
+.e136-resulttools{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.e136-view{ display:inline-flex; border:1px solid var(--rule); border-radius:8px; overflow:hidden; background:var(--paper); }
+.e136-view button{ height:28px; padding:0 9px; border:none; border-right:1px solid var(--rule); background:transparent; color:var(--ink-2); font:inherit; font-size:11.5px; cursor:pointer; transition:background-color 140ms ease, color 140ms ease; }
+.e136-view button:last-child{ border-right:none; }
+.e136-view button.on{ background:var(--ink); color:var(--paper); }
+.e136-view button:focus-visible{ outline:2px solid var(--seal); outline-offset:-2px; }
+.e136-copy{ display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 9px; border:1px solid var(--rule); border-radius:8px; background:var(--paper); color:var(--ink); font:inherit; font-size:11.5px; cursor:pointer; transition:background-color 140ms ease, transform 150ms cubic-bezier(.23,1,.32,1); }
+.e136-copy:active{ transform:scale(.97); }
+.e136-copy:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.e136-copy[data-copied="1"]{ border-color:#bfdfca; color:#1e6a3d; background:#eaf5ee; }
+.e136-result pre.e130-result{ margin:0; border:none; border-radius:0; background:transparent; max-height:260px; overflow:auto; overscroll-behavior:contain; }
+@media (hover:hover) and (pointer:fine){
+  .e136-tplbtn:hover,.e136-copy:hover{ background:var(--paper-3); }
+  .e136-view button:not(.on):hover{ background:var(--paper-2); color:var(--ink); }
+}
+@media (max-width:640px){
+  .e136-schema{ padding:9px; }
+  .e136-prop{ grid-template-columns:1fr; }
+  .e136-resulthead{ align-items:flex-start; }
+  .e136-tplbtn,.e136-copy{ height:34px; }
+  .e136-view button{ height:34px; }
+  .e136-props{ max-height:280px; }
+}
+@media (prefers-reduced-motion: reduce){
+  .e136-tplbtn,.e136-copy,.e136-view button{ transition:none; }
+  .e136-tplbtn:active,.e136-copy:active{ transform:none; }
+}
+:root[data-anim="off"] .e136-tplbtn,:root[data-anim="off"] .e136-copy{ transition:none; }
+</style>
 <script id="e130-mcp-script">
 (function(){
 'use strict';
@@ -29841,7 +29902,17 @@ const T = {
   loadRes:['正在读取资源清单…','Loading resources…'], loadPrompts:['正在读取提示词清单…','Loading prompts…'], resEmpty:['服务器没有暴露资源','No resources exposed'], promptEmpty:['服务器没有暴露提示词','No prompts exposed'],
   readRes:['读取','Read'], readResBusy:['读取中…','Reading…'], promptArgs:['提示词参数 JSON','Prompt arguments JSON'], getPrompt:['获取提示词','Get prompt'], getPromptBusy:['获取中…','Fetching…'],
   resResult:['资源内容','Resource content'], promptResult:['提示词消息','Prompt messages'], promptArgsBad:['提示词参数必须是 JSON 对象','Prompt arguments must be a JSON object'], promptArgsParse:['提示词参数 JSON 解析失败：@0','Invalid prompt arguments JSON: @0'],
-  foot:['E135 · 云枢 MCP 服务端 + 外部工具/资源/提示词接入','E135 · Yunshu MCP server + external tools/resources/prompts'],
+  foot:['E136 · 云枢 MCP 服务端 + 外部工具/资源/提示词接入','E136 · Yunshu MCP server + external tools/resources/prompts'],
+  e136Template:['填入模板','Fill template'], e136Schema:['参数说明','Parameters'], e136Fields:['@0 个字段','@0 fields'],
+  e136Req:['必填','required'], e136Opt:['可选','optional'], e136NoSchema:['该工具未声明参数 Schema，参数可自由填写 JSON 对象。','This tool declares no parameter schema; enter any JSON object.'],
+  e136Default:['默认','default'], e136EnumVal:['可选值','values'], e136Range:['范围','range'],
+  e136Kept:['已保留你手动修改的参数（切换工具未覆盖）；需要示例可点「填入模板」。','Kept your edited arguments when switching tools; click Fill template for the example.'],
+  e136InvalidTitle:['暂未调用：请先修正参数','Not called yet: fix these arguments first'],
+  e136Required:['缺少必填字段「@0」','Missing required field "@0"'], e136Type:['字段「@0」类型应为 @1','Field "@0" should be of type @1'],
+  e136Enum:['字段「@0」只能取 @1','Field "@0" must be one of @1'], e136Min:['字段「@0」不能小于 @1','Field "@0" must be >= @1'], e136Max:['字段「@0」不能大于 @1','Field "@0" must be <= @1'],
+  e136MinLen:['字段「@0」长度不能少于 @1','Field "@0" must have length >= @1'], e136MaxLen:['字段「@0」长度不能超过 @1','Field "@0" must have length <= @1'],
+  e136Result:['调用结果','Result'], e136ViewContent:['文本内容','Text'], e136ViewRaw:['原始 JSON','Raw JSON'], e136Copy:['复制结果','Copy'], e136Copied:['已复制','Copied'], e136CopyFailed:['复制失败','Copy failed'],
+  e136AnyType:['任意','any'], e136Hints:['带 ★ 为必填字段；模板按默认值/类型生成，可直接修改。','★ marks required fields; the template is generated from defaults/types and can be edited.'],
   serverSearchPh:['搜索服务器名、地址或工具…','Search server name, URL or tool…'], serverSearchLabel:['搜索外部 MCP 服务器','Search external MCP servers'],
   statusFilterLabel:['按连接状态筛选','Filter by connection status'],
   fAll:['全部','All'], fConnected:['已连接','Connected'], fError:['连接失败','Failed'], fDisabled:['已停用','Disabled'], fIdle:['未测试','Not tested'],
@@ -30041,22 +30112,138 @@ function inspectBox(rec){
   return '<div class="e132-inspect" id="e132InspectBox" data-kind="'+esc(ins.kind)+'">'+head+body+
     (ins.result?'<div class="e132-sub">'+esc(t(ins.kind==='resources'?'resResult':'promptResult'))+'</div><pre class="e130-result" id="e132InspectResult">'+esc(ins.result)+'</pre>':'')+'</div>';
 }
+function toolDefFor(rec, name){
+  const list=Array.isArray(rec&&rec.tools)?rec.tools:[];
+  return list.find(x=>x&&x.name===name)||null;
+}
+function schemaTypeLabel(prop){
+  if (!prop||typeof prop!=='object') return t('e136AnyType');
+  const ty=prop.type; if (Array.isArray(ty)&&ty.length) return ty.join(' | '); if (typeof ty==='string'&&ty) return ty; return t('e136AnyType');
+}
+function templateValue(prop){
+  if (!prop||typeof prop!=='object') return '';
+  if (Object.prototype.hasOwnProperty.call(prop,'default')) return prop.default;
+  if (Array.isArray(prop.enum)&&prop.enum.length) return prop.enum[0];
+  const raw=Array.isArray(prop.type)?prop.type:[prop.type]; const ty=raw.find(x=>x&&x!=='null')||raw[0];
+  if (ty==='number'||ty==='integer') return typeof prop.minimum==='number'?prop.minimum:0;
+  if (ty==='boolean') return false;
+  if (ty==='array') return [];
+  if (ty==='object') return templateObject(prop);
+  if (ty==='null') return null;
+  return '';
+}
+function templateObject(schema){
+  const props=schema&&schema.properties&&typeof schema.properties==='object'&&!Array.isArray(schema.properties)?schema.properties:null;
+  const out={}; if (!props) return out;
+  Object.keys(props).forEach(k=>{ out[k]=templateValue(props[k]); });
+  return out;
+}
+function toolTemplate(def){
+  const schema=def&&def.inputSchema;
+  if (!schema||typeof schema!=='object'||Array.isArray(schema)) return '{}';
+  const ty=Array.isArray(schema.type)?schema.type:[schema.type];
+  if (schema.type && !ty.includes('object') && !schema.properties) return '{}';
+  if (!schema.properties) return '{}';
+  return JSON.stringify(templateObject(schema), null, 2);
+}
+function valueMatchesType(v, ty){
+  if (ty==='null') return v===null;
+  if (ty==='array') return Array.isArray(v);
+  if (ty==='object') return !!v && typeof v==='object' && !Array.isArray(v);
+  if (ty==='integer') return typeof v==='number' && Number.isFinite(v) && Math.floor(v)===v;
+  if (ty==='number') return typeof v==='number' && Number.isFinite(v);
+  if (ty==='string') return typeof v==='string';
+  if (ty==='boolean') return typeof v==='boolean';
+  return true;
+}
+function validateToolArgs(schema, args){
+  const errs=[]; if (!schema||typeof schema!=='object'||Array.isArray(schema)) return errs;
+  const required=Array.isArray(schema.required)?schema.required:[];
+  const props=schema.properties&&typeof schema.properties==='object'&&!Array.isArray(schema.properties)?schema.properties:{};
+  required.forEach(k=>{ if (!Object.prototype.hasOwnProperty.call(args,k)) errs.push(t('e136Required', k)); });
+  Object.keys(props).forEach(k=>{
+    if (!Object.prototype.hasOwnProperty.call(args,k)) return;
+    const p=props[k]||{}, v=args[k];
+    if (p.type){ const types=Array.isArray(p.type)?p.type:[p.type]; if (types.length && !types.some(x=>valueMatchesType(v,x))){ errs.push(t('e136Type', k, types.join(' | '))); return; } }
+    if (Array.isArray(p.enum)&&p.enum.length && !p.enum.some(x=>JSON.stringify(x)===JSON.stringify(v))) errs.push(t('e136Enum', k, p.enum.map(x=>JSON.stringify(x)).join(', ')));
+    if (typeof v==='number'){
+      if (typeof p.minimum==='number' && v<p.minimum) errs.push(t('e136Min', k, p.minimum));
+      if (typeof p.maximum==='number' && v>p.maximum) errs.push(t('e136Max', k, p.maximum));
+    }
+    if (typeof v==='string'){
+      if (typeof p.minLength==='number' && v.length<p.minLength) errs.push(t('e136MinLen', k, p.minLength));
+      if (typeof p.maxLength==='number' && v.length>p.maxLength) errs.push(t('e136MaxLen', k, p.maxLength));
+    }
+  });
+  return errs;
+}
+function extractMcpText(obj){
+  if (typeof obj==='string') return obj;
+  if (!obj||typeof obj!=='object') return '';
+  if (Array.isArray(obj.content)){
+    const parts=obj.content.filter(x=>x&&x.type==='text'&&typeof x.text==='string').map(x=>x.text);
+    if (parts.length) return parts.join('\n');
+  }
+  return '';
+}
+function resultContentText(raw){
+  try{ return extractMcpText(JSON.parse(raw)); }catch(_){ return ''; }
+}
+async function copyTextToClipboard(text){
+  if (navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(text); return; }
+  const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.left='-9999px'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select();
+  let ok=false; try{ ok=document.execCommand('copy'); }finally{ ta.remove(); }
+  if (!ok) throw new Error('copy unavailable');
+}
+function schemaPanel(rec, toolName){
+  const def=toolDefFor(rec,toolName); const schema=def&&def.inputSchema&&typeof def.inputSchema==='object'&&!Array.isArray(def.inputSchema)?def.inputSchema:null;
+  const props=schema&&schema.properties&&typeof schema.properties==='object'&&!Array.isArray(schema.properties)?schema.properties:{};
+  const req=new Set(Array.isArray(schema&&schema.required)?schema.required:[]);
+  const keys=Object.keys(props);
+  let inner='';
+  if (def&&def.description) inner+='<p class="e136-tooldesc">'+esc(def.description)+'</p>';
+  if (!schema || (!keys.length && !req.size)) inner+='<p class="e130-muted" style="margin:0">'+esc(t('e136NoSchema'))+'</p>';
+  else {
+    const rows=keys.map(k=>{
+      const p=props[k]||{}; const attrs=[];
+      if (Object.prototype.hasOwnProperty.call(p,'default')) attrs.push('<span>'+esc(t('e136Default'))+' <code>'+esc(JSON.stringify(p.default))+'</code></span>');
+      if (Array.isArray(p.enum)&&p.enum.length) attrs.push('<span>'+esc(t('e136EnumVal'))+' <code>'+esc(p.enum.map(x=>JSON.stringify(x)).join(' / '))+'</code></span>');
+      if (typeof p.minimum==='number'||typeof p.maximum==='number') attrs.push('<span>'+esc(t('e136Range'))+' <code>'+esc((typeof p.minimum==='number'?p.minimum:'-∞')+' … '+(typeof p.maximum==='number'?p.maximum:'∞'))+'</code></span>');
+      return '<li class="e136-prop"><div class="e136-propname"><code>'+esc(k)+'</code><span class="e136-type">'+esc(schemaTypeLabel(p))+'</span>'+(req.has(k)?'<span class="e136-req">★ '+esc(t('e136Req'))+'</span>':'<span class="e136-opt">'+esc(t('e136Opt'))+'</span>')+'</div>'+
+        (p.description?'<p class="e136-propdesc">'+esc(String(p.description))+'</p>':'')+(attrs.length?'<div class="e136-attr">'+attrs.join('')+'</div>':'')+'</li>';
+    }).join('');
+    inner+='<div class="e136-props">'+rows+'</div>'+(keys.length?'<p class="e136-attr" style="margin:7px 0 0">'+esc(t('e136Hints'))+'</p>':'');
+  }
+  return '<div class="e136-schema" id="e136SchemaBox"><div class="e136-schema-head"><span class="e136-schema-title">'+esc(t('e136Schema'))+'</span><span class="e136-schema-count">'+esc(t('e136Fields', keys.length))+'</span></div>'+inner+'</div>';
+}
 function callBox(rec){
   const c=S.call; if (!c || c.serverId!==rec.id) return '';
   const allow=Array.isArray(rec.allowedTools)?rec.allowedTools:[];
   const tools=(Array.isArray(rec.tools)?rec.tools:[]).filter(x=>!allow.length || allow.includes(x.name));
   const chead='<div class="e130-boxhead e134-insethead"><h3>'+ico('wrench')+'<span>'+esc(t('callBtn'))+'</span></h3></div>';
   if (!tools.length) return '<div class="e130-call" id="e130CallBox">'+chead+'<p class="e130-muted">'+esc(t('noToolsAllowed'))+'</p></div>';
+  const def=toolDefFor(rec,c.tool);
+  const contentText=c.result?resultContentText(c.result):'';
+  const hasContent=!!contentText;
+  let view=c.resultView|| (hasContent?'content':'raw'); if (view==='content' && !hasContent) view='raw';
+  const shownText=view==='content' && hasContent ? contentText : (c.result||'');
+  const errList=Array.isArray(c.validation)?c.validation:[];
+  const resultBlock=c.result ? '<div class="e136-result" id="e136ResultBox"><div class="e136-resulthead"><div class="e136-resulttitle"><span>'+esc(t('e136Result'))+'</span><span class="e136-status '+(c.resultOk?'is-ok':'is-err')+'">'+esc(c.resultOk?t('callDone'):t('callError'))+'</span></div>'+
+      '<div class="e136-resulttools">'+(hasContent?'<div class="e136-view" role="group" aria-label="'+esc(t('e136Result'))+'"><button type="button" class="'+(view==='content'?'on':'')+'" data-e136view="content" aria-pressed="'+(view==='content'?'true':'false')+'">'+esc(t('e136ViewContent'))+'</button><button type="button" class="'+(view==='raw'?'on':'')+'" data-e136view="raw" aria-pressed="'+(view==='raw'?'true':'false')+'">'+esc(t('e136ViewRaw'))+'</button></div>':'')+
+      '<button type="button" class="e136-copy" data-e136copyresult="1" aria-label="'+esc(t('e136Copy'))+'">'+ico('copy')+'<span>'+esc(t('e136Copy'))+'</span></button></div></div>'+
+      '<pre class="e130-result e136-resultbody" id="e130CallResult" data-view="'+esc(view)+'">'+esc(shownText)+'</pre></div>' : '';
   return '<div class="e130-call" id="e130CallBox" data-server="'+esc(rec.id)+'">' + chead +
-    '<div class="e130-callrow"><span class="e130-muted">'+esc(t('callTool'))+'</span>' +
+    '<div class="e130-callrow e136-callhead"><label class="e130-muted" for="e130CallTool">'+esc(t('callTool'))+'</label>' +
       '<select class="e130-select" id="e130CallTool" style="min-width:160px">'+tools.map(x=>'<option value="'+esc(x.name)+'"'+(c.tool===x.name?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>' +
+      '<button type="button" class="e136-tplbtn" data-e136template="1">'+ico('edit')+'<span>'+esc(t('e136Template'))+'</span></button>' +
       '<span class="e130-muted">'+esc(t('callEmpty'))+'</span></div>' +
-    '<label class="e134-field"><span>'+esc(t('callArgs'))+'</span><textarea class="e130-textarea" id="e130CallArgs" placeholder="{}">'+esc(c.args||'{}')+'</textarea></label>' +
+    (c.keptHint?'<p class="e136-kept" id="e136KeptHint">'+esc(t('e136Kept'))+'</p>':'') +
+    schemaPanel(rec,c.tool) +
+    '<label class="e134-field"><span>'+esc(t('callArgs'))+'</span><textarea class="e130-textarea" id="e130CallArgs" placeholder="{}" spellcheck="false" autocomplete="off">'+esc(c.args||'{}')+'</textarea></label>' +
+    (errList.length?'<div class="e136-invalid" id="e136ArgsError" role="alert"><strong>'+esc(t('e136InvalidTitle'))+'</strong><ul>'+errList.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'') +
     '<div class="e130-callrow"><button type="button" class="e130-btn primary" data-e130callrun="'+esc(rec.id)+'"'+(c.busy?' disabled':'')+'>'+ico('wrench')+'<span>'+esc(c.busy?t('calling'):t('callRun'))+'</span></button>' +
-      (c.error?'<span class="e130-err">'+esc(t('callFailed', c.error))+'</span>':'') +
-      (c.result?'<span class="e130-ok">'+esc(c.resultOk?t('callDone'):t('callError'))+'</span>':'')+'</div>' +
-    (c.result?'<pre class="e130-result" id="e130CallResult">'+esc(c.result)+'</pre>':'') +
-  '</div>';
+      (c.error?'<span class="e130-err">'+esc(t('callFailed', c.error))+'</span>':'')+'</div>' +
+    resultBlock + '</div>';
 }
 function serverCard(rec){
   const busy=S.testing===rec.id;
@@ -30314,18 +30501,28 @@ async function getInspectPrompt(id, idx){
 async function runToolCall(id){
   const c=S.call; if (!c || c.serverId!==id) return;
   const ta=modal.querySelector('#e130CallArgs'); const sel=modal.querySelector('#e130CallTool');
-  c.tool=sel?sel.value:c.tool; c.args=ta?ta.value:'{}'; c.error=''; c.result='';
+  c.tool=sel?sel.value:c.tool; c.args=ta?ta.value:'{}'; c.error=''; c.result=''; c.resultView=''; c.validation=[]; c.keptHint=false;
   let args; try{ args=parseJsonObject(c.args, t('callArgs')); }catch(e){ c.error=String((e&&e.message)||e); render(); return; }
+  const rec=(S.servers||[]).find(x=>x.id===id); const def=toolDefFor(rec,c.tool);
+  const errs=validateToolArgs(def&&def.inputSchema,args);
+  if (errs.length){ c.validation=errs; render(); const box=modal.querySelector('#e136ArgsError'); if (box&&box.scrollIntoView) try{ box.scrollIntoView({block:'nearest'}); }catch(_){} return; }
   c.busy=true; render();
   try{
     const j=await call('/mcp-servers/'+encodeURIComponent(id)+'/call', { method:'POST', json:{ tool:c.tool, arguments:args } });
     c.resultOk=!!j.ok; c.result=JSON.stringify(j.result==null?j:j.result, null, 2); if (c.result.length>6000) c.result=c.result.slice(0,6000)+'\n…';
+    c.resultView=resultContentText(c.result)?'content':'raw';
     if (c.resultOk){ S.notice=t('callDone'); S.noticeKind='ok'; } else { S.notice=t('callError'); S.noticeKind='err'; }
   }catch(e){ c.error=String((e&&e.message)||e); }
   finally{ c.busy=false; if (S.open){ render(); loadData(false); } }
 }
 async function onClick(e){
   if (e.target.closest('#e130Close')){ close(); return; }
+  const tpl=e.target.closest('[data-e136template]');
+  if (tpl){ const c=S.call; if (c){ const rec=(S.servers||[]).find(x=>x.id===c.serverId); const def=toolDefFor(rec,c.tool); c.template=toolTemplate(def); c.args=c.template; c.keptHint=false; c.validation=[]; c.error=''; c.result=''; c.resultView=''; render(); const ta=modal.querySelector('#e130CallArgs'); if (ta){ try{ ta.focus({preventScroll:true}); ta.setSelectionRange(0,0); }catch(_){} } } return; }
+  const vw=e.target.closest('[data-e136view]');
+  if (vw){ const c=S.call; if (c){ c.resultView=vw.dataset.e136view==='raw'?'raw':'content'; render(); } return; }
+  const cpy=e.target.closest('[data-e136copyresult]');
+  if (cpy){ const c=S.call; if (c&&c.result){ const txt=(c.resultView==='content' && resultContentText(c.result))?resultContentText(c.result):c.result; try{ await copyTextToClipboard(txt); cpy.dataset.copied='1'; const sp=cpy.querySelector('span'); if (sp) sp.textContent=t('e136Copied'); }catch(err){ const sp=cpy.querySelector('span'); if (sp) sp.textContent=t('e136CopyFailed'); } } return; }
   const sf=e.target.closest('[data-e135status]');
   if (sf){ S.serverStatus=sf.dataset.e135status||'all'; rerenderKeep(''); return; }
   if (e.target.closest('[data-e135clear]')){ S.serverQuery=''; S.serverStatus='all'; rerenderKeep(''); return; }
@@ -30355,7 +30552,8 @@ async function onClick(e){
     const rec=(S.servers||[]).find(x=>x.id===id); if (!rec) return;
     const allow=Array.isArray(rec.allowedTools)?rec.allowedTools:[];
     const tools=(Array.isArray(rec.tools)?rec.tools:[]).filter(x=>!allow.length || allow.includes(x.name));
-    S.call={ serverId:id, tool:(tools[0]&&tools[0].name)||'', args:'{}', result:'', error:'', busy:false, resultOk:true };
+    const firstTool=(tools[0]&&tools[0].name)||''; const firstDef=toolDefFor(rec, firstTool); const firstTpl=toolTemplate(firstDef);
+    S.call={ serverId:id, tool:firstTool, args:firstTpl, template:firstTpl, keptHint:false, validation:[], result:'', resultView:'', error:'', busy:false, resultOk:true };
     render();
     const box=modal.querySelector('#e130CallBox'); if (box && box.scrollIntoView) try{ box.scrollIntoView({block:'nearest'}); }catch(_){}
     return;
@@ -30364,9 +30562,17 @@ async function onClick(e){
 }
 function onChange(e){
   if (e.target && e.target.id==='e130Transport'){ syncTransport(); return; }
-  if (e.target && e.target.id==='e130CallTool' && S.call){ S.call.tool=e.target.value; return; }
+  if (e.target && e.target.id==='e130CallTool' && S.call){
+    const c=S.call; const rec=(S.servers||[]).find(x=>x.id===c.serverId); const next=e.target.value;
+    const def=toolDefFor(rec,next); const prevTpl=String(c.template||'{}').trim(); const cur=String(c.args||'').trim();
+    const pristine=!cur || cur===prevTpl || (cur==='{}' && prevTpl==='{}');
+    c.tool=next; c.template=toolTemplate(def); c.validation=[]; c.error=''; c.result=''; c.resultView=''; c.keptHint=false;
+    if (pristine) c.args=c.template; else c.keptHint=true;
+    render(); return;
+  }
 }
 function onInput(e){
+  if (e.target && e.target.id==='e130CallArgs' && S.call){ S.call.args=e.target.value; S.call.keptHint=false; if (S.call.validation && S.call.validation.length){ S.call.validation=[]; const box=modal.querySelector('#e136ArgsError'); if (box) box.remove(); } return; }
   if (e.target && e.target.id==='e135ServerSearch'){ S.serverQuery=e.target.value||''; rerenderKeep('e135ServerSearch'); return; }
   if (e.target && e.target.id==='e135CallSearch'){ S.callQuery=e.target.value||''; rerenderKeep('e135CallSearch'); return; }
   if (e.target && e.target.id==='e130CallArgs' && S.call){ S.call.args=e.target.value; return; }
@@ -30398,10 +30604,10 @@ new MutationObserver(()=>injectEntry()).observe(document.body, { childList:true,
 setTimeout(injectEntry, 0);
 window.addEventListener('ys:langchange', ()=>{ syncEntryLabel(); if (S.open) render(); });
 window.__E130 = {
-  version:'E135', open, close, loadData, testServer, deleteServer, runToolCall, saveServer, toggleServer, openInspect, readInspectResource, getInspectPrompt,
+  version:'E136', open, close, loadData, testServer, deleteServer, runToolCall, saveServer, toggleServer, openInspect, readInspectResource, getInspectPrompt,
   state: ()=>({ open:S.open, loading:S.loading, error:S.error, info:S.info ? { endpoint:S.info.endpoint, toolCount:S.info.toolCount } : null,
     editing:S.editing, servers:(S.servers||[]).map(x=>({ id:x.id, name:x.name, transport:x.transport, enabled:x.enabled!==false, lastStatus:x.lastStatus, toolCount:x.toolCount, allowedTools:Array.isArray(x.allowedTools)?x.allowedTools:[], allowedResources:Array.isArray(x.allowedResources)?x.allowedResources:[], allowedPrompts:Array.isArray(x.allowedPrompts)?x.allowedPrompts:[], resourceCount:x.resourceCount||0, resourceTemplateCount:x.resourceTemplateCount||0, promptCount:x.promptCount||0, tools:(x.tools||[]).map(t=>t.name), recentCalls:(x.recentCalls||[]).map(c=>({ tool:c.tool, ok:!!c.ok, ms:c.ms, code:c.code||'', error:c.error||'' })), lastError:x.lastError })),
-    jump:S.jump, notice:S.notice, serverQuery:S.serverQuery, serverStatus:S.serverStatus, callQuery:S.callQuery, callStatus:S.callStatus, visibleServers:visibleServers().map(x=>x.id), call:S.call ? { serverId:S.call.serverId, tool:S.call.tool, result:S.call.result, error:S.call.error, resultOk:S.call.resultOk } : null,
+    jump:S.jump, notice:S.notice, serverQuery:S.serverQuery, serverStatus:S.serverStatus, callQuery:S.callQuery, callStatus:S.callStatus, visibleServers:visibleServers().map(x=>x.id), call:S.call ? { serverId:S.call.serverId, tool:S.call.tool, args:S.call.args, template:S.call.template, validation:(S.call.validation||[]).slice(), resultView:S.call.resultView, result:S.call.result, error:S.call.error, resultOk:S.call.resultOk } : null,
     inspect:S.inspect ? { serverId:S.inspect.serverId, kind:S.inspect.kind, busy:!!S.inspect.busy, items:(S.inspect.items||[]).length, templates:(S.inspect.templates||[]).length, result:S.inspect.result, error:S.inspect.error, args:S.inspect.args } : null }),
   fill: (o)=>{ if(!modal||!o) return; for(const [id,v] of Object.entries(o)){ const el=modal.querySelector('#'+id); if(!el) continue; el.value=v; if(id==='e130Transport') syncTransport(); } },
 };

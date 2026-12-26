@@ -1,11 +1,11 @@
-# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 + E134 + E135 增强）
+# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 + E134 + E135 + E136 增强）
 
 - 发布日期：2026-12-26
-- 功能基线：E130（E131、E132、E133、E134、E135 为同版本维护增强）
+- 功能基线：E130（E131、E132、E133、E134、E135、E136 为同版本维护增强）
 - 源码包：`yunshu-drive-v2.1.0-<sha8>.zip`（构建后生成，见 `docs/releases/`）
 - 发布元数据（`/health` → `release`）：`{"name":"Yunshu Drive","edition":"Final","version":"2.1.0","baseline":"E130","codename":"星桥","releasedAt":"2026-12-26"}`
 
-## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133/E134/E135）
+## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133/E134/E135/E136）
 
 **云枢作为 MCP 服务端**
 
@@ -61,11 +61,19 @@
 - **测试：** 新增 `tests/e135-mcp-search-check.py` 6/6、`tests/e135-mcp-ui-check.py` 7/7；E131～E134 UI 版本断言接受 E135；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E132 4/4 + 6/6、E133 5/5 + 6/6、E134 8/8、E96 5/5、E88 4/4。
 - **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E135。
 
+### E136 维护增强（同日）
+
+- **Schema 参数说明与模板：** 调用面板读取工具 `inputSchema`，显示字段名/类型/必填 ★/可选/描述/默认值/枚举/数值范围；按默认值、枚举首项、类型自动生成 JSON 参数模板；打开面板或切换工具时未手动修改则自动套用新模板，手动修改的参数保留并提示，可点「填入模板」覆盖并聚焦参数框；无 Schema 工具回退 `{}` 与说明。
+- **调用前本地校验：** 校验 JSON 对象语法、必填、类型（string/number/integer/boolean/array/object/null）、enum、minimum/maximum、minLength/maxLength；不通过显示 `role=alert` 错误列表且不请求上游；输入时清除旧校验错误；JSON 语法错误仍保留在 `state().call.error`。
+- **结果视图与复制：** 提取 MCP `content[type=text]` 文本默认展示，可切换「原始 JSON」；无文本结果只显示原始 JSON；成功/失败状态胶囊；「复制结果」复制当前视图（Clipboard API + 兜底）并反馈「已复制」。
+- **测试：** 新增 `tests/e136-mcp-ui-check.py` 8/8；E131～E135 UI 版本断言接受 E136；回归 E130 6/6、E131 5/5、E132 6/6、E133 6/6、E134 8/8、E135 7/7、E135 API 6/6、E130 API 10/10、E96 5/5、E88 4/4。
+- **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E136。
+
 ## 同时包含的既有维护
 
 - E128：分享复制只写入纯链接，兼容旧剪贴板尾随“提取码”文本。
 - E129：WorkBuddy 托管域名入口 `?sharecode=` 保留与缺失提示。
-- E130–E135 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
+- E130–E136 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
 
 ## 升级与兼容
 
@@ -81,6 +89,7 @@
 - `python3 tests/e134-mcp-ui-check.py`：8/8 组通过（设计 Token、分区跳转、表单标签/卡片、资源与提示词检查、调用与历史、reduced-motion、390×844 布局、0 console/page error）。
 - `python3 tests/e135-mcp-search-check.py`：6/6 组通过（服务器 q/status、聚合工具/资源/提示词/模板 q 与 unfiltered 计数、白名单先于检索、最近调用 q/status、非法筛选 400、缺失服务器 404、401 鉴权）。
 - `python3 tests/e135-mcp-ui-check.py`：7/7 组通过（搜索框/状态筛选/计数、实时搜索与焦点保留、状态互斥与空态清除、`/` 快捷键与重置、最近调用筛选/搜索、390×844 移动端无溢出、0 console/page error）。
+- `python3 tests/e136-mcp-ui-check.py`：8/8 组通过（Schema 参数说明与自动模板、填入模板、本地校验拦截且不请求上游、结果文本视图、复制与原始 JSON、切换工具保留手动参数/无 Schema 回退/isError 失败、390×844 移动端无溢出、0 console/page error）。
 - 回归：E128 5/5、E129 5/5；完整套件见 CI 与 `tests/`。
 
 ## 边界与已知限制

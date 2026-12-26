@@ -39,7 +39,7 @@ def main():
             page.click('#e130McpNav')
             page.wait_for_selector('#e130Mcp:not([hidden])', timeout=8000)
             page.wait_for_function("() => window.__E130 && window.__E130.state().info && !window.__E130.state().loading", timeout=15000)
-            page.wait_for_function("() => ['E133', 'E134', 'E135'].includes(window.__E130.version)", timeout=10000)
+            page.wait_for_function("() => ['E133', 'E134', 'E135', 'E136'].includes(window.__E130.version)", timeout=10000)
 
             state = {}
             def t_add_with_allowlists():

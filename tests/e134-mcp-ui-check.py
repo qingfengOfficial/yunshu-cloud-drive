@@ -39,7 +39,7 @@ def main():
             page.click('#e130McpNav')
             page.wait_for_selector('#e130Mcp:not([hidden])', timeout=8000)
             page.wait_for_function("() => window.__E130 && window.__E130.state().info && !window.__E130.state().loading", timeout=15000)
-            page.wait_for_function("() => ['E134', 'E135'].includes(window.__E130.version)", timeout=10000)
+            page.wait_for_function("() => ['E134', 'E135', 'E136'].includes(window.__E130.version)", timeout=10000)
             state = {}
 
             def t_design_tokens():
@@ -49,7 +49,7 @@ def main():
                             'cubic-bezier(.23,1,.32,1)', '.e134-jumpbar{ position:sticky', ':focus-visible']:
                     e80.ok(tok in html, f'missing design token: {tok}')
                 e80.ok('transition:all' not in html[html.index('<style id="e134-mcp-style">'):html.index('<script id="e130-mcp-script">')], 'no transition:all in E134 CSS')
-                e80.ok(page.evaluate("() => window.__E130.version") in ('E134','E135'), 'version')
+                e80.ok(page.evaluate("() => window.__E130.version") in ('E134','E135','E136'), 'version')
             check('设计 Token：按压反馈、hover 媒体查询、减弱动效、focus-visible、无 transition:all', t_design_tokens)
 
             def t_shell_and_jump():
