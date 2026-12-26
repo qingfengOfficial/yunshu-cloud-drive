@@ -754,6 +754,30 @@ root[data-anim="off"] .nav-links a::after,
 @media (prefers-reduced-motion: reduce){
   .site-header{ transition: none !important; }
 }
+
+/* ==== E143 · 官网入口与排版收口 ==== */
+.nav-cta-mobile{ display:none; }
+[data-ys-entry-label]{ display:inline-block; }
+@media (max-width:860px){
+  .nav{ gap:8px; }
+  .nav-links, .nav-cta{ display:none; }
+  .nav-cta-mobile{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    margin-left:auto; height:38px; min-height:38px; padding:0 15px; border-radius:999px;
+    font-size:.84rem; font-weight:600; letter-spacing:.03em; line-height:1;
+  }
+  .nav .lang-toggle{ margin-left:0; }
+  .nav .menu-toggle{ margin-left:0; }
+}
+@media (max-width:360px){
+  .nav{ gap:6px; width:calc(100% - 28px); }
+  .brand{ gap:8px; }
+  .brand .seal{ width:33px; height:33px; font-size:12.5px; }
+  .brand-text small{ display:none; }
+  .nav-cta-mobile{ padding:0 11px; height:36px; min-height:36px; font-size:.8rem; }
+  .nav .lang-toggle{ padding:0 10px; height:34px; }
+  .nav .menu-toggle{ width:38px; height:38px; }
+}
 </style>
 </head>
 <body>
@@ -773,9 +797,10 @@ root[data-anim="off"] .nav-links a::after,
       <a href="#deploy">部署</a>
       <a href="#faq">常见问题</a>
     </div>
-    <a class="btn btn-primary nav-cta" href="/">打开云枢网盘
+    <a class="btn btn-primary nav-cta" href="/" data-ys-entry="long"><span data-ys-entry-label>进入云枢网盘</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
+    <a class="btn btn-primary nav-cta-mobile" href="/" data-ys-entry="short"><span data-ys-entry-label>进入</span></a>
     <button class="lang-toggle" id="langToggle" type="button" data-ys-lang-toggle data-ys-no-i18n aria-label="Switch to English" title="Switch to English" aria-pressed="false">EN</button>
     <button class="menu-toggle" id="menuToggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobileNav">
       <span></span><span></span><span></span>
@@ -787,7 +812,7 @@ root[data-anim="off"] .nav-links a::after,
     <a href="#versions">双版本</a>
     <a href="#deploy">部署</a>
     <a href="#faq">常见问题</a>
-    <a class="btn btn-primary" href="/">打开云枢网盘</a>
+    <a class="btn btn-primary" href="/" data-ys-entry="long"><span data-ys-entry-label>进入云枢网盘</span></a>
   </div>
 </header>
 
@@ -805,7 +830,7 @@ root[data-anim="off"] .nav-links a::after,
         </h1>
         <p class="hero-lead">云枢是一套可自托管的<strong>双版本文件空间</strong>：账户版管理成员、权限、版本与 WebDAV；公共投递版打开即收件，无需账号。单文件前端加 Node.js 后端，<strong class="nowrap">零 npm 依赖</strong>，解压即可运行。</p>
         <div class="hero-ctas">
-          <a class="btn btn-primary btn-lg" href="/">进入云枢网盘
+          <a class="btn btn-primary btn-lg" href="/" data-ys-entry="long"><span data-ys-entry-label>进入云枢网盘</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
           <a class="btn btn-ghost btn-lg" href="#deploy">查看部署方式</a>
@@ -1187,7 +1212,7 @@ root[data-anim="off"] .nav-links a::after,
       </div>
       <div class="versions-foot reveal d2">
         <span>v2.1 星桥版 · 两版可同时启动：<code>bash start-both.sh</code> · 公网部署请使用 HTTPS 反向代理并收紧 origin。</span>
-        <a class="btn btn-ghost" href="/">打开云枢网盘</a>
+        <a class="btn btn-ghost" href="/" data-ys-entry="long"><span data-ys-entry-label>进入云枢网盘</span></a>
       </div>
     </div>
   </section>
@@ -1234,7 +1259,7 @@ root[data-anim="off"] .nav-links a::after,
         <div class="mini-card">
           <b>想直接试试？</b>
           <p>进入网盘后可用演示数据熟悉界面，也可以在设置中切换主题与列表密度。</p>
-          <a class="btn btn-primary" href="/">打开云枢网盘
+          <a class="btn btn-primary" href="/" data-ys-entry="long"><span data-ys-entry-label>进入云枢网盘</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
         </div>
@@ -1281,7 +1306,7 @@ root[data-anim="off"] .nav-links a::after,
           <h2>把下一份文件，<br>放进该在的位置。</h2>
         </div>
         <div class="closing-acts">
-          <a class="btn btn-primary btn-lg" href="/">进入云枢网盘
+          <a class="btn btn-primary btn-lg" href="/" data-ys-entry="long"><span data-ys-entry-label>进入云枢网盘</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
           <a class="btn btn-ghost btn-lg" href="#deploy">再看部署</a>
@@ -1310,7 +1335,7 @@ root[data-anim="off"] .nav-links a::after,
       </div>
       <div class="footer-col">
         <b>开始</b>
-        <a href="/">打开网盘</a>
+        <a href="/" data-ys-entry="long"><span data-ys-entry-label>进入云枢网盘</span></a>
         <a href="#deploy">部署方式</a>
         <a href="/landing.html">官网首页</a>
       </div>
@@ -1895,6 +1920,71 @@ window.__E68Landing = {
 };
 })();
 
+</script>
+<script id="e143-landing-script">
+(function(){
+'use strict';
+if (window.__E143Landing) return;
+const EMBED = new URLSearchParams(location.search).get('embed') === 'home';
+const state = { embed:EMBED };
+const TXT = {
+  anon:    { zh:{ long:'登录工作台', short:'登录' }, en:{ long:'Sign in', short:'Sign in' } },
+  generic: { zh:{ long:'进入云枢网盘', short:'进入' }, en:{ long:'Enter Yunshu Drive', short:'Open' } }
+};
+function curLang(){
+  try { if (window.YunshuI18n && window.YunshuI18n.lang) return window.YunshuI18n.lang === 'en' ? 'en' : 'zh'; } catch(_){}
+  return document.documentElement.dataset.ysLang === 'en' ? 'en' : 'zh';
+}
+function stateKey(){ return EMBED ? 'anon' : 'generic'; }
+function postToParent(msg){
+  try { if (window.parent && window.parent !== window) window.parent.postMessage(msg, location.origin); } catch(_){}
+}
+function applyEntryLabels(){
+  const pack = TXT[stateKey()][curLang() === 'en' ? 'en' : 'zh'];
+  document.querySelectorAll('[data-ys-entry]').forEach(function(a){
+    const label = a.querySelector('[data-ys-entry-label]');
+    if (!label) return;
+    if (!label.hasAttribute('data-ys-no-i18n')) label.setAttribute('data-ys-no-i18n', '');
+    const txt = pack[a.getAttribute('data-ys-entry') === 'short' ? 'short' : 'long'];
+    if (label.textContent !== txt) label.textContent = txt;
+  });
+}
+document.addEventListener('click', function(e){
+  const a = e.target && e.target.closest ? e.target.closest('a[href="/"]') : null;
+  if (!a) return;
+  if (EMBED) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+    e.preventDefault();
+    postToParent({ type:'ys-home-login' });
+  }
+});
+window.addEventListener('ys:langchange', function(e){
+  applyEntryLabels();
+  if (EMBED) postToParent({ type:'ys-home-lang', lang:(e.detail && e.detail.lang) || curLang() });
+});
+window.addEventListener('message', function(e){
+  if (e.origin !== location.origin) return;
+  const d = e.data || {};
+  if (d.type === 'ys-home-setlang' && (d.lang === 'zh' || d.lang === 'en')) {
+    if (window.YunshuI18n && window.YunshuI18n.lang !== d.lang) {
+      try { window.YunshuI18n.setLang(d.lang); } catch(_){}
+    }
+    applyEntryLabels();
+  } else if (d.type === 'ys-home-focus') {
+    const cands = ['.nav-cta-mobile', '.nav-cta', '.hero-ctas .btn-primary'];
+    let a = null;
+    for (let i = 0; i < cands.length; i++) {
+      const el = document.querySelector(cands[i]);
+      if (el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0) { a = el; break; }
+    }
+    if (a) { try { a.focus({ preventScroll:true }); } catch(_){ try { a.focus(); } catch(__){} } }
+  }
+});
+applyEntryLabels();
+document.addEventListener('DOMContentLoaded', applyEntryLabels);
+window.addEventListener('load', applyEntryLabels);
+window.__E143Landing = { version:'E143', embed:EMBED, state:state, sync:applyEntryLabels };
+})();
 </script>
 </body>
 </html>

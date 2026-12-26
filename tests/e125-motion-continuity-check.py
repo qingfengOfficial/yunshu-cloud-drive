@@ -149,7 +149,7 @@ def main():
             r = subprocess.run(['node', '-e', node_code], cwd=str(ROOT), capture_output=True, text=True, timeout=40)
             eq(r.returncode, 0, f'node compile exit {r.returncode} {r.stderr}')
             compiled = json.loads(r.stdout.strip().splitlines()[-1])
-            eq(compiled['count'], 53, 'inline script count stays 53 (E125 shares E83 script tag; E130 added e130-mcp-script)')
+            eq(compiled['count'], 58, 'inline script count stays 58 (E139–E143 scripts)')
             eq(compiled['bad'], [], 'all inline scripts compile')
         test('E125-A 静态契约：样式块零外链、脚本可编译、内联脚本数不变', static_contract)
 
@@ -284,6 +284,9 @@ def main():
                 rowpress = page.locator('#list .row').nth(1).evaluate("el => getComputedStyle(el).backgroundColor")
                 ok(rowpress != rowinfo['bg'], f'coarse row active bg changes {rowinfo} -> {rowpress}')
                 page.mouse.move(rb['x'] + rb['width']/2, 2); page.mouse.up(); page.wait_for_timeout(120)
+                # E140 起手机选中态会收起顶部工具轨（含视图切换）；真实触屏不会由按压触发 HTML5 拖拽选中，这里先清掉拖拽附带的选中再测视图切换
+                page.evaluate("() => { const b=document.querySelector('#selectionBar [data-act=\"clear\"]'); if (b) b.click(); }")
+                page.wait_for_timeout(140)
                 page.evaluate("() => { const s=document.getElementById('e62SwipeSheet'); if(s) s.hidden=true; }")
                 page.click('#viewGrid'); page.wait_for_function("() => document.querySelectorAll('#list .tile').length >= 15", timeout=10000)
                 page.wait_for_timeout(300)
@@ -296,6 +299,8 @@ def main():
                 ok(tp['a'] is not None and abs(tp['a'] - 0.985) < 0.006, f'coarse tile active scale .985 {tp}')
                 page.screenshot(path=str(SHOTS / 'mobile-grid-press.png'))
                 page.mouse.move(4, 400); page.mouse.up(); page.wait_for_timeout(320)
+                page.evaluate("() => { const b=document.querySelector('#selectionBar [data-act=\"clear\"]'); if (b) b.click(); }")
+                page.wait_for_timeout(140)
                 ty1 = page.evaluate("""() => { const t=getComputedStyle(document.querySelector('#list .tile')).transform; if(t==='none') return 0; const m=t.match(/matrix\\(([^)]+)\\)/); return m ? Math.abs(parseFloat(m[1].split(',')[5])) : 999; }""")
                 ok(ty1 < 0.05, f'coarse tile release no sticky transform {ty1}')
                 page.screenshot(path=str(SHOTS / 'mobile-grid.png'))
