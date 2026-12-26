@@ -210,7 +210,7 @@ console.log(JSON.stringify({c,bad}));
 '''
             cp = subprocess.run(['node', '-e', js, str(ROOT / 'index.html')], capture_output=True, text=True, check=True)
             info = json.loads(cp.stdout.strip()); eq(info['bad'], [], f'inline compile bad {info}')
-            eq(info['c'], 53, f'inline scripts now 53 (E55 upgraded in place; E86 added one; E130 added e130-mcp-script) {info["c"]}')
+            eq(info['c'], 58, f'inline scripts now 58 (E130 added e130-mcp-script; E139-E143 added five) {info["c"]}')
             subprocess.run(['node', '--check', 'server.js'], cwd=str(ROOT), check=True, capture_output=True, text=True)
 
             st, h, _ = japi(srv, 'GET', '/health'); eq(st, 200, 'health')

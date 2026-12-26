@@ -33734,6 +33734,7 @@ function inertApp(){
   for (let i = 0; i < kids.length; i++) {
     const el = kids[i];
     if (el === state.bg || el === state.gate) continue;
+    if (el.id === 'e73AnnBar') continue; /* E73 floating login-page announcement stays usable above the gate */
     if (KEEP_TAGS[el.tagName]) continue;
     if (state.inerted.has(el)) continue;
     if (el.inert) continue;

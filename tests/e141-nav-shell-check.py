@@ -112,7 +112,7 @@ def main():
                 e80.eq(html.count('<script'), 58, 'inline script count 58')
                 e80.ok('window.__E141' in html and 'aria-current' in html, 'E141 script hooks present')
                 e80.ok('data-e141' not in html, 'no stray data-e141 marker')
-            check('静态：E141 样式/脚本在位、57 段内联脚本、无 transition:all/will-change/keyframes、参考 token 与降级齐全', t_static)
+            check('静态：E141 样式/脚本在位、58 段内联脚本、无 transition:all/will-change/keyframes、参考 token 与降级齐全', t_static)
 
             # ── 2. 桌面 1440：顶栏 62px + 胶囊搜索 + 胶囊按钮 ─────────
             def t_desktop_1440():

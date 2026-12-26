@@ -111,7 +111,7 @@ def main():
                 hashes = [subprocess.run(['sha256sum', str(p)], capture_output=True, text=True).stdout.split()[0]
                           for p in [ROOT / 'index.html', ROOT / '账户空间版' / 'index.html', ROOT / '公共投递版' / 'index.html']]
                 e80.ok(len(set(hashes)) == 1, 'three index.html editions identical')
-            check('静态：E142 样式/脚本/图标符号在位、57 段脚本编译 0 错、三版本一致、无原生 prompt', t_static)
+            check('静态：E142 样式/脚本/图标符号在位、58 段脚本编译 0 错、三版本一致、无原生 prompt', t_static)
 
             # ── 桌面 1440 主流程 ────────────────────────────────────
             ctx = new_ctx(); page = ctx.new_page(); wire(page, 'desktop')

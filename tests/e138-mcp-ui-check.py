@@ -102,7 +102,7 @@ def main():
                 for tok in ['<style id="e138-mcp-style">', "version:'E138'", 'data-e138apply', 'data-e138saveopen', 'data-e138savesubmit', 'data-e138presetdel', 'e138PresetSelect', 'e138PresetName', 'e138-histpreset', 'function savePreset', 'function applyPreset', 'function deletePreset', 'sameJsonObject', 'toolPresets']:
                     e80.ok(tok in html, f'missing E138 token {tok}')
                 e80.eq(html.count('<script'), 58, 'inline script count 58 (E139–E143 scripts)')
-            check('E138 样式/脚本 token：预设条、保存框、历史标签、无障碍降级齐备；无 transition:all/will-change；仍 53 段内联脚本', t_tokens)
+            check('E138 样式/脚本 token：预设条、保存框、历史标签、无障碍降级齐备；无 transition:all/will-change；仍 58 段内联脚本', t_tokens)
 
             def t_presets_present():
                 s = st(); a = next(x for x in s['servers'] if x['id'] == ids['alpha'])

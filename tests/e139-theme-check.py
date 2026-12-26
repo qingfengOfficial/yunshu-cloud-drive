@@ -132,7 +132,7 @@ def main():
                 for tok in ['YS_THEME_LIST', 'ysThemeCardsHTML', 'ysResolveTheme', 'ysThemeMetaColor', 'setThemePref', 'theme-binding', 'window.__E139', 'data-th-pick', 'id="themePickerBtn"', "themePop", 'thScrim', 'id="i-palette"']:
                     e80.ok(tok in html, 'missing E139 token: ' + tok)
                 e80.eq(html.count('<script'), 58, 'inline script count 58 (E140–E143 scripts)')
-            check('静态 token：E139 样式/脚本在位、4 套新主题块、无 transition:all/will-change、内联脚本 57 段', t_static)
+            check('静态 token：E139 样式/脚本在位、4 套新主题块、无 transition:all/will-change、内联脚本 58 段', t_static)
 
             def t_default():
                 s = st()
