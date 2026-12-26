@@ -4831,9 +4831,38 @@ function mcpServerView(rec){
     resourceTemplates: Array.isArray(rec.resourceTemplates) ? rec.resourceTemplates : [],
     resourceTemplateCount: Array.isArray(rec.resourceTemplates) ? rec.resourceTemplates.length : 0,
     resourceCount: Array.isArray(rec.resources) ? rec.resources.length : 0, promptCount: Array.isArray(rec.prompts) ? rec.prompts.length : 0,
+    toolPresets: mcpPresetsOf(rec).map(mcpPresetView), toolPresetCount: mcpPresetsOf(rec).length,
     recentCalls: Array.isArray(rec.recentCalls) ? rec.recentCalls : [],
     protocolVersion: rec.protocolVersion || '', serverInfo: rec.serverInfo || {},
   };
+}
+const MCP_PRESET_MAX = 30;
+const MCP_PRESET_ARGS_MAX = 64 * 1024;
+function mcpPresetsOf(rec){
+  if (!rec) return [];
+  if (!Array.isArray(rec.toolPresets)) rec.toolPresets = [];
+  return rec.toolPresets;
+}
+function mcpPresetView(p){
+  return { id: String(p && p.id || ''), name: String(p && p.name || ''), tool: String(p && p.tool || ''), args: (p && p.args && typeof p.args === 'object' && !Array.isArray(p.args)) ? p.args : {}, createdAt: String(p && p.createdAt || ''), updatedAt: String(p && p.updatedAt || '') };
+}
+function mcpPresetInputError(message, code, status){
+  const e = new Error(message); e.expose = true; e.code = code || 'MCP_PRESET_INVALID'; e.statusCode = status || 400; return e;
+}
+function mcpNormalizePresetInput(r){
+  const rawName = String(r && r.name != null ? r.name : '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!rawName) throw mcpPresetInputError('请填写预设名称');
+  if ([...rawName].length > 60) throw mcpPresetInputError('预设名称不能超过 60 个字符');
+  const tool = String(r && r.tool != null ? r.tool : '').trim();
+  if (!tool) throw mcpPresetInputError('请选择或填写工具名称');
+  if (tool.length > 120) throw mcpPresetInputError('工具名称过长');
+  const rawArgs = r && r.args !== undefined ? r.args : {};
+  if (!rawArgs || typeof rawArgs !== 'object' || Array.isArray(rawArgs)) throw mcpPresetInputError('预设参数必须是 JSON 对象');
+  let argsText;
+  try { argsText = JSON.stringify(rawArgs); } catch (_) { throw mcpPresetInputError('预设参数无法序列化为 JSON'); }
+  if (argsText === undefined) throw mcpPresetInputError('预设参数无法序列化为 JSON');
+  if (Buffer.byteLength(argsText, 'utf8') > MCP_PRESET_ARGS_MAX) throw mcpPresetInputError('预设参数过大（上限 64 KiB）');
+  return { name: rawName, tool, args: JSON.parse(argsText) };
 }
 function mcpLoopbackBase(){
   const addr = server && typeof server.address === 'function' ? server.address() : null;
@@ -4971,7 +5000,7 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
       if (status === 'error') return rec.lastStatus === 'error';
       return rec.lastStatus !== 'ok' && rec.lastStatus !== 'error';
     };
-    const matched = list.filter(rec => statusOk(rec) && mcpFilterMatch(q, [rec.name, rec.transport, rec.url, rec.command, (rec.args || []).join(' '), rec.lastError, (rec.tools || []).map(x => x && x.name).join(' '), (rec.allowedTools || []).join(' '), (rec.allowedResources || []).join(' '), (rec.allowedPrompts || []).join(' '), rec.serverInfo && rec.serverInfo.name]));
+    const matched = list.filter(rec => statusOk(rec) && mcpFilterMatch(q, [rec.name, rec.transport, rec.url, rec.command, (rec.args || []).join(' '), rec.lastError, (rec.tools || []).map(x => x && x.name).join(' '), (rec.allowedTools || []).join(' '), (rec.allowedResources || []).join(' '), (rec.allowedPrompts || []).join(' '), rec.serverInfo && rec.serverInfo.name, (Array.isArray(rec.toolPresets) ? rec.toolPresets : []).map(x => x && ((x.name || '') + ' ' + (x.tool || ''))).join(' ')]));
     return send(res, 200, { servers: matched.map(mcpServerView), total: list.length, matched: matched.length, query: q, status });
   }
   if (p[0] === 'mcp-servers' && p.length === 1 && req.method === 'POST'){
@@ -4982,11 +5011,11 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     if (!rec){
       if (list.some(x => x && x.name === norm.name)) return send(res, 409, { error: '已存在同名 MCP 服务器：' + norm.name });
       rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now }, norm, {
-        updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], resourceTemplates: [], recentCalls: [],
+        updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], resourceTemplates: [], recentCalls: [], toolPresets: [],
       });
       list.push(rec);
     } else {
-      Object.assign(rec, norm, { updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], resourceTemplates: [], recentCalls: rec.recentCalls || [] });
+      Object.assign(rec, norm, { updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], resourceTemplates: [], recentCalls: rec.recentCalls || [], toolPresets: Array.isArray(rec.toolPresets) ? rec.toolPresets : [] });
     }
     save();
     auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_SAVE', path: '/mcp-servers', status: 200, target: rec.name, transport: rec.transport });
@@ -5001,11 +5030,50 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     for (const it of items){
       if (it.error){ errors.push({ name: it.name, error: it.error }); continue; }
       if (list.some(x => x && x.name === it.name)){ skipped.push(it.name); continue; }
-      const rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now, updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], resourceTemplates: [], recentCalls: [] }, it);
+      const rec = Object.assign({ id: 'mcp_' + crypto.randomBytes(6).toString('hex'), createdAt: now, updatedAt: now, lastStatus: 'idle', lastError: '', lastCheckedAt: '', tools: [], toolCount: 0, capabilities: {}, resources: [], prompts: [], resourceTemplates: [], recentCalls: [], toolPresets: [] }, it);
       list.push(rec); added.push(it.name);
     }
     if (added.length){ save(); auditRecord({ actor: req._principal.username, method: 'MCP_SERVER_IMPORT', path: '/mcp-servers/import', status: 200, target: added.join(',') }); }
     return send(res, 200, { ok: true, added, skipped, errors, servers: list.map(mcpServerView) });
+  }
+  // E138：调用预设（按服务器保存工具 + 参数 JSON，可应用/更新/删除，供网页调工具复用）
+  if (p[0] === 'mcp-servers' && p[1] && p[2] === 'presets' && p.length === 3 && req.method === 'GET'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP server not found', code: 'MCP_SERVER_NOT_FOUND' });
+    const presets = mcpPresetsOf(rec).map(mcpPresetView);
+    return send(res, 200, { ok: true, presets, count: presets.length, server: mcpServerView(rec) });
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p[2] === 'presets' && p.length === 3 && req.method === 'POST'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP server not found', code: 'MCP_SERVER_NOT_FOUND' });
+    let r; try { r = JSON.parse((await body(req, 128 * 1024)).toString('utf8')) || {}; } catch (e) { return send(res, e && e.code === 413 ? 413 : 400, { error: '请求格式无效' }); }
+    let norm;
+    try { norm = mcpNormalizePresetInput(r); }
+    catch (e) { return send(res, e && e.statusCode ? e.statusCode : 400, { error: String((e && e.message) || e), code: (e && e.code) || 'MCP_PRESET_INVALID' }); }
+    if (!mcpClient.toolAllowed(rec, norm.tool)) return send(res, 403, { error: '工具未在允许列表中：' + norm.tool, code: 'MCP_TOOL_NOT_ALLOWED' });
+    const presets = mcpPresetsOf(rec);
+    const pid = r.id != null ? String(r.id) : '';
+    let cur = null;
+    if (pid){ cur = presets.find(x => x && x.id === pid) || null; if (!cur) return send(res, 404, { error: 'MCP preset not found', code: 'MCP_PRESET_NOT_FOUND' }); }
+    else if (presets.length >= MCP_PRESET_MAX) return send(res, 409, { error: '每台服务器最多保存 ' + MCP_PRESET_MAX + ' 个调用预设', code: 'MCP_PRESET_LIMIT' });
+    if (presets.some(x => x && x.id !== pid && String(x.name || '').toLowerCase() === norm.name.toLowerCase())) return send(res, 409, { error: '已存在同名调用预设：' + norm.name, code: 'MCP_PRESET_NAME_TAKEN' });
+    const now = new Date().toISOString();
+    let saved;
+    if (cur){ cur.name = norm.name; cur.tool = norm.tool; cur.args = norm.args; cur.updatedAt = now; saved = cur; }
+    else { saved = { id: 'mcp_p_' + crypto.randomBytes(5).toString('hex'), name: norm.name, tool: norm.tool, args: norm.args, createdAt: now, updatedAt: now }; presets.push(saved); }
+    rec.updatedAt = now;
+    save();
+    auditRecord({ actor: req._principal.username, method: 'MCP_PRESET_SAVE', path: '/mcp-servers/' + p[1] + '/presets', status: 200, target: rec.name + ':' + saved.name, tool: saved.tool });
+    return send(res, 200, { ok: true, created: !cur, preset: mcpPresetView(saved), presets: presets.map(mcpPresetView), count: presets.length, server: mcpServerView(rec) });
+  }
+  if (p[0] === 'mcp-servers' && p[1] && p[2] === 'presets' && p[3] && p.length === 4 && req.method === 'DELETE'){
+    const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP server not found', code: 'MCP_SERVER_NOT_FOUND' });
+    const presets = mcpPresetsOf(rec);
+    const ix = presets.findIndex(x => x && x.id === p[3]);
+    if (ix < 0) return send(res, 404, { error: 'MCP preset not found', code: 'MCP_PRESET_NOT_FOUND' });
+    const [removed] = presets.splice(ix, 1);
+    rec.updatedAt = new Date().toISOString();
+    save();
+    auditRecord({ actor: req._principal.username, method: 'MCP_PRESET_DELETE', path: '/mcp-servers/' + p[1] + '/presets/' + p[3], status: 200, target: rec.name + ':' + String(removed && removed.name || '') });
+    return send(res, 200, { ok: true, deleted: p[3], presets: presets.map(mcpPresetView), count: presets.length, server: mcpServerView(rec) });
   }
   if (p[0] === 'mcp-servers' && p[1] && p[2] === 'calls' && p.length === 3 && req.method === 'GET'){
     const rec = find(p[1]); if (!rec) return send(res, 404, { error: 'MCP server not found', code: 'MCP_SERVER_NOT_FOUND' });
@@ -5016,7 +5084,7 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     const calls = all.filter(c => {
       if (status === 'ok' && !c.ok) return false;
       if (status === 'failed' && c.ok) return false;
-      return mcpFilterMatch(q, [c.tool, c.code, c.error, c.ok ? 'ok success' : 'failed error']);
+      return mcpFilterMatch(q, [c.tool, c.preset, c.code, c.error, c.ok ? 'ok success' : 'failed error']);
     });
     return send(res, 200, { calls, total: all.length, matched: calls.length, query: q, status, serverId: rec.id });
   }
@@ -5142,14 +5210,16 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
     let r; try { r = JSON.parse((await body(req, 256 * 1024)).toString('utf8')) || {}; } catch (e) { return send(res, e && e.code === 413 ? 413 : 400, { error: '请求格式无效' }); }
     if (!r.tool || typeof r.tool !== 'string') return send(res, 400, { error: '缺少 tool 名称' });
     const toolName = r.tool;
+    const presetForCall = r.presetId != null && r.presetId !== '' ? mcpPresetsOf(rec).find(x => x && x.id === String(r.presetId) && x.tool === toolName) : null;
+    const presetEntry = presetForCall ? { preset: presetForCall.name } : {};
     if (rec.enabled === false) {
-      mcpRecordCall(rec, { tool: toolName, ok: false, ms: 0, code: 'MCP_SERVER_DISABLED', error: '服务器已停用' });
+      mcpRecordCall(rec, Object.assign({ tool: toolName }, presetEntry, { ok: false, ms: 0, code: 'MCP_SERVER_DISABLED', error: '服务器已停用' }));
       save();
       auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 409, target: rec.name + ':' + toolName, error: 'server disabled' });
       return send(res, 409, { error: 'MCP 服务器已停用：' + rec.name, code: 'MCP_SERVER_DISABLED' });
     }
     if (!mcpClient.toolAllowed(rec, toolName)) {
-      mcpRecordCall(rec, { tool: toolName, ok: false, ms: 0, code: 'MCP_TOOL_NOT_ALLOWED', error: '工具未在允许列表中' });
+      mcpRecordCall(rec, Object.assign({ tool: toolName }, presetEntry, { ok: false, ms: 0, code: 'MCP_TOOL_NOT_ALLOWED', error: '工具未在允许列表中' }));
       save();
       auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 403, target: rec.name + ':' + toolName, error: 'tool not allowed' });
       return send(res, 403, { error: '工具未在允许列表中：' + toolName, code: 'MCP_TOOL_NOT_ALLOWED' });
@@ -5160,7 +5230,7 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
       const out = await mcpClient.callServerTool(mcpConnConfig(rec), toolName, args);
       const ms = Date.now() - started;
       rec.lastStatus = out.ok ? 'ok' : 'error'; rec.lastError = out.ok ? '' : '工具返回 isError'; rec.lastCheckedAt = new Date().toISOString();
-      mcpRecordCall(rec, Object.assign({ tool: toolName, ok: !!out.ok, ms }, out.ok ? {} : { code: 'MCP_TOOL_ERROR', error: '工具返回 isError' }));
+      mcpRecordCall(rec, Object.assign({ tool: toolName }, presetEntry, { ok: !!out.ok, ms }, out.ok ? {} : { code: 'MCP_TOOL_ERROR', error: '工具返回 isError' }));
       save();
       auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 200, target: rec.name + ':' + toolName });
       return send(res, 200, { ok: out.ok, result: out.result });
@@ -5168,7 +5238,7 @@ async function handleMcpClientRoutes(req, res, p, u, ownerId){
       const msg = String((e && e.message) || e);
       const ms = Date.now() - started;
       rec.lastStatus = 'error'; rec.lastError = msg; rec.lastCheckedAt = new Date().toISOString();
-      mcpRecordCall(rec, { tool: toolName, ok: false, ms, code: 'MCP_CALL_FAILED', error: msg.slice(0, 200) });
+      mcpRecordCall(rec, Object.assign({ tool: toolName }, presetEntry, { ok: false, ms, code: 'MCP_CALL_FAILED', error: msg.slice(0, 200) }));
       save();
       auditRecord({ actor: req._principal.username, method: 'MCP_TOOL_CALL', path: '/mcp-servers/' + p[1] + '/call', status: 502, target: rec.name + ':' + toolName, error: msg.slice(0, 200) });
       return send(res, 502, { error: msg });

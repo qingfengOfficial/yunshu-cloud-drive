@@ -1,11 +1,11 @@
-# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 + E134 + E135 + E136 + E137 增强）
+# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 + E134 + E135 + E136 + E137 + E138 增强）
 
 - 发布日期：2026-12-26
-- 功能基线：E130（E131、E132、E133、E134、E135、E136、E137 为同版本维护增强）
+- 功能基线：E130（E131、E132、E133、E134、E135、E136、E137、E138 为同版本维护增强；E138 已打包并更新 GitHub Release 资产）
 - 源码包：`yunshu-drive-v2.1.0-<sha8>.zip`（构建后生成，见 `docs/releases/`）
 - 发布元数据（`/health` → `release`）：`{"name":"Yunshu Drive","edition":"Final","version":"2.1.0","baseline":"E130","codename":"星桥","releasedAt":"2026-12-26"}`
 
-## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133/E134/E135/E136/E137）
+## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133/E134/E135/E136/E137/E138）
 
 **云枢作为 MCP 服务端**
 
@@ -69,6 +69,14 @@
 - **测试：** 新增 `tests/e136-mcp-ui-check.py` 8/8；E131～E135 UI 版本断言接受 E136；回归 E130 6/6、E131 5/5、E132 6/6、E133 6/6、E134 8/8、E135 7/7、E135 API 6/6、E130 API 10/10、E96 5/5、E88 4/4。
 - **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E136。
 
+### E138 维护增强（同日，已重新打包并发布）
+
+- **调用预设：** 每台外部 MCP 服务器新增 `toolPresets`（最多 30 个；名称 1–60 字符、不区分大小写唯一；`args` 须 JSON 对象 ≤64 KiB；工具须通过 `allowedTools`），新增 `GET/POST /mcp-servers/:id/presets` 与 `DELETE /mcp-servers/:id/presets/:pid`（写审计 `MCP_PRESET_SAVE`/`MCP_PRESET_DELETE`）；编辑/停用保留预设，删除服务器随之移除；导出配置不携带预设。
+- **历史与搜索：** `POST /mcp-servers/:id/call` 支持可选 `presetId`，仅当工具名匹配时在 `recentCalls` 记录 `preset` 名称（仍不保存参数/结果正文）；调用历史 `q` 与服务器 `q` 均可搜索预设名；面板仅在当前参数与所选预设参数深比较一致时携带 `presetId`，手动改参不再标注。
+- **面板与动效：** 调用面板新增「调用预设」条（下拉 + 应用/保存当前/删除）、内联名称输入与本地 JSON 校验、空名/同名/后端错误内联显示、白名单拦截提示、删除确认与回退选中；服务卡片显示「预设 N」；最近调用表显示预设小标签。新增 `<style id="e138-mcp-style">`：纸签式预设条、`@starting-style` 保存框淡入、0.97 按压、focus-visible、≤640px 换行与 34/36px 触控、单列保存框、reduced-motion/透明度/高对比/`data-anim=off` 全覆盖，无 `transition: all`/`will-change`；未新增内联脚本（仍 53 段）。
+- **测试：** 新增 `tests/e138-mcp-presets-check.py` 6/6、`tests/e138-mcp-ui-check.py` 9/9；E131–E137 UI 版本断言接受 E138；回归 E130–E137 API/UI 全部通过。
+- **发布状态：** 已重新打包并推送 GitHub，更新 `v2.1.0` Release 资产；源码包为 `docs/releases/yunshu-drive-v2.1.0-<sha8>.zip`（见 `docs/releases/README.md`）。
+
 ### E137 维护增强（同日）
 
 - **配置导出与回导：** 新增 `GET /mcp-servers/export`（管理员；未认证 401），输出含 `mcpServers` 映射（`transport`/`enabled`/`timeoutMs`/`url`/`headers` 或 `command`/`args`/`env`/`cwd`/`allowedTools`/`allowedResources`/`allowedPrompts`）的 JSON，可直接交由 `POST /mcp-servers/import` 回导；写审计 `MCP_SERVERS_EXPORT`；面板「导出配置」下载 `yunshu-mcp-servers.json`。
@@ -84,11 +92,11 @@
 
 - E128：分享复制只写入纯链接，兼容旧剪贴板尾随“提取码”文本。
 - E129：WorkBuddy 托管域名入口 `?sharecode=` 保留与缺失提示。
-- E130–E137 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
+- E130–E138 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
 
 ## 升级与兼容
 
-- 数据与配置向后兼容：无需新增配置项；首次保存外部 MCP 服务器时会在 `data/db.json` 增加 `mcpServers` 字段。
+- 数据与配置向后兼容：无需新增配置项；首次保存外部 MCP 服务器时会在 `data/db.json` 增加 `mcpServers` 字段；E138 起服务器记录可包含 `toolPresets`（旧记录缺省视为空数组，无需迁移）。
 - 升级前建议备份 `data/` 与 `data-public/`（`node tools/e42-data-guard.js backup ./data`）；更新 `server.js`、`index.html`、`landing.html`、`mcp.js`、`mcp-client.js`（以及 `账户空间版/`、`公共投递版/` 副本）。
 - 访问令牌与应用专用密码沿用原有配置；`/health` 的 `release.version` 变为 `2.1.0`、`baseline` 变为 `E130`。
 

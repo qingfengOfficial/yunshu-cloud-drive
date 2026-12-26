@@ -1,6 +1,6 @@
-# 云枢网盘 MCP 支持指南（E130 + E131 + E132 + E133 + E134 + E135 + E136 + E137 增强）
+# 云枢网盘 MCP 支持指南（E130 + E131 + E132 + E133 + E134 + E135 + E136 + E137 + E138 增强）
 
-> 适用版本：v2.1.0 星桥版（源码维护到 E137）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
+> 适用版本：v2.1.0 星桥版（源码维护到 E138）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
 
 ## 一、两种方向
 
@@ -125,6 +125,7 @@ node mcp.js --config /path/to/config.json
 - E131 资源/提示词代理仅转发列出与读取，不把外部资源缓存进云枢数据库；`resources/subscribe`、sampling、elicitation 等扩展未实现。
 - E132 外部资源/提示词默认从实时接口读取（`GET /mcp-servers/:id/resources|prompts`），读取内容只在网页临时展示，不写入数据库；最近调用历史仅保存摘要且上限 20 条。
 - E133 外部资源模板通过 `resources/templates/list` 读取，仅作为结构提示，不展开模板读取任意资源；提示词参数补全通过 `completion/complete` 代理（`ref/prompt` + 单个 `argument`），不代理资源补全；白名单只匹配名称/URI 字符串，不做内容级检查。
+- E138：每台外部 MCP 服务器新增命名调用预设 `toolPresets`（最多 30 个，参数 ≤64 KiB，名称不区分大小写唯一，工具须通过 `allowedTools`），通过 `GET/POST /mcp-servers/:id/presets` 与 `DELETE /mcp-servers/:id/presets/:pid` 管理并写审计；`POST /mcp-servers/:id/call` 支持可选 `presetId`，命中时只在 `recentCalls` 记录 `preset` 名称（仍不保存参数/结果正文）；导出配置不携带预设（保持对 Claude/Cursor 兼容）；`window.__E130.version` 为 `E138`，已重新打包并推送 GitHub、更新 `v2.1.0` Release 资产。
 - E137：新增 `GET /mcp-servers/export`（导出可被 `POST /mcp-servers/import` 直接回导的 `mcpServers` JSON，含 headers/env 原值，请按敏感文件保管）与 `DELETE /mcp-servers/:id/calls`（清空最近调用，不可恢复）；`/mcp-servers?q=` 新增匹配 `allowedResources`/`allowedPrompts`/`serverInfo.name`；网页面板新增导出配置、测试全部、清空调用、提示词参数补全与嵌套 Schema 摘要，并完成弹层可打断过渡、卡片错峰、状态色条、移动端下拉手势与焦点陷阱；`window.__E130.version` 为 `E137`。
 - E136 为「调用工具」面板增加前端调用辅助：按 `inputSchema` 展示参数说明并生成参数模板、调用前本地校验（必填/类型/枚举/范围/长度，不通过不发请求）、结果文本内容/原始 JSON 切换与复制；不改变任何后端接口、调用语义或数据格式；`window.__E130.version` 为 `E136`。
 - E135 为管理 API 增加只读检索/筛选参数：`GET /mcp-servers?q=&status=`、`GET /mcp-tools?q=&server_id=`、`/mcp-tools/resources|prompts|resource-templates?q=&server_id=` 与新增 `GET /mcp-servers/:id/calls?q=&status=all|ok|failed`；非法 `status` 返回 `400 MCP_FILTER_INVALID`；筛选不改变任何写接口、权限或白名单语义；`window.__E130.version` 为 `E135`。
@@ -132,7 +133,7 @@ node mcp.js --config /path/to/config.json
 
 ## 三、云枢作为 MCP 客户端（接入外部 MCP 工具）
 
-入口：登录后左侧导航 **「MCP 接入」**（E130，E131/E132/E133/E135/E136/E137 功能增强，E134/E137 UI 设计增强）。管理员可见完整功能。
+入口：登录后左侧导航 **「MCP 接入」**（E130，E131/E132/E133/E135/E136/E137/E138 功能增强，E134/E137/E138 UI 设计增强）。管理员可见完整功能。
 
 ### 1. 网页面板
 
@@ -148,6 +149,7 @@ node mcp.js --config /path/to/config.json
 10. E135：外部工具区顶部新增检索工具栏——搜索服务器名、URL、stdio 命令/参数与缓存工具名；5 个带计数的状态胶囊（全部/已连接/连接失败/未测试/已停用）可单独筛选；右侧显示「显示 X / 共 Y 个服务器」；无匹配时显示空态与「清除筛选」；按 `/` 可快速聚焦搜索框，重新打开面板会重置筛选。最近调用面板新增工具名/错误摘要搜索与「全部/成功/失败」筛选，并提供空态清除。
 11. E136：调用工具面板读取工具 `inputSchema` 展示参数说明（字段、类型、必填 ★/可选、描述、默认值、枚举、范围）并生成 JSON 参数模板；打开面板或切换工具时未手动改过参数会自动套用新模板，手动改过会保留并提示，可点「填入模板」覆盖。执行前本地校验 JSON 对象语法、必填、类型、枚举与范围/长度，不通过时显示 `role=alert` 错误且不请求外部服务器。调用结果默认展示提取的文本内容，可切换「原始 JSON」并复制当前视图；无文本结果仅显示原始 JSON。
 12. E137：工具区工具栏新增「导出配置」（下载 `yunshu-mcp-servers.json`，可再导入）与「测试全部」（逐台测试并汇总成功/失败/已停用）；最近调用面板新增「清空调用」；提示词面板新增「补全」（选参数、填当前值、点建议回填参数 JSON）；Schema 面板补充数组 `items` 类型与嵌套对象字段摘要；移动端底部弹层可按住头部下拉跟手关闭/回弹，弹层关闭中不挡背景点击，重开取消旧关闭定时器，Tab 焦点在弹层内循环。
+13. E138：调用面板顶部新增「调用预设」条——下拉选择已保存预设（名称 · 工具）后「应用」可切换工具、参数 JSON 与 Schema；「保存当前…」展开内联名称输入框（本地校验 JSON 对象，空名/非法 JSON/同名/后端错误内联显示）；「删除」二次确认后移除并回退选中剩余首项；服务卡片显示「预设 N」。调用时仅当当前参数与所选预设参数一致才在最近调用记录标注预设名，最近调用表显示预设小标签，服务器/调用搜索可匹配预设名。
 
 ### 2. 支持的外部传输
 
@@ -161,7 +163,7 @@ node mcp.js --config /path/to/config.json
 | `GET /mcp/info` | 服务端端点信息、协议版本、工具清单与 stdio 提示（需登录） |
 | `POST /mcp` | MCP JSON-RPC Streamable HTTP 端点（需令牌/应用密码/会话） |
 | `DELETE /mcp` | 结束会话（返回 204） |
-| `GET /mcp-servers` | 列出已配置的外部 MCP 服务器（管理员；E132 起每项包含 `recentCalls` 最近调用摘要；E135 支持 `?q=` 搜索与 `?status=all\|enabled\|disabled\|connected\|error\|idle` 筛选，非法 status 返回 400 `MCP_FILTER_INVALID`；E137 `q` 还匹配 `allowedResources`/`allowedPrompts`/`serverInfo.name`） |
+| `GET /mcp-servers` | 列出已配置的外部 MCP 服务器（管理员；E132 起每项包含 `recentCalls` 最近调用摘要；E135 支持 `?q=` 搜索与 `?status=all\|enabled\|disabled\|connected\|error\|idle` 筛选，非法 status 返回 400 `MCP_FILTER_INVALID`；E137 `q` 还匹配 `allowedResources`/`allowedPrompts`/`serverInfo.name`；E138 `q` 还匹配预设名称/工具名，每项包含 `toolPresets` 与 `toolPresetCount`） |
 | `GET /mcp-servers/export` | 导出全部外部 MCP 服务器配置为可直接回导的 `mcpServers` JSON（管理员，E137；含 headers/env 原值，审计 `MCP_SERVERS_EXPORT`） |
 | `POST /mcp-servers` | 新增或更新（带 `id`）外部 MCP 服务器（管理员；支持 `allowedTools` 白名单） |
 | `PATCH /mcp-servers/:id` | `{enabled:true|false}` 停用/启用外部 MCP 服务器（管理员，E131） |
@@ -174,8 +176,11 @@ node mcp.js --config /path/to/config.json
 | `GET /mcp-servers/:id/resource-templates` | 实时列出外部 MCP 资源模板 `resources/templates/list`（管理员，E133） |
 | `GET /mcp-servers/:id/prompts` / `POST /mcp-servers/:id/prompts/get` | 列出/获取外部 MCP 提示词（管理员，E131；E133 按 `allowedPrompts` 过滤，获取未授权返回 403 `MCP_PROMPT_NOT_ALLOWED`） |
 | `POST /mcp-servers/:id/completion` | `{name, argument, value}` 代理提示词参数补全 `completion/complete`（管理员，E133；受 `allowedPrompts` 约束） |
-| `POST /mcp-servers/:id/call` | `{tool, arguments}` 调用外部工具（管理员；E132 记录 `recentCalls`，成功/失败/拦截均记录） |
-| `GET /mcp-servers/:id/calls` | 读取最近调用并可选筛选：`?q=` 匹配工具名/错误码/错误摘要，`?status=all\|ok\|failed`（管理员，E135；返回 `calls`/`total`/`matched`/`query`/`status`，非法 status 400，缺失服务器 404） |
+| `POST /mcp-servers/:id/call` | `{tool, arguments, presetId?}` 调用外部工具（管理员；E132 记录 `recentCalls`，成功/失败/拦截均记录；E138 当可选 `presetId` 命中该服务器预设且工具名一致时，在记录中写入 `preset` 名称，仍不保存参数/结果正文） |
+| `GET /mcp-servers/:id/calls` | 读取最近调用并可选筛选：`?q=` 匹配工具名/预设名/错误码/错误摘要，`?status=all\|ok\|failed`（管理员，E135；E138 起 `q` 也匹配 `preset`；返回 `calls`/`total`/`matched`/`query`/`status`，非法 status 400，缺失服务器 404） |
+| `GET /mcp-servers/:id/presets` | 列出该服务器的调用预设并返回服务器视图（管理员，E138；`{ok,presets,count,server}`） |
+| `POST /mcp-servers/:id/presets` | 新建或按 `id` 更新调用预设 `{id?,name,tool,args}`（管理员，E138；名称 1–60 字符、不区分大小写唯一 409 `MCP_PRESET_NAME_TAKEN`；`args` 须 JSON 对象且 ≤64 KiB，非法 400 `MCP_PRESET_INVALID`；工具不在 `allowedTools` 403 `MCP_TOOL_NOT_ALLOWED`；超过 30 个 409 `MCP_PRESET_LIMIT`；更新不存在 404 `MCP_PRESET_NOT_FOUND`；审计 `MCP_PRESET_SAVE`） |
+| `DELETE /mcp-servers/:id/presets/:pid` | 删除调用预设（管理员，E138；审计 `MCP_PRESET_DELETE`，返回 `{ok,deleted,presets,count,server}`，不存在 404 `MCP_PRESET_NOT_FOUND`） |
 | `GET /mcp-tools` | 聚合所有启用服务器中白名单允许的工具清单（管理员；E135 支持 `?q=` 按工具名/描述过滤与 `?server_id=` 限定服务器，返回 `unfilteredTools`/`query`/`serverId`） |
 | `GET /mcp-tools/resources` / `GET /mcp-tools/prompts` | 聚合所有启用服务器的资源/提示词（可用 `?server_id=` 过滤，管理员，E131；E133 应用资源/提示词白名单并返回 `blocked`；E135 支持 `?q=` 按名称/URI/描述/参数名过滤并返回 `unfilteredResources`/`unfilteredPrompts`，白名单先于检索） |
 | `GET /mcp-tools/resource-templates` | 聚合所有启用服务器的资源模板（可用 `?server_id=` 过滤，管理员，E133；E135 支持 `?q=` 按模板 URI/名称/描述过滤并返回 `unfilteredResourceTemplates`） |
@@ -192,7 +197,9 @@ node mcp.js --config /path/to/config.json
 - **资源模板为空**：外部服务器未实现 `resources/templates/list`（或未声明 `resources` 能力）时模板列表为空，不影响资源本身；资源读取返回 `403 MCP_RESOURCE_NOT_ALLOWED` / 提示词返回 `403 MCP_PROMPT_NOT_ALLOWED` 时表示被本地白名单拦截，而非上游错误。
 - **面板里找不到某台服务器或某条调用**：确认搜索框已清空、状态胶囊切回「全部」；`/` 可快速聚焦服务器搜索框；重新打开面板也会重置筛选。状态筛选按本地缓存的最近测试结果划分（未测试/已连接/连接失败/已停用）。
 - **测试全部/导出配置在哪**：位于「外部工具」区工具栏。测试全部会逐台重新连接，耗时取决于服务器数量与超时；执行期间单台测试与导出按钮暂时禁用。导出文件包含请求头/环境变量原值，请勿随意分享。
-- **调用历史清空后能否恢复**：不能，`DELETE /mcp-servers/:id/calls` 直接清空该服务器 `recentCalls`；服务器配置与工具缓存不受影响。
+- **调用历史清空后能否恢复**：不能，`DELETE /mcp-servers/:id/calls` 直接清空该服务器 `recentCalls`；服务器配置、工具缓存与调用预设不受影响。
+- **调用预设保存失败**：检查名称是否为空/超过 60 字符/与已有预设同名（不区分大小写）、参数是否为合法 JSON 对象且不超过 64 KiB、工具是否在「允许调用的工具」白名单内、该服务器预设是否已达 30 个上限；错误会内联显示在保存框下方。
+- **调用预设会保存/导出到哪里**：预设保存在 `data/db.json` 对应服务器记录的 `toolPresets` 中（参数可能含令牌/路径等敏感值，请保护备份）；E137「导出配置」只导出 `mcpServers` 连接配置，不含预设，导入新服务器也不会带入预设。删除服务器会一并移除其预设。
 - **调用按钮没有反应并出现参数校验提示**：E136 会在本地先按工具的 `inputSchema` 校验必填、类型、枚举与范围/长度，请按提示修正；「填入模板」可以恢复由 Schema 生成的示例。校验仅在前端辅助，不会改变服务端转发给外部 MCP 的参数。
 - **管理工具调用返回 403**：使用了应用专用密码或普通成员会话；改用管理员访问令牌或管理员会话。
 - **写入超限**：单次写入 ≤ 16 MiB；大文件使用网页/REST 分片上传。
@@ -211,6 +218,8 @@ node mcp.js --config /path/to/config.json
 - `python3 tests/e134-mcp-ui-check.py`（E134）：Playwright 8/8 组，覆盖设计 Token（按压、hover 媒体查询、reduced-motion、focus-visible、无 transition:all）、品牌头与粘性分区跳转/键盘顺序、可见标签表单与卡片统计、检查面板、调用与最近调用、reduced-motion 上下文、390×844 移动端、0 console/page error；截图输出到 `.tasks/e134-mcp/`。
 - `python3 tests/e135-mcp-search-check.py`（E135）：6/6 组，覆盖服务器 `q`/`status` 筛选与非法 status 400、聚合工具/资源/提示词/模板 `q` 过滤与 `unfiltered*` 计数、白名单先于检索不泄露、最近调用 `q`/`status` 与 404/400、错误令牌 401。
 - `python3 tests/e135-mcp-ui-check.py`（E135）：Playwright 7/7 组，覆盖工具栏/5 个计数胶囊/role=status、实时搜索与焦点保留、状态互斥与空态清除、`/` 快捷键与重开重置、最近调用筛选/搜索、390×844 移动端无溢出、0 console/page error；截图输出到 `.tasks/e135-mcp/`。
+- `python3 tests/e138-mcp-presets-check.py`（E138）：6/6 组，覆盖权限与校验（401/403/404、非法名/args、白名单外工具 403）、CRUD（规范化/同名 409/按 id 更新保留 createdAt）、停用/编辑保留与写盘持久化、导出不含预设与再导入为空、服务器/调用历史 `q` 搜索预设、`presetId` 写入历史 `preset` 标签、删除/重复删除/缺服务器 404 与 30 个上限。
+- `python3 tests/e138-mcp-ui-check.py`（E138）：Playwright 9/9 组，覆盖样式/脚本 token、卡片预设计数与首开预设条、保存当前（自动聚焦/空名/非法 JSON/保存成功/同名内联错误/取消）、应用预设与 Schema/参数切换、调用历史预设 chip/搜索、手动改参数不再标注、白名单拦截、删除确认与回退、390×844 移动端触控与保存框单列、reduced-motion、0 console/page error；截图输出到 `.tasks/e138-mcp/`。
 - `python3 tests/e137-mcp-export-check.py`（E137）：5/5 组，覆盖扩展搜索字段（工具名/资源 URI/提示词名）、清空调用（清空/再次为 0/404/401）、导出结构与 401、改名再导入完整还原与重复导入跳过。
 - `python3 tests/e137-mcp-ui-check.py`（E137）：Playwright 14/14 组，覆盖弹层状态类/错峰/重开取消旧定时器、焦点陷阱、表单草稿与滚动保持、提示词补全、嵌套 Schema 与大结果全文、清空调用、测试全部汇总、导出下载、重开重置、reduced-motion、390×844 移动端与拖拽回弹/关闭、0 console/page error；截图输出到 `.tasks/e137-mcp/`。
 - `python3 tests/e136-mcp-ui-check.py`（E136）：Playwright 8/8 组，覆盖 Schema 字段/必填/描述/枚举/默认、自动模板与填入模板、JSON 语法/必填/类型/枚举/最大值拦截且不请求上游、合法调用文本视图、复制文本/原始 JSON 与切回、切换工具保留手动参数/无 Schema 回退/isError 失败、390×844 移动端无溢出与 34px 触控高度、0 console/page error；截图输出到 `.tasks/e136-mcp/`。

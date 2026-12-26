@@ -103,7 +103,7 @@ def main():
             page.wait_for_function('() => window.YUNSHU_ME || window.E10', timeout=20000)
             page.wait_for_selector('#e130McpNav', timeout=20000); page.click('#e130McpNav')
             page.wait_for_selector('#e130Mcp:not([hidden])', timeout=8000)
-            page.wait_for_function("() => window.__E130 && ['E136','E137'].includes(window.__E130.version) && window.__E130.state().servers.length === 1 && !window.__E130.state().loading", timeout=15000)
+            page.wait_for_function("() => window.__E130 && ['E136','E137','E138'].includes(window.__E130.version) && window.__E130.state().servers.length === 1 && !window.__E130.state().loading", timeout=15000)
             page.click('[data-e134jump="e130ClientBox"]'); time.sleep(0.2)
             page.click(f'article[data-e130server="{sid}"] [data-e130callopen]')
             page.wait_for_selector('#e130CallBox', timeout=5000)

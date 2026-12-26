@@ -122,7 +122,7 @@ def main():
             page.wait_for_selector('#e130McpNav', timeout=20000)
             page.click('#e130McpNav')
             page.wait_for_selector('#e130Mcp:not([hidden])', timeout=8000)
-            page.wait_for_function("() => window.__E130 && window.__E130.version === 'E137' && window.__E130.state().servers.length === 4 && !window.__E130.state().loading", timeout=15000)
+            page.wait_for_function("() => window.__E130 && ['E137','E138'].includes(window.__E130.version) && window.__E130.state().servers.length === 4 && !window.__E130.state().loading", timeout=15000)
 
             def st():
                 return page.evaluate("() => window.__E130.state()")

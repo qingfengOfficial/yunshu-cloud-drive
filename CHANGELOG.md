@@ -1,8 +1,20 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E137 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E138 维护）
 
-> 本文件合并 E20 至 E137 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E138 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E138 · MCP 调用预设：命名参数模板、历史预设标注与搜索（2026-12-26）
+
+> 属于 **v2.1.0 星桥版** 的维护增强（功能基线仍为 E130，RELEASE 元数据不变）。新增 3 个管理员接口、每台服务器持久化的 `toolPresets` 与前端样式/脚本；测试为项目自测，**不是第三方安全审计**。本轮已重新打包并推送 GitHub、更新 `v2.1.0` Release 资产（新源码包见 `docs/releases/README.md`）。
+
+- **调用预设数据与接口：** 每台外部 MCP 服务器新增 `toolPresets: [{id,name,tool,args,createdAt,updatedAt}]`（每台最多 30 个，参数 ≤ 64 KiB），写入 `data/db.json` 原服务器记录；`mcpServerView` 返回 `toolPresets` 与 `toolPresetCount`。新增 `GET /mcp-servers/:id/presets`、`POST /mcp-servers/:id/presets`（`{id?,name,tool,args}` 新建或按 id 更新）与 `DELETE /mcp-servers/:id/presets/:pid`（管理员；未认证 401、普通成员 403、缺失服务器 404 `MCP_SERVER_NOT_FOUND`、缺失预设 404 `MCP_PRESET_NOT_FOUND`）。校验：名称去控制字符/合并空白/≤60 字符、不区分大小写唯一（重名 409 `MCP_PRESET_NAME_TAKEN`）、参数必须是 JSON 对象且序列化 ≤64 KiB（非法 400 `MCP_PRESET_INVALID`）、工具必须通过该服务器 `allowedTools` 白名单（否则 403 `MCP_TOOL_NOT_ALLOWED`）、超过 30 个 409 `MCP_PRESET_LIMIT`；写审计 `MCP_PRESET_SAVE` / `MCP_PRESET_DELETE`。编辑/停用/启用服务器保留预设；删除服务器随之移除；导出配置（E137）不携带预设，保持 `mcpServers` 对 Claude/Cursor 的兼容性。
+- **搜索与调用历史：** `GET /mcp-servers?q=` 搜索范围加入预设名称与工具名；`POST /mcp-servers/:id/call` 支持可选 `presetId`，仅当命中该服务器预设且工具名一致时，在 `recentCalls` 记录 `preset` 名称（仍不保存参数与结果正文）；`GET /mcp-servers/:id/calls?q=` 可匹配预设名；清空调用历史保留预设。
+- **面板调用预设条：** 「MCP 接入」调用面板顶部新增「调用预设」条：`<select>`（名称 · 工具）＋「应用」/「保存当前…」/「删除」；无预设时显示说明；服务卡片统计胶囊显示「预设 N」。保存当前展开内联名称输入框（自动聚焦，maxlength 60），提交前本地按 JSON 对象校验参数，空名/JSON 语法/同名/后端错误在 `#e138PresetErr`（`role=alert`）内联显示并保留表单；成功后刷新服务器视图、选中新预设并关闭保存框。应用预设切换工具、参数 JSON 与 Schema 面板，清空旧校验/结果并重渲染；预设工具不在当前允许列表时拒绝并提示、不切换工具。删除使用 `window.confirm` 二次确认，成功后自动回退选中剩余首项。调用时仅当当前参数与所选预设深比较（键排序后 JSON 相等）一致才携带 `presetId`，手动改参后不再标注预设；最近调用表在错误/代码前显示预设小标签。
+- **样式与降级：** `index.html` 新增 `<style id="e138-mcp-style">`（未新增 `<script>`，仍 53 段内联脚本）：纸签式预设条与保存框、`@starting-style` 保存框淡入、按钮 0.97 按压、`:focus-visible`、hover 仅精细指针；≤640px 预设条换行、下拉 36px、按钮 34px、保存框单列且输入/按钮 36px；`prefers-reduced-motion`、`prefers-reduced-transparency`、`prefers-contrast: more`、`:root[data-anim="off"]` 全覆盖，新增样式无 `transition: all`、无 `will-change`。
+- **版本与兼容：** `window.__E130.version` 更新为 `E138`，页脚更新为 E138；新增 `__E130.savePreset / applyPreset / deletePreset` 调试入口，`state()` 暴露 `toolPresets`/`toolPresetCount`、调用预设态与 `recentCalls[].preset`；E131–E137 UI 版本断言放宽接受 `E138`，原测试其余契约不变。
+- **测试：** 新增 `tests/e138-mcp-presets-check.py` 6/6（权限与校验、CRUD 与同名 409、保留/持久化/导出不含预设、搜索与调用历史预设标注、删除与 30 个上限）与 `tests/e138-mcp-ui-check.py` 9/9（令牌、预设条首开、保存/空名/非法 JSON/同名/取消、应用与历史/搜索、白名单拦截、删除确认与回退、桌面与 390×844 移动端、reduced-motion、0 console/page error）；回归 E130–E137 全部 API/UI 测试通过。均为项目自测，不是第三方安全审计。
+- **边界：** 预设参数可能包含敏感值（如令牌、路径），保存在 `data/db.json`，请按敏感数据保护备份，且**不会**随导出配置导出；预设只用于网页面板复用参数，不改变服务端白名单/停用/调用校验；本轮已重新打包并发布，E88 打包一致性校验在打包后通过。
 
 ## E137 · MCP 收尾版：配置导出、全部测试、调用清空、提示词补全与动效/交互打磨（2026-12-26）
 

@@ -8,7 +8,7 @@
 
 - **账户空间版**：必须登录；管理员 / 成员独立空间、配额、角色权限、回收站、分享、WebDAV 2.0、审批、通知、审计与安全中心。
 - **公共投递版**：匿名上传 / 下载的公共空间；不开放后台、导出、WebDAV、账户模块与远程下载。
-- **零依赖**：只需要 Node.js ≥ 18，不需要数据库、Redis 或 npm install；前端单文件 `index.html`（52 段内联脚本）与官网单文件 `landing.html`。
+- **零依赖**：只需要 Node.js ≥ 18，不需要数据库、Redis 或 npm install；前端单文件 `index.html`（53 段内联脚本）与官网单文件 `landing.html`。
 - **一键运行**：`start-account.sh` / `start-public.sh` / `start-both.sh` 启动双版本，`ensure-up.sh` 健康检查并恢复服务。
 - **官网宣传页**：两版公开托管单文件 `landing.html`，支持中英文切换、桌面与手机适配、打印级纸本档案美学与零外链。
 
@@ -110,6 +110,7 @@ bash ensure-up.sh
 - E96 文档可信度纠偏（版本叙事、自测边界、非第三方审计声明，**5/5**）；E97 仓库改名保留旧链接重定向；E98 治理与安全加固：公开 CI（语法检查 + 副本一致性 + 启动/登录/上传冒烟）、安全专项自测（WebDAV/分享提取码/Passkey/远程下载 SSRF 与 DNS 重绑定/上传路径穿越）、远程下载连接阶段固定 DNS 校验结果、Passkey 配置来源白名单后不再信任请求头推导来源；评估见 [`docs/REFACTOR_ASSESSMENT.md`](docs/REFACTOR_ASSESSMENT.md)。
 - E99 安全增强（项目自测 **48/48**）：TOTP 登录验证码防重放（持久化已用时间步，同一步长重放返回 `TOTP_REPLAY`）；邮箱换绑、禁用 TOTP 的密码复核与保险箱改主密码失败限速；API 响应默认 `Cache-Control: no-store`；文件元数据同步不能改写 `quarantine` 等只读字段或已有内容文件的 `size`（防止绕过配额/解除隔离）；WebDAV 新建文件 ID 改用密码学随机数。均为项目自测，不是第三方安全审计。
 - E100 全面检查增强（项目自测 **44/44**，E52 浏览器验收 **9/9**）：修复公共投递版 `pub()` 失效导致误注入审批/回收站导航并请求账户接口（E52 公共版 console 0 错误）；写操作不再接受 `?token=`（全局仅 GET/HEAD/OPTIONS，WebDAV 另含 PROPFIND，前端导入改用 Authorization 头）；隔离文件拒绝在线编辑、上传会话/分片/合并、秒传 dedup、WebDAV PUT/COPY/MOVE 覆盖并统一返回 `409 FILE_QUARANTINED`；补充只读/读写 API 令牌作用域回归。均为项目自测，不是第三方安全审计。
+- E138 MCP 调用预设（v2.1.0 星桥版维护，项目自测 **6/6 组 + 9/9 组**）：每台外部 MCP 服务器可保存最多 30 个命名调用预设（工具 + JSON 参数），新增 `GET/POST /mcp-servers/:id/presets` 与 `DELETE /mcp-servers/:id/presets/:pid`（管理员；名称规范化/≤60 字符/不区分大小写唯一、参数须 JSON 对象且 ≤64 KiB、工具须通过 `allowedTools`、写审计 `MCP_PRESET_SAVE`/`MCP_PRESET_DELETE`；编辑/停用服务器保留预设，导出配置不含预设）；`POST /mcp-servers/:id/call` 支持可选 `presetId`，命中时在 `recentCalls` 标注 `preset` 名称（仅名称不记录参数，人工改参数后不标注），调用历史与服务器 `q` 搜索可匹配预设名。「MCP 接入」调用面板新增「调用预设」条（下拉 + 应用/保存当前/删除）：保存当前内联名称输入、本地 JSON 校验、空名/同名/后端错误内联显示；应用切换工具/参数/Schema 并清空旧结果，工具不在允许列表时拒绝并提示；删除需 `window.confirm` 且回退选中首项；服务卡片显示「预设 N」。新增 `<style id="e138-mcp-style">`：纸签式预设条、0.97 按压、`@starting-style` 保存框淡入、focus-visible、hover 仅精细指针、≤640px 换行与 34/36px 触控、保存框单列、reduced-motion/透明度/高对比/`data-anim=off` 全覆盖，无 `transition: all`/`will-change`。新增 `tests/e138-mcp-presets-check.py` 6/6 与 `tests/e138-mcp-ui-check.py` 9/9（桌面/390×844 截图、0 console/page error）；E131–E137 UI 版本断言接受 E138；`window.__E130.version` 为 `E138`，未新增内联脚本（仍 53 段）。已重新打包并推送 GitHub、更新 `v2.1.0` Release 资产（见 `docs/releases/`）；均为项目自测，不是第三方安全审计。
 - E137 MCP 收尾版（v2.1.0 星桥版维护，项目自测 **5/5 组 + 14/14 组**）：新增 `GET /mcp-servers/export`（管理员，导出可被 `/mcp-servers/import` 直接回导的 `mcpServers` JSON，含请求头/环境变量，审计 `MCP_SERVERS_EXPORT`）与 `DELETE /mcp-servers/:id/calls`（清空最近调用，审计 `MCP_CALLS_CLEAR`），`GET /mcp-servers?q=` 搜索扩展匹配资源/提示词白名单与 `serverInfo.name`；面板新增「导出配置」下载 `yunshu-mcp-servers.json`、「测试全部」逐台测试并汇总成功/失败/已停用、「清空调用」二次确认、提示词参数补全（选参数/填当前值/建议 chips 回填参数 JSON），Schema 面板补数组 `items` 类型与嵌套对象字段摘要。UI/动效：弹层改可打断 CSS transition（240ms `cubic-bezier(.23,1,.32,1)`、关闭中穿透、重开取消旧定时器）、卡片 0–120ms 错峰入场、状态色条、0.97 按压、移动底部弹层头部 1:1 下拉（速度/距离关闭、scrim 联动、回弹）、Tab 焦点陷阱与移动端 34px 触控高度；修复重渲染丢表单草稿/滚动位置、失效检查状态残留、复制前截断与 landing 英文 meta description 翻译等问题，更新 E83/E85/E86/E124–E126 测试的内联脚本数断言（52→53，E130 遗留）并完成全量 97 个测试脚本本机回归；新增 `tests/e137-mcp-export-check.py` 5/5、`tests/e137-mcp-ui-check.py` 14/14，附 `animation-plans/004-mcp-panel-motion-and-gestures.md`；均为项目自测，不是第三方安全审计。
 - E136 MCP 工具调用辅助（v2.1.0 星桥版维护，项目自测 **8/8 组**）：调用工具面板按工具 `inputSchema` 展示参数说明（字段名、类型、必填 ★/可选标记、描述、默认值、枚举值、数值范围，独立滚动区）并自动生成 JSON 参数模板（默认值优先、枚举取首项、数值取 0 或最小值、布尔 false、数组 []、嵌套对象递归）；打开调用面板或切换工具时，若参数未被手动修改则自动套用新工具模板，手动修改过的参数会保留并提示，也可点「填入模板」随时覆盖（聚焦参数框）。调用前本地校验：JSON 对象语法、必填字段、类型（string/number/integer/boolean/array/object/null）、enum、minimum/maximum、minLength/maxLength；不通过时显示 `role=alert` 错误列表且不请求上游，继续输入时清除旧校验错误（JSON 语法错误仍写在 `state().call.error` 以兼容旧测试）。调用结果默认提取 MCP `content[type=text]` 文本并按行合并展示，可切换「原始 JSON」并复制当前视图内容（Clipboard API + 兜底，显示「已复制」）；无文本内容时仅展示原始 JSON，isError 结果显示失败胶囊与错误文本。新增 `tests/e136-mcp-ui-check.py` 8/8（Schema 面板/自动模板、模板按钮、5 类校验拦截、内容视图、复制与原始 JSON、切换工具保留手动参数/无 Schema 回退/isError 失败、390×844 无溢出与 34px 触控高度、0 console/page error）；E131～E135 UI 版本断言接受 E136；回归 E130 6/6、E131 5/5、E132 6/6、E133 6/6、E134 8/8、E135 7/7、E135 API 6/6、E130 API 10/10、E96 5/5、E88 4/4。仅前端样式/脚本与测试变更，无后端接口/数据格式变化；`window.__E130.version` 更新为 `E136`；均为项目自测，不是第三方安全审计。
 - E135 MCP 检索与筛选（v2.1.0 星桥版维护，项目自测 **6/6 组 + 7/7 组**）：管理 API 新增向后兼容的检索筛选——`GET /mcp-servers?q=&status=all|enabled|disabled|connected|error|idle`（`q` 匹配名称/传输/URL/命令/参数/最近错误/缓存工具名/白名单工具），`GET /mcp-tools?q=&server_id=` 与 `/mcp-tools/resources|prompts|resource-templates?q=&server_id=` 按名称/描述/URI/模板/参数名过滤并返回 `unfiltered*` 原始计数（白名单先于检索，不泄露被拦项），新增 `GET /mcp-servers/:id/calls?q=&status=all|ok|failed`；非法 `status` 返回 400 `MCP_FILTER_INVALID`，缺失服务器 404。「MCP 接入」面板新增服务器搜索框（支持 `/` 快捷键聚焦）、5 个带计数的状态筛选胶囊（全部/已连接/连接失败/未测试/已停用、`aria-pressed`、`role=status` 计数）、无结果空态与一键清除；最近调用面板新增工具/错误摘要搜索与全部/成功/失败筛选；重渲染保留输入焦点与滚动位置，移动端 390×844 工具栏换行不溢出，隐藏原生搜索清除按钮避免双 ×。新增 `tests/e135-mcp-search-check.py` 6/6 与 `tests/e135-mcp-ui-check.py` 7/7（1440×900 与 390×844 截图、0 console/page error）；旧 E131～E134 UI 版本断言接受 E135；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E132 4/4 + 6/6、E133 5/5 + 6/6、E134 8/8、E96 5/5、E88 4/4。仅新增只读查询参数与只读端点，不改存储格式、权限、白名单语义或 MCP 工具集；`window.__E130.version` 更新为 `E135`；均为项目自测，不是第三方安全审计。
@@ -150,7 +151,7 @@ bash ensure-up.sh
 - E78 传输内核与 WebDAV 2.0：**13/13**；E75 远程下载：**8/8**；E62 日志：**4/4**；E56 官网托管：**12/12**；E57 官网动效：**6/6**。
 - E87 文档与官网同步：**4/4**（README 本地链接/展示图全部可达、官网中英文切换、手机 390×844 与公共版边界、reduced-motion）。
 - E88 v2.0.0 最终版：**4/4**（`/health` release 元数据、最终版官网标识与 FAQ、发布说明 PDF 与源码包逐文件哈希对版）；回归 E87 **4/4**、E56 **12/12**、E57 **6/6**。
-- `index.html` 52 段内联脚本 `new Function` 编译 0 错误；`node --check server.js` 通过；`node tools/e42-data-guard.js verify ./data` 返回 `issues: []`。
+- `index.html` 53 段内联脚本 `new Function` 编译 0 错误；`node --check server.js` 通过；`node tools/e42-data-guard.js verify ./data` 返回 `issues: []`。
 
 ## 边界
 
@@ -172,7 +173,7 @@ bash ensure-up.sh
 - [双版本部署说明](README-双版本.md)
 - [最终版发布说明（PDF）](docs/云枢网盘-v2.0.0-最终版发布说明.pdf)
 - [v2.0.0 发布说明](docs/RELEASE_v2.0.0.md)
-- [更新日志（E20–E137）](CHANGELOG.md)
+- [更新日志（E20–E138）](CHANGELOG.md)
 - [安全策略与漏洞披露](SECURITY.md)
 - [贡献指南](CONTRIBUTING.md)
 - [结构治理评估（E98）](docs/REFACTOR_ASSESSMENT.md)
