@@ -29746,6 +29746,54 @@ html.e125-view-up::view-transition-new(ledger-list){ animation: e125VtInUp 220ms
 .e134-addbtn{ height:28px; min-height:28px; font-size:11.5px; }
 @media (max-width:640px){ .e134-sectionhead{ flex-wrap:wrap; gap:8px; } .e134-sectiontools{ width:100%; justify-content:space-between; } .e134-addbtn{ min-height:32px; height:32px; } }
 </style>
+<style id="e135-mcp-style">
+.e135-toolbar{ display:flex; flex-direction:column; gap:9px; padding:11px 12px; border:1px solid var(--rule); border-radius:12px; background:var(--paper-2); }
+.e135-searchrow{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.e135-search{ position:relative; flex:1 1 260px; min-width:0; display:flex; align-items:center; }
+.e135-search > .e134-ico{ position:absolute; left:10px; color:var(--ink-3); pointer-events:none; }
+.e135-search input{ width:100%; height:36px; padding:0 34px 0 32px; border:1px solid var(--rule); border-radius:9px; background:var(--paper); color:var(--ink); font:inherit; font-size:13px; transition:border-color 160ms ease, box-shadow 160ms ease; }
+.e135-search input::placeholder{ color:var(--ink-3); }
+.e135-search input::-webkit-search-cancel-button,.e135-search input::-webkit-search-decoration{ -webkit-appearance:none; appearance:none; display:none; }
+.e135-search input::-ms-clear{ display:none; width:0; height:0; }
+.e135-search input:focus{ outline:none; border-color:var(--seal); box-shadow:0 0 0 3px color-mix(in oklab, var(--seal) 16%, transparent); }
+.e135-search .e135-clear{ position:absolute; right:5px; width:26px; height:26px; min-height:26px; padding:0; border:none; border-radius:7px; display:grid; place-items:center; color:var(--ink-3); background:transparent; cursor:pointer; transition:background-color 140ms ease, color 140ms ease; }
+.e135-search .e135-clear:hover{ background:var(--paper-3); color:var(--ink); }
+.e135-filters{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.e135-fbtn{ display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 10px; border:1px solid var(--rule); border-radius:999px; background:var(--paper); color:var(--ink-2); font:inherit; font-size:12px; cursor:pointer; transition:background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms cubic-bezier(.23,1,.32,1); }
+.e135-fbtn em{ font-style:normal; font-variant-numeric:tabular-nums; font-size:11px; color:var(--ink-3); }
+.e135-fbtn.on{ background:var(--ink); border-color:var(--ink); color:var(--paper); }
+.e135-fbtn.on em{ color:color-mix(in oklab, var(--paper) 70%, transparent); }
+.e135-fbtn:active{ transform:scale(.97); }
+.e135-fbtn:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.e135-count{ margin-left:auto; font-size:12px; color:var(--ink-3); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.e135-empty{ display:flex; flex-direction:column; align-items:center; gap:8px; padding:22px 14px; border:1px dashed var(--rule-2); border-radius:12px; text-align:center; color:var(--ink-3); font-size:13px; background:var(--paper-2); }
+.e135-empty b{ color:var(--ink-2); font-size:13.5px; }
+.e135-empty button{ height:32px; padding:0 12px; border:1px solid var(--rule); border-radius:8px; background:var(--paper); color:var(--ink); font:inherit; font-size:12px; cursor:pointer; transition:background-color 150ms ease, transform 150ms cubic-bezier(.23,1,.32,1); }
+.e135-empty button:active{ transform:scale(.97); }
+.e135-callbar{ display:flex; flex-direction:column; gap:8px; margin:8px 0 10px; padding:9px 10px; border:1px solid var(--rule); border-radius:10px; background:var(--paper-2); }
+.e135-callbar .e135-search{ flex:1 1 100%; }
+.e135-callbar .e135-count{ margin-left:0; }
+.e135-noresult td{ text-align:center; color:var(--ink-3); padding:14px 8px; }
+.e135-kbd{ display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; border:1px solid var(--rule); border-bottom-width:2px; border-radius:5px; font-size:10px; color:var(--ink-3); background:var(--paper); }
+@media (max-width:640px){
+  .e135-toolbar{ padding:9px 10px; gap:8px; }
+  .e135-search input{ height:38px; font-size:13px; }
+  .e135-fbtn{ height:32px; padding:0 9px; }
+  .e135-count{ margin-left:0; flex:1 1 100%; }
+  .e135-callbar{ padding:8px; }
+  .e135-search .e135-clear{ width:30px; height:30px; }
+}
+@media (hover:hover) and (pointer:fine){
+  .e135-fbtn:hover{ border-color:var(--rule-2); color:var(--ink); }
+  .e135-fbtn.on:hover{ background:var(--ink-2); border-color:var(--ink-2); color:var(--paper); }
+  .e135-empty button:hover{ background:var(--paper-3); }
+}
+@media (prefers-reduced-motion: reduce){
+  .e135-search input,.e135-fbtn,.e135-empty button,.e135-search .e135-clear{ transition:none; }
+  .e135-fbtn:active,.e135-empty button:active{ transform:none; }
+}
+:root[data-anim="off"] .e135-search input,:root[data-anim="off"] .e135-fbtn,:root[data-anim="off"] .e135-empty button{ transition:none; }
+</style>
 <script id="e130-mcp-script">
 (function(){
 'use strict';
@@ -29793,7 +29841,16 @@ const T = {
   loadRes:['正在读取资源清单…','Loading resources…'], loadPrompts:['正在读取提示词清单…','Loading prompts…'], resEmpty:['服务器没有暴露资源','No resources exposed'], promptEmpty:['服务器没有暴露提示词','No prompts exposed'],
   readRes:['读取','Read'], readResBusy:['读取中…','Reading…'], promptArgs:['提示词参数 JSON','Prompt arguments JSON'], getPrompt:['获取提示词','Get prompt'], getPromptBusy:['获取中…','Fetching…'],
   resResult:['资源内容','Resource content'], promptResult:['提示词消息','Prompt messages'], promptArgsBad:['提示词参数必须是 JSON 对象','Prompt arguments must be a JSON object'], promptArgsParse:['提示词参数 JSON 解析失败：@0','Invalid prompt arguments JSON: @0'],
-  foot:['E134 · 云枢 MCP 服务端 + 外部工具/资源/提示词接入','E134 · Yunshu MCP server + external tools/resources/prompts'],
+  foot:['E135 · 云枢 MCP 服务端 + 外部工具/资源/提示词接入','E135 · Yunshu MCP server + external tools/resources/prompts'],
+  serverSearchPh:['搜索服务器名、地址或工具…','Search server name, URL or tool…'], serverSearchLabel:['搜索外部 MCP 服务器','Search external MCP servers'],
+  statusFilterLabel:['按连接状态筛选','Filter by connection status'],
+  fAll:['全部','All'], fConnected:['已连接','Connected'], fError:['连接失败','Failed'], fDisabled:['已停用','Disabled'], fIdle:['未测试','Not tested'],
+  serversShown:['显示 @0 / 共 @1 个服务器','Showing @0 of @1 servers'], noServerMatch:['没有匹配的服务器','No matching servers'], noServerMatchHint:['换个关键词，或切回「全部」查看其他服务器。','Try another keyword or switch back to All.'], clearFilter:['清除筛选','Clear filters'],
+  searchKbd:['按 / 聚焦搜索','Press / to search'],
+  callsSearchPh:['搜索工具名或错误摘要…','Search tool name or error summary…'], callsSearchLabel:['搜索最近调用','Search recent calls'],
+  callFilterAll:['全部','All'], callFilterOk:['成功','OK'], callFilterFailed:['失败','Failed'],
+  callsShown:['显示 @0 / 共 @1 条调用','Showing @0 of @1 calls'], noCallMatch:['没有匹配的调用记录','No matching calls'],
+  clearCallFilter:['清除调用筛选','Clear call filters'],
 };
 function t(k){ const v=T[k]; if(!v) return k; let s=isEn()?v[1]:v[0]; for(let i=1;i<arguments.length;i++) s=s.split('@'+(i-1)).join(String(arguments[i]==null?'':arguments[i])); return s; }
 function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -29815,6 +29872,8 @@ const ICONS = {
   chevron:'<path d="M9 6l6 6-6 6"/>',
   import:'<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>',
   list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  xmark:'<path d="M7 7l10 10M17 7 7 17"/>',
 };
 function ico(name){ const p=ICONS[name]||''; return '<svg class="e134-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'; }
 function toastSafe(m){ try{ if (typeof toast==='function') toast(m); }catch(_){} }
@@ -29829,7 +29888,7 @@ async function call(path, opt={}){
   return d;
 }
 function getToken(){ try{ if (typeof E10!=='undefined' && E10.token) return E10.token; }catch(_){} return ''; }
-const S = { open:false, loading:false, error:'', info:null, servers:[], testing:'', notice:'', noticeKind:'', formErr:'', importErr:'', call:null, editing:'', inspect:null, jump:'e130ServerBox' };
+const S = { open:false, loading:false, error:'', info:null, servers:[], testing:'', notice:'', noticeKind:'', formErr:'', importErr:'', call:null, editing:'', inspect:null, jump:'e130ServerBox', serverQuery:'', serverStatus:'all', callQuery:'', callStatus:'all' };
 let modal=null, lastFocus=null;
 
 function ensure(){
@@ -29855,7 +29914,15 @@ function ensure(){
       if (cur!==S.jump){ S.jump=cur; bodyEl.querySelectorAll('.e134-jump').forEach(b=>{ const on=b.dataset.e134jump===cur; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); }); }
     });
   }, {passive:true});
-  document.addEventListener('keydown', e=>{ if (S.open && e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); close(); } });
+  document.addEventListener('keydown', e=>{
+    if (!S.open) return;
+    if (e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key==='/' && !e.ctrlKey && !e.metaKey && !e.altKey){
+      const tg=e.target||{}; const tag=String(tg.tagName||'').toLowerCase();
+      if (tag==='input' || tag==='textarea' || tag==='select' || tg.isContentEditable) return;
+      const inp=modal.querySelector('#e135ServerSearch'); if (inp){ e.preventDefault(); inp.focus(); try{ inp.select(); }catch(_){} }
+    }
+  });
 }
 function copyText(text){
   const done = ok => { if (ok){ S.notice=t('copyOk'); S.noticeKind='ok'; render(); toastSafe(t('copyOk')); } else { S.notice=t('copyFail'); S.noticeKind='err'; render(); } };
@@ -29875,6 +29942,39 @@ function jumpBar(){
   const jb=(id,icon,label,count)=>'<button type="button" class="e134-jump'+(active===id?' on':'')+'" data-e134jump="'+id+'" aria-pressed="'+(active===id?'true':'false')+'">'+ico(icon)+'<span>'+esc(label)+'</span><em>'+esc(count)+'</em></button>';
   return '<nav class="e134-jumpbar" aria-label="'+esc(t('jumpNav'))+'"><div class="e134-jumps">'+jb('e130ServerBox','server',t('jumpServer'),toolN)+jb('e130ClientBox','bridge',t('jumpClient'),list.length)+'</div>' +
     '<div class="e134-jumpmeta"><span class="e134-pill'+(ok?' ok':'')+'">'+esc(t('connectedN', ok))+'</span>'+(off?'<span class="e134-pill">'+esc(t('disabledN', off))+'</span>':'')+'</div></nav>';
+}
+function serverStatusKey(rec){
+  if (rec.enabled===false) return 'disabled';
+  if (rec.lastStatus==='ok') return 'connected';
+  if (rec.lastStatus==='error') return 'error';
+  return 'idle';
+}
+function serverMatches(rec){
+  const st=S.serverStatus||'all'; if (st!=='all' && serverStatusKey(rec)!==st) return false;
+  const q=String(S.serverQuery||'').trim().toLowerCase(); if (!q) return true;
+  const meta=rec.transport==='stdio' ? [rec.command].concat(rec.args||[]).join(' ') : (rec.url||'');
+  const toolNames=(Array.isArray(rec.tools)?rec.tools:[]).map(x=>x&&x.name).join(' ');
+  const allow=Array.isArray(rec.allowedTools)?rec.allowedTools.join(' '):'';
+  return [rec.name,rec.transport,meta,rec.lastError,toolNames,allow].join('\n').toLowerCase().indexOf(q)!==-1;
+}
+function visibleServers(){
+  return (S.servers||[]).filter(serverMatches);
+}
+function rerenderKeep(id){
+  const oldEl=id&&modal?modal.querySelector('#'+id):null;
+  const pos=oldEl&&oldEl.setSelectionRange&&typeof oldEl.selectionStart==='number'?oldEl.selectionStart:null;
+  const bodyEl=modal?modal.querySelector('#e130Body'):null; const top=bodyEl?bodyEl.scrollTop:0;
+  render();
+  const b=modal?modal.querySelector('#e130Body'):null; if (b) b.scrollTop=top;
+  const ne=id&&modal?modal.querySelector('#'+id):null;
+  if (ne){ try{ ne.focus({preventScroll:true}); if (pos!=null && ne.setSelectionRange) ne.setSelectionRange(pos,pos); }catch(_){} }
+}
+function callsMatch(c){
+  const st=S.callStatus||'all';
+  if (st==='ok' && !c.ok) return false;
+  if (st==='failed' && c.ok) return false;
+  const q=String(S.callQuery||'').trim().toLowerCase(); if (!q) return true;
+  return [c.tool,c.code,c.error,c.ok?'ok success':'failed error'].join('\n').toLowerCase().indexOf(q)!==-1;
 }
 function serverSection(){
   const info=S.info || {}; const origin=location.origin; const endpoint=origin+(info.endpoint||'/mcp');
@@ -29911,9 +30011,18 @@ function inspectBox(rec){
   if (ins.kind==='calls'){
     const calls=Array.isArray(rec.recentCalls)?rec.recentCalls:[];
     if (!calls.length) return '<div class="e132-inspect" id="e132InspectBox" data-kind="calls">'+head+'<p class="e130-note">'+esc(t('noCalls'))+'</p></div>';
-    return '<div class="e132-inspect" id="e132InspectBox" data-kind="calls">'+head+'<div class="e134-tablewrap"><table class="e132-calls"><thead><tr><th style="width:92px">'+esc(t('callTool'))+'</th><th style="width:58px">'+esc(t('callResult'))+'</th><th style="width:56px">ms</th><th>'+esc(t('callDetail'))+'</th></tr></thead><tbody>' +
-      calls.map(c=>'<tr><td><code>'+esc(c.tool||'-')+'</code></td><td class="'+(c.ok?'e132-ok':'e132-err')+'">'+esc(c.ok?t('callSuccess'):t('callFailed2'))+'</td><td>'+esc(c.ms==null?'-':c.ms)+'</td><td>'+esc(c.error||c.code||'')+'</td></tr>').join('') +
-      '</tbody></table></div></div>';
+    const st=S.callStatus||'all';
+    const okN=calls.filter(c=>c.ok).length, failN=calls.length-okN;
+    const shown=calls.filter(callsMatch);
+    const cf=(key,label,n)=>'<button type="button" class="e135-fbtn'+(st===key?' on':'')+'" data-e135callstatus="'+key+'" aria-pressed="'+(st===key?'true':'false')+'"><span>'+esc(label)+'</span><em>'+n+'</em></button>';
+    const hasCallsFilter=!!String(S.callQuery||'').trim() || st!=='all';
+    const callbar='<div class="e135-callbar" role="search"><div class="e135-search">'+ico('search')+'<input id="e135CallSearch" type="search" autocomplete="off" aria-label="'+esc(t('callsSearchLabel'))+'" placeholder="'+esc(t('callsSearchPh'))+'" value="'+esc(S.callQuery||'')+'">'+(S.callQuery?'<button type="button" class="e135-clear" data-e135clearcalls="1" aria-label="'+esc(t('clearCallFilter'))+'">'+ico('xmark')+'</button>':'')+'</div>' +
+      '<div class="e135-filters" role="group" aria-label="'+esc(t('callsSearchLabel'))+'">'+cf('all',t('callFilterAll'),calls.length)+cf('ok',t('callFilterOk'),okN)+cf('failed',t('callFilterFailed'),failN)+'</div>' +
+      '<span class="e135-count" id="e135CallCount" role="status">'+esc(t('callsShown', shown.length, calls.length))+'</span></div>';
+    const rows=shown.length ? shown.map(c=>'<tr><td><code>'+esc(c.tool||'-')+'</code></td><td class="'+(c.ok?'e132-ok':'e132-err')+'">'+esc(c.ok?t('callSuccess'):t('callFailed2'))+'</td><td>'+esc(c.ms==null?'-':c.ms)+'</td><td>'+esc(c.error||c.code||'')+'</td></tr>').join('')
+      : '<tr class="e135-noresult"><td colspan="4">'+esc(t('noCallMatch'))+(hasCallsFilter?' <button type="button" class="e130-btn" data-e135clearcalls="1">'+esc(t('clearCallFilter'))+'</button>':'')+'</td></tr>';
+    return '<div class="e132-inspect" id="e132InspectBox" data-kind="calls">'+head+callbar+'<div class="e134-tablewrap"><table class="e132-calls"><thead><tr><th style="width:92px">'+esc(t('callTool'))+'</th><th style="width:58px">'+esc(t('callResult'))+'</th><th style="width:56px">ms</th><th>'+esc(t('callDetail'))+'</th></tr></thead><tbody>' +
+      rows + '</tbody></table></div></div>';
   }
   const busy=ins.busy;
   let body='';
@@ -30021,13 +30130,27 @@ function renderForm(){
 }
 function clientSection(){
   const list=S.servers||[];
+  const shown=visibleServers();
+  const counts={ all:list.length, connected:0, error:0, idle:0, disabled:0 };
+  list.forEach(rec=>{ counts[serverStatusKey(rec)]++; });
+  const st=S.serverStatus||'all';
+  const fbtn=(key,label)=>'<button type="button" class="e135-fbtn'+(st===key?' on':'')+'" data-e135status="'+key+'" aria-pressed="'+(st===key?'true':'false')+'"><span>'+esc(label)+'</span><em>'+counts[key]+'</em></button>';
+  const hasFilter=!!String(S.serverQuery||'').trim() || st!=='all';
+  const toolbar=list.length ? '<div class="e135-toolbar" role="search">' +
+      '<div class="e135-searchrow"><div class="e135-search">'+ico('search')+'<input id="e135ServerSearch" type="search" autocomplete="off" aria-label="'+esc(t('serverSearchLabel'))+'" placeholder="'+esc(t('serverSearchPh'))+'" value="'+esc(S.serverQuery||'')+'">'+(S.serverQuery?'<button type="button" class="e135-clear" data-e135clear="1" aria-label="'+esc(t('clearFilter'))+'">'+ico('xmark')+'</button>':'')+'</div>' +
+        '<span class="e135-kbd" title="'+esc(t('searchKbd'))+'">/</span></div>' +
+      '<div class="e135-filters" role="group" aria-label="'+esc(t('statusFilterLabel'))+'">'+fbtn('all',t('fAll'))+fbtn('connected',t('fConnected'))+fbtn('error',t('fError'))+fbtn('idle',t('fIdle'))+fbtn('disabled',t('fDisabled'))+'</div>' +
+      '<span class="e135-count" id="e135ServerCount" role="status">'+esc(t('serversShown', shown.length, list.length))+'</span></div>' : '';
+  let cards='';
+  if (list.length && !shown.length) cards='<div class="e135-empty" id="e135ServerEmpty"><b>'+esc(t('noServerMatch'))+'</b><span>'+esc(t('noServerMatchHint'))+'</span><button type="button" data-e135clear="1">'+esc(t('clearFilter'))+'</button></div>';
+  else cards='<div class="e130-servers">'+(shown.length?shown.map(serverCard).join(''):'<p class="e130-note">'+esc(t('noServers'))+'</p>')+'</div>';
   return '<section class="e130-box e134-section" id="e130ClientBox">' +
     '<div class="e134-sectionhead"><div class="e134-secheadmain"><span class="e134-sectile" aria-hidden="true">'+ico('bridge')+'</span><div><h3>'+esc(t('clientTitle'))+'</h3><p class="e134-secsub">'+esc(t('clientSubhead'))+'</p></div></div>' +
       '<div class="e134-sectiontools"><span class="e130-muted">'+esc(t('clientSub', list.length))+'</span>'+(list.length?'<button type="button" class="e130-btn e134-addbtn" data-e134add="1">'+ico('plus')+'<span>'+esc(t('addBtn'))+'</span></button>':'')+'</div></div>' +
     '<div class="e134-secbody">' +
       (S.loading && !S.info ? '<p class="e130-note">'+esc(t('loading'))+'</p>' : '') +
       (S.error ? '<p class="e130-err">'+esc(t('loadErr', S.error))+'</p>' : '') +
-      '<div class="e130-servers">'+(list.length?list.map(serverCard).join(''):'<p class="e130-note">'+esc(t('noServers'))+'</p>')+'</div>' +
+      toolbar + cards +
       '<div class="e134-formwrap">'+renderForm()+'</div></div></section>';
 }
 function render(){
@@ -30203,6 +30326,12 @@ async function runToolCall(id){
 }
 async function onClick(e){
   if (e.target.closest('#e130Close')){ close(); return; }
+  const sf=e.target.closest('[data-e135status]');
+  if (sf){ S.serverStatus=sf.dataset.e135status||'all'; rerenderKeep(''); return; }
+  if (e.target.closest('[data-e135clear]')){ S.serverQuery=''; S.serverStatus='all'; rerenderKeep(''); return; }
+  const cf=e.target.closest('[data-e135callstatus]');
+  if (cf){ S.callStatus=cf.dataset.e135callstatus||'all'; rerenderKeep(''); return; }
+  if (e.target.closest('[data-e135clearcalls]')){ S.callQuery=''; S.callStatus='all'; rerenderKeep(''); return; }
   const jb=e.target.closest('[data-e134jump]');
   if (jb){ S.jump=jb.dataset.e134jump; modal.querySelectorAll('.e134-jump').forEach(b=>{ const on=b.dataset.e134jump===S.jump; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); }); const bodyEl=modal.querySelector('#e130Body'); const target=modal.querySelector('#'+S.jump); if (bodyEl && target){ const br=bodyEl.getBoundingClientRect(), tr=target.getBoundingClientRect(); const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; bodyEl.scrollTo({ top:Math.max(0, bodyEl.scrollTop+(tr.top-br.top)-54), behavior:reduce?'auto':'smooth' }); } return; }
   const ab=e.target.closest('[data-e134add]');
@@ -30238,6 +30367,8 @@ function onChange(e){
   if (e.target && e.target.id==='e130CallTool' && S.call){ S.call.tool=e.target.value; return; }
 }
 function onInput(e){
+  if (e.target && e.target.id==='e135ServerSearch'){ S.serverQuery=e.target.value||''; rerenderKeep('e135ServerSearch'); return; }
+  if (e.target && e.target.id==='e135CallSearch'){ S.callQuery=e.target.value||''; rerenderKeep('e135CallSearch'); return; }
   if (e.target && e.target.id==='e130CallArgs' && S.call){ S.call.args=e.target.value; return; }
   if (e.target && e.target.id==='e132PromptArgs' && S.inspect){ S.inspect.args=e.target.value; return; }
   if (e.target && e.target.id==='e130Import' && S.importErr){ S.importErr=''; const el=modal.querySelector('#e130ImportErr'); if (el) el.textContent=''; return; }
@@ -30259,7 +30390,7 @@ function injectEntry(){
 }
 function syncEntryLabel(){ const el=document.querySelector('#e130McpNav .e72-nm'); if (el) el.textContent=t('nav'); }
 function open(){
-  ensure(); S.open=true; lastFocus=document.activeElement; S.jump='e130ServerBox'; modal.hidden=false; render(); const b=modal.querySelector('#e130Body'); if (b) b.scrollTop=0; loadData(true);
+  ensure(); S.open=true; lastFocus=document.activeElement; S.jump='e130ServerBox'; S.serverQuery=''; S.serverStatus='all'; S.callQuery=''; S.callStatus='all'; modal.hidden=false; render(); const b=modal.querySelector('#e130Body'); if (b) b.scrollTop=0; loadData(true);
   setTimeout(()=>{ const c=modal.querySelector('#e130Close'); if (c) try{ c.focus(); }catch(_){} }, 30);
 }
 function close(){ if (!S.open) return; S.open=false; if (modal) modal.hidden=true; try{ if (lastFocus && lastFocus.focus) lastFocus.focus(); }catch(_){} }
@@ -30267,10 +30398,10 @@ new MutationObserver(()=>injectEntry()).observe(document.body, { childList:true,
 setTimeout(injectEntry, 0);
 window.addEventListener('ys:langchange', ()=>{ syncEntryLabel(); if (S.open) render(); });
 window.__E130 = {
-  version:'E134', open, close, loadData, testServer, deleteServer, runToolCall, saveServer, toggleServer, openInspect, readInspectResource, getInspectPrompt,
+  version:'E135', open, close, loadData, testServer, deleteServer, runToolCall, saveServer, toggleServer, openInspect, readInspectResource, getInspectPrompt,
   state: ()=>({ open:S.open, loading:S.loading, error:S.error, info:S.info ? { endpoint:S.info.endpoint, toolCount:S.info.toolCount } : null,
     editing:S.editing, servers:(S.servers||[]).map(x=>({ id:x.id, name:x.name, transport:x.transport, enabled:x.enabled!==false, lastStatus:x.lastStatus, toolCount:x.toolCount, allowedTools:Array.isArray(x.allowedTools)?x.allowedTools:[], allowedResources:Array.isArray(x.allowedResources)?x.allowedResources:[], allowedPrompts:Array.isArray(x.allowedPrompts)?x.allowedPrompts:[], resourceCount:x.resourceCount||0, resourceTemplateCount:x.resourceTemplateCount||0, promptCount:x.promptCount||0, tools:(x.tools||[]).map(t=>t.name), recentCalls:(x.recentCalls||[]).map(c=>({ tool:c.tool, ok:!!c.ok, ms:c.ms, code:c.code||'', error:c.error||'' })), lastError:x.lastError })),
-    jump:S.jump, notice:S.notice, call:S.call ? { serverId:S.call.serverId, tool:S.call.tool, result:S.call.result, error:S.call.error, resultOk:S.call.resultOk } : null,
+    jump:S.jump, notice:S.notice, serverQuery:S.serverQuery, serverStatus:S.serverStatus, callQuery:S.callQuery, callStatus:S.callStatus, visibleServers:visibleServers().map(x=>x.id), call:S.call ? { serverId:S.call.serverId, tool:S.call.tool, result:S.call.result, error:S.call.error, resultOk:S.call.resultOk } : null,
     inspect:S.inspect ? { serverId:S.inspect.serverId, kind:S.inspect.kind, busy:!!S.inspect.busy, items:(S.inspect.items||[]).length, templates:(S.inspect.templates||[]).length, result:S.inspect.result, error:S.inspect.error, args:S.inspect.args } : null }),
   fill: (o)=>{ if(!modal||!o) return; for(const [id,v] of Object.entries(o)){ const el=modal.querySelector('#'+id); if(!el) continue; el.value=v; if(id==='e130Transport') syncTransport(); } },
 };

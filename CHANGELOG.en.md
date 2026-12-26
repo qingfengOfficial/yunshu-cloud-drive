@@ -1,8 +1,19 @@
 [简体中文](CHANGELOG.md) | **English**
 
-# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E134 maintenance)
+# Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E135 maintenance)
 
-> This file combines stage announcements from E20 through E134. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+> This file combines stage announcements from E20 through E135. Technical changes, test scope, and limitations for each stage are described below and in `docs/releases/`. All test counts are author-run self-tests, not third-party audits or production guarantees.
+
+## E135 · MCP Access panel search/filter and aggregate API queries (2026-12-26)
+
+> A maintenance enhancement on **v2.1.0 Star Bridge** (feature baseline remains E130; RELEASE metadata unchanged). Adds read-only query parameters and one read-only endpoint only; storage format, permissions, allowlist semantics and the MCP tool set are unchanged. Tests are author self-tests, **not a third-party security audit**.
+
+- **Server search:** `GET /mcp-servers` accepts `q` (case-insensitive match over name, transport, URL, stdio command/args, last error, cached tool names and allowlisted tools; trimmed and capped at 100 chars) and `status=all|enabled|disabled|connected|error|idle`; the response adds `matched`, `query` and `status` while keeping `servers` compatible; an invalid `status` returns `400 MCP_FILTER_INVALID`.
+- **Aggregate search:** `GET /mcp-tools` and `/mcp-tools/resources|prompts|resource-templates` accept `q` alongside the existing `server_id`, filtering by tool name/description, resource URI/title/description/MIME, prompt name/description/argument names and template URI/name, and return original counts via `unfilteredTools` / `unfilteredResources` / `unfilteredPrompts` / `unfilteredResourceTemplates`; allowlists run before search so blocked items never leak through `q`.
+- **Recent-call search:** new `GET /mcp-servers/:id/calls?q=&status=all|ok|failed`; `q` matches tool name, error code and error summary and returns `calls`, `total`, `matched`, `query` and `status`; invalid `status` returns `400 MCP_FILTER_INVALID`; a missing server returns `404 MCP_SERVER_NOT_FOUND`.
+- **Panel:** the external-tools section gains a search toolbar (search box, five counted status chips, `Showing X of Y servers`, a no-match empty state with clear filters); `/` focuses search; reopening the panel resets filters; the recent-calls panel adds search plus All/OK/Failed filters; input-triggered re-renders keep focus and scroll position; the 390×844 mobile toolbar wraps without overflow; the native `type=search` clear button is hidden to avoid duplicating the custom clear button.
+- **Tests:** adds `tests/e135-mcp-search-check.py` 6/6 and `tests/e135-mcp-ui-check.py` 7/7 (1440×900 and 390×844 screenshots, 0 console/page errors); E131/E132/E133/E134 UI version assertions accept `E135`; regressions E130 10/10 + 6/6, E131 5/5 + 5/5, E132 4/4 + 6/6, E133 5/5 + 6/6, E134 8/8, E96 5/5 and E88 4/4.
+- **Limits:** `window.__E130.version` becomes `E135`; `server.js` v2.1.0 Star Bridge RELEASE metadata stays `version:2.1.0 / baseline:E130`; search is read-only and changes no write API or auth rule.
 
 ## E134 · MCP Access panel UI design enhancement (2026-12-26)
 

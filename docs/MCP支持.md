@@ -1,6 +1,6 @@
-# 云枢网盘 MCP 支持指南（E130 + E131 + E132 + E133 + E134 增强）
+# 云枢网盘 MCP 支持指南（E130 + E131 + E132 + E133 + E134 + E135 增强）
 
-> 适用版本：v2.1.0 星桥版（源码维护到 E134）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
+> 适用版本：v2.1.0 星桥版（源码维护到 E135）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
 
 ## 一、两种方向
 
@@ -125,11 +125,12 @@ node mcp.js --config /path/to/config.json
 - E131 资源/提示词代理仅转发列出与读取，不把外部资源缓存进云枢数据库；`resources/subscribe`、sampling、elicitation 等扩展未实现。
 - E132 外部资源/提示词默认从实时接口读取（`GET /mcp-servers/:id/resources|prompts`），读取内容只在网页临时展示，不写入数据库；最近调用历史仅保存摘要且上限 20 条。
 - E133 外部资源模板通过 `resources/templates/list` 读取，仅作为结构提示，不展开模板读取任意资源；提示词参数补全通过 `completion/complete` 代理（`ref/prompt` + 单个 `argument`），不代理资源补全；白名单只匹配名称/URI 字符串，不做内容级检查。
-- E134 仅增强「MCP 接入」面板的视觉与交互（品牌头、粘性分区跳转、卡片层级、可见标签表单、内嵌检查/调用面板、按压与 reduced-motion 降级、移动端底部弹层），不改变任何 MCP 接口、白名单语义或数据格式；`window.__E130.version` 为 `E134`。
+- E135 为管理 API 增加只读检索/筛选参数：`GET /mcp-servers?q=&status=`、`GET /mcp-tools?q=&server_id=`、`/mcp-tools/resources|prompts|resource-templates?q=&server_id=` 与新增 `GET /mcp-servers/:id/calls?q=&status=all|ok|failed`；非法 `status` 返回 `400 MCP_FILTER_INVALID`；筛选不改变任何写接口、权限或白名单语义；`window.__E130.version` 为 `E135`。
+- E134 仅增强「MCP 接入」面板的视觉与交互（品牌头、粘性分区跳转、卡片层级、可见标签表单、内嵌检查/调用面板、按压与 reduced-motion 降级、移动端底部弹层），不改变任何 MCP 接口、白名单语义或数据格式。
 
 ## 三、云枢作为 MCP 客户端（接入外部 MCP 工具）
 
-入口：登录后左侧导航 **「MCP 接入」**（E130，E131/E132/E133 功能增强，E134 UI 设计增强）。管理员可见完整功能。
+入口：登录后左侧导航 **「MCP 接入」**（E130，E131/E132/E133/E135 功能增强，E134 UI 设计增强）。管理员可见完整功能。
 
 ### 1. 网页面板
 
@@ -142,6 +143,7 @@ node mcp.js --config /path/to/config.json
 7. E132：服务器卡片在资源/提示词计数非零时显示「资源 N」「提示词 N」按钮，点击即可浏览外部资源并「读取」内容（展示文本或二进制占位），或浏览外部提示词、填写 JSON 参数「获取提示词」并查看返回消息；有调用记录时显示「最近调用 N」，可展开查看最近 20 次工具调用的工具名、成功/失败、耗时与错误摘要。
 8. E133：资源浏览面板同时展示外部服务器声明的「资源模板」（`uriTemplate`、名称、说明、MIME）；服务器卡片附加显示「资源白名单 N」「提示词白名单 N」；表单支持编辑回填资源/提示词白名单，保存重测后列表过滤结果同步更新。
 9. E134：弹窗顶部新增粘性分区跳转条（「云枢服务端 / 外部工具」计数、已连接/已停用概览，随滚动联动），服务器卡片按「头像 + 名称/状态 + 统计胶囊 + 操作分组」组织，表单每个输入框带可见标签并分组权限白名单，资源/提示词/调用历史/工具调用面板为内嵌卡片；移动端为带拖拽把手的底部弹层。面板正文支持内部滚动（长表单不再被裁剪），「添加服务器」会自动滚动到表单并聚焦名称输入框。
+10. E135：外部工具区顶部新增检索工具栏——搜索服务器名、URL、stdio 命令/参数与缓存工具名；5 个带计数的状态胶囊（全部/已连接/连接失败/未测试/已停用）可单独筛选；右侧显示「显示 X / 共 Y 个服务器」；无匹配时显示空态与「清除筛选」；按 `/` 可快速聚焦搜索框，重新打开面板会重置筛选。最近调用面板新增工具名/错误摘要搜索与「全部/成功/失败」筛选，并提供空态清除。
 
 ### 2. 支持的外部传输
 
@@ -155,7 +157,7 @@ node mcp.js --config /path/to/config.json
 | `GET /mcp/info` | 服务端端点信息、协议版本、工具清单与 stdio 提示（需登录） |
 | `POST /mcp` | MCP JSON-RPC Streamable HTTP 端点（需令牌/应用密码/会话） |
 | `DELETE /mcp` | 结束会话（返回 204） |
-| `GET /mcp-servers` | 列出已配置的外部 MCP 服务器（管理员；E132 起每项包含 `recentCalls` 最近调用摘要） |
+| `GET /mcp-servers` | 列出已配置的外部 MCP 服务器（管理员；E132 起每项包含 `recentCalls` 最近调用摘要；E135 支持 `?q=` 搜索与 `?status=all\|enabled\|disabled\|connected\|error\|idle` 筛选，非法 status 返回 400 `MCP_FILTER_INVALID`） |
 | `POST /mcp-servers` | 新增或更新（带 `id`）外部 MCP 服务器（管理员；支持 `allowedTools` 白名单） |
 | `PATCH /mcp-servers/:id` | `{enabled:true|false}` 停用/启用外部 MCP 服务器（管理员，E131） |
 | `POST /mcp-servers/import` | 导入 `mcpServers` 风格 JSON（管理员） |
@@ -167,9 +169,10 @@ node mcp.js --config /path/to/config.json
 | `GET /mcp-servers/:id/prompts` / `POST /mcp-servers/:id/prompts/get` | 列出/获取外部 MCP 提示词（管理员，E131；E133 按 `allowedPrompts` 过滤，获取未授权返回 403 `MCP_PROMPT_NOT_ALLOWED`） |
 | `POST /mcp-servers/:id/completion` | `{name, argument, value}` 代理提示词参数补全 `completion/complete`（管理员，E133；受 `allowedPrompts` 约束） |
 | `POST /mcp-servers/:id/call` | `{tool, arguments}` 调用外部工具（管理员；E132 记录 `recentCalls`，成功/失败/拦截均记录） |
-| `GET /mcp-tools` | 聚合所有启用服务器中白名单允许的工具清单（管理员） |
-| `GET /mcp-tools/resources` / `GET /mcp-tools/prompts` | 聚合所有启用服务器的资源/提示词（可用 `?server_id=` 过滤，管理员，E131；E133 应用资源/提示词白名单并返回 `blocked`） |
-| `GET /mcp-tools/resource-templates` | 聚合所有启用服务器的资源模板（可用 `?server_id=` 过滤，管理员，E133） |
+| `GET /mcp-servers/:id/calls` | 读取最近调用并可选筛选：`?q=` 匹配工具名/错误码/错误摘要，`?status=all\|ok\|failed`（管理员，E135；返回 `calls`/`total`/`matched`/`query`/`status`，非法 status 400，缺失服务器 404） |
+| `GET /mcp-tools` | 聚合所有启用服务器中白名单允许的工具清单（管理员；E135 支持 `?q=` 按工具名/描述过滤与 `?server_id=` 限定服务器，返回 `unfilteredTools`/`query`/`serverId`） |
+| `GET /mcp-tools/resources` / `GET /mcp-tools/prompts` | 聚合所有启用服务器的资源/提示词（可用 `?server_id=` 过滤，管理员，E131；E133 应用资源/提示词白名单并返回 `blocked`；E135 支持 `?q=` 按名称/URI/描述/参数名过滤并返回 `unfilteredResources`/`unfilteredPrompts`，白名单先于检索） |
+| `GET /mcp-tools/resource-templates` | 聚合所有启用服务器的资源模板（可用 `?server_id=` 过滤，管理员，E133；E135 支持 `?q=` 按模板 URI/名称/描述过滤并返回 `unfilteredResourceTemplates`） |
 
 ## 四、常见问题
 
@@ -181,6 +184,7 @@ node mcp.js --config /path/to/config.json
 - **最近调用里出现失败但工具本身正常**：卡片会区分「失败」行与错误摘要；`MCP_TOOL_NOT_ALLOWED` 表示白名单拦截，`MCP_SERVER_DISABLED` 表示服务器已停用，`MCP_TOOL_ERROR` 表示外部工具返回了 `isError`，`MCP_CALL_FAILED` 表示网络/协议错误。
 - **资源/提示词列表为空但服务器有数据**：检查 `allowedResources` / `allowedPrompts` 是否过于严格；资源白名单精确匹配 URI，只有以 `*` 结尾才按前缀匹配，可编辑服务器清空或调整白名单后保存重测。
 - **资源模板为空**：外部服务器未实现 `resources/templates/list`（或未声明 `resources` 能力）时模板列表为空，不影响资源本身；资源读取返回 `403 MCP_RESOURCE_NOT_ALLOWED` / 提示词返回 `403 MCP_PROMPT_NOT_ALLOWED` 时表示被本地白名单拦截，而非上游错误。
+- **面板里找不到某台服务器或某条调用**：确认搜索框已清空、状态胶囊切回「全部」；`/` 可快速聚焦服务器搜索框；重新打开面板也会重置筛选。状态筛选按本地缓存的最近测试结果划分（未测试/已连接/连接失败/已停用）。
 - **管理工具调用返回 403**：使用了应用专用密码或普通成员会话；改用管理员访问令牌或管理员会话。
 - **写入超限**：单次写入 ≤ 16 MiB；大文件使用网页/REST 分片上传。
 
@@ -196,4 +200,6 @@ node mcp.js --config /path/to/config.json
 - `python3 tests/e133-mcp-allowlist-check.py`（E133）：5/5 组，覆盖资源模板缓存、资源/提示词白名单过滤与 403、提示词参数补全、聚合 blocked、编辑/导入规范化、停用 409。
 - `python3 tests/e133-mcp-ui-check.py`（E133）：Playwright 6/6 组，覆盖资源/提示词白名单表单与计数、资源模板展示、过滤后的浏览/读取/获取、编辑回填切换、390×844 与 0 console/page error。
 - `python3 tests/e134-mcp-ui-check.py`（E134）：Playwright 8/8 组，覆盖设计 Token（按压、hover 媒体查询、reduced-motion、focus-visible、无 transition:all）、品牌头与粘性分区跳转/键盘顺序、可见标签表单与卡片统计、检查面板、调用与最近调用、reduced-motion 上下文、390×844 移动端、0 console/page error；截图输出到 `.tasks/e134-mcp/`。
+- `python3 tests/e135-mcp-search-check.py`（E135）：6/6 组，覆盖服务器 `q`/`status` 筛选与非法 status 400、聚合工具/资源/提示词/模板 `q` 过滤与 `unfiltered*` 计数、白名单先于检索不泄露、最近调用 `q`/`status` 与 404/400、错误令牌 401。
+- `python3 tests/e135-mcp-ui-check.py`（E135）：Playwright 7/7 组，覆盖工具栏/5 个计数胶囊/role=status、实时搜索与焦点保留、状态互斥与空态清除、`/` 快捷键与重开重置、最近调用筛选/搜索、390×844 移动端无溢出、0 console/page error；截图输出到 `.tasks/e135-mcp/`。
 - 以上均为**项目自测**，不是第三方安全审计或生产认证；外部 MCP 服务器的兼容性取决于对方实现（仅覆盖 Streamable HTTP 与按行 JSON-RPC 的 stdio）。

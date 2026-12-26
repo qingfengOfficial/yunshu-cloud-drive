@@ -1,8 +1,19 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E134 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E135 维护）
 
-> 本文件合并 E20 至 E134 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E135 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E135 · MCP 面板检索筛选与聚合 API 查询（2026-12-26）
+
+> 属于 **v2.1.0 星桥版** 的维护增强（功能基线仍为 E130，RELEASE 元数据不变）。仅新增只读查询参数与只读端点，不改存储格式、权限、白名单语义或 MCP 工具集；测试为项目自测，**不是第三方安全审计**。
+
+- **服务器检索：** `GET /mcp-servers` 支持 `q`（忽略大小写匹配名称、传输方式、URL、stdio 命令与参数、最近错误、缓存工具名、白名单工具，去空白并限 100 字符）与 `status=all|enabled|disabled|connected|error|idle`；响应新增 `matched`、`query`、`status`，原 `servers` 字段保持兼容；非法 `status` 返回 `400 MCP_FILTER_INVALID`。
+- **聚合检索：** `GET /mcp-tools` 与 `/mcp-tools/resources|prompts|resource-templates` 支持 `q` 与既有 `server_id`，按工具名/描述、资源 URI/标题/描述/MIME、提示词名/描述/参数名、模板 URI/名称过滤，并返回 `unfilteredTools` / `unfilteredResources` / `unfilteredPrompts` / `unfilteredResourceTemplates` 原始计数；白名单先于检索执行，被拦项不会通过 `q` 泄露。
+- **最近调用检索：** 新增 `GET /mcp-servers/:id/calls?q=&status=all|ok|failed`，`q` 匹配工具名、错误码与错误摘要，返回 `calls`、`total`、`matched`、`query`、`status`；非法 `status` 返回 `400 MCP_FILTER_INVALID`，缺失服务器 `404 MCP_SERVER_NOT_FOUND`。
+- **网页面板：** 外部工具区新增检索工具栏（搜索框、5 个带计数的状态胶囊、`显示 X / 共 Y 个服务器`、无结果空态与清除筛选）；`/` 快捷键聚焦搜索；重新打开面板重置筛选；最近调用面板新增搜索与全部/成功/失败筛选；输入触发重渲染时保留焦点与滚动位置；移动端 390×844 换行不溢出；隐藏原生 `type=search` 清除按钮避免与自定义清除按钮重复。
+- **测试：** 新增 `tests/e135-mcp-search-check.py` 6/6 与 `tests/e135-mcp-ui-check.py` 7/7（1440×900 与 390×844 截图、0 console/page error）；E131/E132/E133/E134 UI 版本断言放宽至接受 `E135`；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E132 4/4 + 6/6、E133 5/5 + 6/6、E134 8/8、E96 5/5、E88 4/4。
+- **边界：** `window.__E130.version` 更新为 `E135`；`server.js` 的 v2.1.0 星桥版 RELEASE 元数据仍为 `version:2.1.0 / baseline:E130`；检索为纯读取，不改变任何写接口与鉴权规则。
 
 ## E134 · MCP 面板 UI 设计增强（2026-12-26）
 

@@ -1,11 +1,11 @@
-# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 + E134 增强）
+# 云枢网盘 v2.1.0 星桥版发布说明（E130 + E131 + E132 + E133 + E134 + E135 增强）
 
 - 发布日期：2026-12-26
-- 功能基线：E130（E131、E132、E133、E134 为同版本维护增强）
+- 功能基线：E130（E131、E132、E133、E134、E135 为同版本维护增强）
 - 源码包：`yunshu-drive-v2.1.0-<sha8>.zip`（构建后生成，见 `docs/releases/`）
 - 发布元数据（`/health` → `release`）：`{"name":"Yunshu Drive","edition":"Final","version":"2.1.0","baseline":"E130","codename":"星桥","releasedAt":"2026-12-26"}`
 
-## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133/E134）
+## 本版重点：MCP 双向支持（E130）+ MCP 增强（E131/E132/E133/E134/E135）
 
 **云枢作为 MCP 服务端**
 
@@ -52,11 +52,20 @@
 - **测试：** 新增 `tests/e134-mcp-ui-check.py` 8/8；E131/E132/E133 UI 版本断言接受 E134；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E132 4/4 + 6/6、E133 5/5 + 6/6、E96 5/5、E88 4/4。
 - **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E134。
 
+### E135 维护增强（同日）
+
+- **服务器检索：** `GET /mcp-servers` 支持 `q`（名称/传输/URL/stdio 命令与参数/最近错误/缓存工具名/白名单工具，忽略大小写）与 `status=all|enabled|disabled|connected|error|idle`；响应新增 `matched`/`query`/`status`；非法 `status` 返回 `400 MCP_FILTER_INVALID`。
+- **聚合检索：** `GET /mcp-tools`、`/mcp-tools/resources|prompts|resource-templates` 支持 `q`+`server_id`，按名称/描述/URI/模板/参数名过滤并返回 `unfiltered*` 原始计数；白名单先于检索，不泄露被拦项。
+- **调用检索：** 新增 `GET /mcp-servers/:id/calls?q=&status=all|ok|failed`，`q` 匹配工具名/错误码/错误摘要；非法 `status` 400，缺失服务器 404。
+- **网页面板：** 新增服务器搜索框（`/` 聚焦）、5 个带计数状态胶囊（全部/已连接/连接失败/未测试/已停用）、`显示 X / 共 Y 个服务器` 计数、空态清除；最近调用面板新增搜索与全部/成功/失败筛选；重渲染保留焦点与滚动位置；移动端 390×844 不溢出；隐藏原生搜索清除按钮避免双 ×。
+- **测试：** 新增 `tests/e135-mcp-search-check.py` 6/6、`tests/e135-mcp-ui-check.py` 7/7；E131～E134 UI 版本断言接受 E135；回归 E130 10/10 + 6/6、E131 5/5 + 5/5、E132 4/4 + 6/6、E133 5/5 + 6/6、E134 8/8、E96 5/5、E88 4/4。
+- **文档：** `docs/MCP支持.md`、`docs/en/MCP.md`、README/CHANGELOG 中英文同步 E135。
+
 ## 同时包含的既有维护
 
 - E128：分享复制只写入纯链接，兼容旧剪贴板尾随“提取码”文本。
 - E129：WorkBuddy 托管域名入口 `?sharecode=` 保留与缺失提示。
-- E130–E134 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
+- E130–E135 文档：`docs/MCP支持.md`（English: `docs/en/MCP.md`）、`docs/README.md` 索引、README/CHANGELOG 中英文更新与官网 v2.1.0 标识。
 
 ## 升级与兼容
 
@@ -70,6 +79,8 @@
 - `python3 tests/e130-mcp-check.py`：10/10 组通过（HTTP MCP 协议、文件/分享/回收站、管理员与逃生舱边界、会话 CSRF、只读应用令牌、stdio 桥接、外部 HTTP/stdio 客户端、鉴权）。
 - `python3 tests/e130-mcp-ui-check.py`：6/6 组通过（面板渲染/复制、外部 HTTP MCP 添加测试调用、导入删除、390×844 布局、0 console/page error）。
 - `python3 tests/e134-mcp-ui-check.py`：8/8 组通过（设计 Token、分区跳转、表单标签/卡片、资源与提示词检查、调用与历史、reduced-motion、390×844 布局、0 console/page error）。
+- `python3 tests/e135-mcp-search-check.py`：6/6 组通过（服务器 q/status、聚合工具/资源/提示词/模板 q 与 unfiltered 计数、白名单先于检索、最近调用 q/status、非法筛选 400、缺失服务器 404、401 鉴权）。
+- `python3 tests/e135-mcp-ui-check.py`：7/7 组通过（搜索框/状态筛选/计数、实时搜索与焦点保留、状态互斥与空态清除、`/` 快捷键与重置、最近调用筛选/搜索、390×844 移动端无溢出、0 console/page error）。
 - 回归：E128 5/5、E129 5/5；完整套件见 CI 与 `tests/`。
 
 ## 边界与已知限制
