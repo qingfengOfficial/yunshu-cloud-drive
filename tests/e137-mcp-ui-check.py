@@ -406,7 +406,11 @@ def main():
                 # 下拉关闭手势：小幅下拉回弹；大幅下拉关闭
                 head = page.locator('#e130Mcp .e130-head').bounding_box()
                 hx, hy = head['x'] + 34, head['y'] + head['height'] / 2
-                page.mouse.move(hx, hy); page.mouse.down(); page.mouse.move(hx, hy + 34, steps=4)
+                # 小幅慢拖：显式分步 + 间隔，避免 CI 上瞬时 34px 位移被速度判定为快速下滑而关闭
+                page.mouse.move(hx, hy); page.mouse.down()
+                for step in range(1, 5):
+                    page.mouse.move(hx, hy + step * 8.5)
+                    time.sleep(0.05)
                 mid = page.evaluate("() => { const m=document.getElementById('e130Mcp'), c=m.querySelector('.e130-card'); return {drag:m.classList.contains('is-dragging'), tf:c.style.transform}; }")
                 e80.ok(mid['drag'] and 'translate3d' in mid['tf'], f'drag applies 1:1 transform {mid}')
                 page.mouse.up(); time.sleep(0.4)
