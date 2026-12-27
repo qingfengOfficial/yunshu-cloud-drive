@@ -35870,6 +35870,8 @@ window.__E139 = {
 
 /* ── 手机：两行网格顶栏（第一行标题 + 新建/上传 + 头像；第二行搜索 + 工具） ── */
 @media (max-width: 760px){
+  /* 手机两行网格顶栏已有六列固定位置；官网入口移入侧栏抽屉，避免挤成第三行（E151） */
+  .topbar #siteSwitchBtn{ display:none !important; }
   .topbar{
     display: grid;
     grid-template-columns: 38px minmax(0,1fr) 38px 38px 38px 38px;
