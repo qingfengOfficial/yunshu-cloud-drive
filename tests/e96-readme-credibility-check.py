@@ -35,22 +35,16 @@ def main():
     chen = read('CHANGELOG.en.md')
 
     def t_version_narrative():
-        for kw, label in [
-            ('v2.0.0 最终版', 'README.md 保留 E88 发布名 v2.0.0 最终版'),
-            ('E88 发布打包名', 'README.md 标明 v2.0.0 最终版是 E88 发布打包名'),
-            ('不代表功能冻结', 'README.md 说明不代表功能冻结'),
-            ('E92–E95', 'README.md 标明后续维护到 E92–E95'),
-            ('当前源码已包含 E92–E95 维护修复', 'README.md 明示当前源码已含 E92–E95 修复'),
-        ]:
-            ok(kw in zh, label)
-        for kw, label in [
-            ('v2.0.0 Final', 'README.en.md 保留 E88 release name v2.0.0 Final'),
-            ('E88 release-package name', 'README.en.md 标明 v2.0.0 Final 是 E88 release-package name'),
-            ('not a feature freeze', 'README.en.md 说明 not a feature freeze'),
-            ('E92–E95', 'README.en.md 标明后续维护到 E92–E95'),
-            ('current source includes E92–E95 fixes', 'README.en.md 明示当前源码已含 E92–E95 修复'),
-        ]:
-            ok(kw.lower() in en.lower(), label)
+        for kw in ['v2.2.0 主题工坊版', 'E145', '四套独立设计语言', '纸本档案', '液态玻璃', '印刷粗野']:
+            ok(kw in zh, 'README.md 当前版本叙事含: ' + kw)
+        for kw in ['v2.2.0 Theme Studio Edition', 'E145', 'four independent design languages', 'Paper Ledger', 'Liquid Glass', 'Print Brutal']:
+            ok(kw.lower() in en.lower(), 'README.en.md current-version narrative contains: ' + kw)
+        # 仓库只保留当前版本摘要，不再堆放 E 阶段更新日志
+        for raw, name in [(zh, 'README.md'), (en, 'README.en.md'), (ch, 'CHANGELOG.md'), (chen, 'CHANGELOG.en.md')]:
+            ecodes = set(re.findall(r'\bE\d{2,3}\b', raw))
+            ok(ecodes <= {'E88', 'E145'}, f'{name} 只保留当前版本基线编号，不堆叠历史 E 记录: {sorted(ecodes)}')
+        for raw, name in [(zh, 'README.md'), (en, 'README.en.md')]:
+            ok(len(raw.splitlines()) < 260, f'{name} 保持精简: {len(raw.splitlines())} 行')
 
     def t_selftest_labels():
         ok('## 项目自测与验证边界' in zh, 'README.md 使用「项目自测与验证边界」标题')
@@ -61,8 +55,8 @@ def main():
         ok('## Verified' not in en, 'README.en.md 不再使用 ## Verified 标题')
         for kw in ['not third-party reproduction', 'independent security audit', 'production load testing', 'full real-device compatibility certification']:
             ok(kw.lower() in en.lower(), 'README.en.md 自测免责声明含: ' + kw)
-        ok('E95' in zh and '5/5' in zh and 'E94' in zh and '8/8' in zh, 'README.md 自测节同步 E94/E95 维护结果')
-        ok('E95' in en and '5/5' in en and 'E94' in en and '8/8' in en, 'README.en.md 自测节同步 E94/E95 维护结果')
+        ok('20/20' in zh and '11/11' in zh and '4/4' in zh, 'README.md 自测节保留当前版本核心套件摘要')
+        ok('20/20' in en and '11/11' in en and '4/4' in en, 'README.en.md 自测节保留当前版本核心套件摘要')
 
     def t_capability_boundaries():
         for kw in ['未经第三方安全审计、渗透测试、长稳压测', '协同编辑是轻量在线协作提醒', 'CRDT/OT', 'Passkey / TOTP / Resend / Turnstile', '本地测试使用 stub']:
@@ -89,23 +83,21 @@ def main():
                 if tgt.startswith('http') or tgt.startswith('#'):
                     continue
                 ok((ROOT / tgt.split('#')[0]).exists(), f'{name} 本地链接可达: {tgt}')
-        ok('GitHub Release v2.0.0' in zh and 'GitHub Release v2.0.0' in en, '中英文 README 保留 GitHub Release v2.0.0 说明')
-        ok('docs/云枢网盘-v2.0.0-最终版发布说明.pdf' in zh and 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf' in en, '中英文 README 保留 E88 最终版 PDF 链接')
+        ok('docs/云枢网盘-v2.0.0-最终版发布说明.pdf' in zh and 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf' in en, '中英文 README 保留历史最终版 PDF 链接')
 
     def t_changelog():
-        for kw in ['E20–E95', 'E89–E95', '并不意味着功能冻结', 'E95：', 'E94：', 'E92–E93：', '项目自测', '非第三方审计', '## E88 · v2.0.0 最终版发布']:
+        for kw in ['v2.2.0 主题工坊版', 'E145', '四套独立设计语言', '项目自测', '非第三方审计', '兼容与边界']:
             ok(kw in ch, 'CHANGELOG.md 含: ' + kw)
-        for kw in ['E20–E95', 'E89–E95', 'does **not** mean a feature freeze', 'E95:', 'E94:', 'E92–E93:', 'author-run self-tests', '## E88 · v2.0.0 Final release']:
-            ok(kw in chen, 'CHANGELOG.en.md 含: ' + kw)
-        ok(ch.index('## E89–E95') < ch.index('## E88 ·'), 'CHANGELOG.md 维护记录置于 E88 之前（顶部最新）')
-        ok(chen.index('## E89–E95') < chen.index('## E88 ·'), 'CHANGELOG.en.md 维护记录置于 E88 之前（顶部最新）')
-        ok('E88' in ch and '2.0.0' in ch and 'E88' in chen and '2.0.0' in chen, 'CHANGELOG 中英文保留 E88/v2.0.0 历史记录')
+        for kw in ['v2.2.0 Theme Studio Edition', 'E145', 'four independent design languages', 'author-run self-tests', 'Compatibility and boundaries']:
+            ok(kw.lower() in chen.lower(), 'CHANGELOG.en.md contains: ' + kw)
+        ok(len(ch.splitlines()) < 80 and len(chen.splitlines()) < 80, 'CHANGELOG 中英文保持当前版本摘要（不堆历史 E 记录）')
+        ok('E146' not in ch and 'E148' not in ch and 'E146' not in chen and 'E148' not in chen, 'CHANGELOG 不再列 E146–E148 逐阶段更新')
 
-    test('README 中英文版本叙事：E88 发布名 + E92–E95 维护 + 非功能冻结', t_version_narrative)
+    test('README 中英文当前版本叙事：v2.2.0 主题工坊 + 精简仓库文档', t_version_narrative)
     test('README 中英文自测标题与免责声明', t_selftest_labels)
     test('README 中英文能力成熟度边界且无虚假第三方结论', t_capability_boundaries)
     test('搜索关键词保留且补充非等价声明，本地链接全部可达', t_keywords_and_links)
-    test('CHANGELOG 中英文顶部补 E89–E95 维护记录且保留 E88 历史', t_changelog)
+    test('CHANGELOG 中英文仅保留当前版本摘要', t_changelog)
     print(f'\nE96 结果：{passed}/5 通过')
     return 0 if passed == 5 else 1
 

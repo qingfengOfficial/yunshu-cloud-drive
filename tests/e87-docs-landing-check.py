@@ -66,9 +66,9 @@ def main():
                     ok((ROOT / tgt).exists(), f'{d} 本地链接/图片不可达: {tgt}')
             zh = (ROOT / 'README.md').read_text(encoding='utf-8')
             en = (ROOT / 'README.en.md').read_text(encoding='utf-8')
-            for kw in ['E86', 'E87', '传输中心 3.0', '调阅台 2.0', '通知中心 2.0', '文件审批', 'Passkey', 'TOTP', '私人保险箱', '离线 PWA', '回收站 2.0', '审计中心', 'WebDAV 2.0', '远程下载 2.0', '团队空间']:
+            for kw in ['v2.2.0', 'E145', '四套独立设计语言', '传输中心 3.0', '调阅台 2.0', '通知中心 2.0', '文件审批', 'Passkey', 'TOTP', '私人保险箱', '离线 PWA', '回收站 2.0', '审计中心', 'WebDAV 2.0', '远程下载 2.0', '团队空间']:
                 ok(kw in zh, 'README.md 缺少能力关键词: ' + kw)
-            for kw in ['E86', 'E87', 'Transfer Center 3.0', 'Review Desk 2.0', 'Notification Center 2.0', 'File Approvals', 'Passkey', 'TOTP', 'private vault', 'Offline PWA', 'Trash 2.0', 'Audit Center', 'WebDAV 2.0', 'Remote Downloads 2.0', 'Team Spaces']:
+            for kw in ['v2.2.0', 'E145', 'four independent design languages', 'Transfer Center 3.0', 'Review Desk 2.0', 'Notification Center 2.0', 'File Approvals', 'Passkey', 'TOTP', 'private vault', 'Offline PWA', 'Trash 2.0', 'Audit Center', 'WebDAV 2.0', 'Remote Downloads 2.0', 'Team Spaces']:
                 ok(kw.lower() in en.lower(), 'README.en.md 缺少能力关键词: ' + kw)
             for stale in ['功能基线为 E57', 'the feature baseline is the E57 final acceptance']:
                 ok(stale not in zh and stale not in en, 'README 仍保留过时基线: ' + stale)
@@ -81,9 +81,9 @@ def main():
             # 双版本文档包含新差异
             dual = (ROOT / 'README-双版本.md').read_text(encoding='utf-8')
             dual_en = (ROOT / 'README-双版本.en.md').read_text(encoding='utf-8')
-            for kw in ['E78–E86 双版本差异', '传输中心 3.0', '/transfer/*', 'Passkey', '私人保险箱']:
+            for kw in ['## 双版本差异', '传输中心 3.0', '/transfer/*', 'Passkey', '私人保险箱']:
                 ok(kw in dual, 'README-双版本.md 缺少: ' + kw)
-            for kw in ['E78–E86 Dual-Edition Differences', 'Transfer Center 3.0', '/transfer/*', 'Passkey', 'private vault']:
+            for kw in ['## Dual-Edition Differences', 'Transfer Center 3.0', '/transfer/*', 'Passkey', 'private vault']:
                 ok(kw.lower() in dual_en.lower(), 'README-双版本.en.md 缺少: ' + kw)
             notes = (ROOT / '双版本说明.en.md').read_text(encoding='utf-8')
             for kw in ['Transfer Center 3.0', 'WebDAV 2.0', 'start-both.sh', '/transfer/*']:
@@ -97,7 +97,7 @@ def main():
             ok(not re.search(r'<link[^>]+rel=["\']stylesheet', raw, re.I), 'landing.html 含外部样式表')
             ok(not re.search(r'<img[^>]+src=', raw, re.I), 'landing.html 含图片请求')
             ok(raw.count('class="f-card') >= 8, '能力卡片数量异常')
-        test('E87-A 文档静态：README/双版本说明本地链接与展示图全部可达，包含 E86/E87 功能基线与 landing 自包含', t_docs_static)
+        test('E87-A 文档静态：README/双版本说明本地链接与展示图全部可达，包含当前版本基线与 landing 自包含', t_docs_static)
 
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=CHROMIUM, headless=True, args=['--no-sandbox'])

@@ -176,18 +176,11 @@ def main():
             ('双版本说明.md', '双版本说明.en.md'), ('邮件验证码配置.md', '邮件验证码配置.en.md'),
             ('CHANGELOG.md', 'CHANGELOG.en.md'),
         ]
-        for name in ['RELEASE_v1.0.0.md', 'RELEASE_v1.0.1.md', 'RELEASE_v1.0.2.md', 'RELEASE_v1.0.3.md', 'RELEASE_v1.1.0.md']:
-            pairs.append((f'docs/{name}', f'docs/en/{name}'))
         pairs += [('docs/功能介绍.md', 'docs/en/features.md'), ('docs/设备端配置教程.md', 'docs/en/device-setup.md')]
-        if GH.exists():
-            for sub in ['releases', 'validation']:
-                for f in sorted((GH / 'docs' / sub).iterdir()):
-                    if f.is_file():
-                        pairs.append((f'docs/{sub}/{f.name}', f'docs/en/{sub}/{f.name}'))
-        # 仓库检出（如 GitHub Actions）没有本机历史发布镜像时，仅校验仓库内实际存在的成对文档，避免依赖 /home/user 环境。
+        # 仓库只保留当前版本文档；历史发布说明不再入库。仅校验实际存在的成对文档，避免依赖本机环境。
         docbase = GH if GH.exists() else ROOT
         pairs = [(cn, en) for cn, en in pairs if (docbase / cn).exists() and (docbase / en).exists()]
-        ok(len(pairs) >= (24 if GH.exists() else 3), f'文档配对数不足: {len(pairs)}')
+        ok(len(pairs) >= 6, f'文档配对数不足: {len(pairs)}')
         for cn, en in pairs:
             cp, ep = docbase / cn, docbase / en
             ok(cp.exists(), f'缺中文原稿 {cn}')
@@ -214,7 +207,8 @@ def main():
         # 生产目录同步根英文文档
         for name in ['README.en.md', 'CHANGELOG.en.md', 'README-双版本.en.md', '双版本说明.en.md', '邮件验证码配置.en.md']:
             ok((ROOT / name).exists(), f'生产目录缺 {name}')
-        ok((ROOT / 'CHANGELOG.en.md').read_text(encoding='utf-8').count('\n') > 150, 'CHANGELOG.en.md 内容过短')
+        ch_en = (ROOT / 'CHANGELOG.en.md').read_text(encoding='utf-8')
+        ok(len(ch_en) > 400 and '## v2.2.0 Theme Studio Edition' in ch_en, 'CHANGELOG.en.md 应为当前版本摘要')
 
     test('GitHub 文档双语镜像齐全、可点击互链解析正确、英文译文结构完整', t_docs_pairs)
 

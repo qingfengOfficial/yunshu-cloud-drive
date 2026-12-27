@@ -54,7 +54,7 @@ When `serveStatic` is enabled (default `true`), both editions publicly host the 
 - Accessible on desktop and mobile at 390×844, with support for `prefers-reduced-motion`; E57 adds a top-bar reading progress indicator and sticky state, fine-pointer hero parallax, staggered workflow entrance, pointer spotlight on capability cards, and FAQ answer fade-in;
 - The "Official Website Landing Page" entry in the drive app sidebar points to `/landing.html`, and the main button on the official website points to `/` to enter the current edition.
 
-## E78–E86 Dual-Edition Differences
+## Dual-Edition Differences
 
 | Capability | Account Workspace Edition | Public Delivery Edition |
 |---|---|---|

@@ -1,6 +1,6 @@
-# Yunshu Drive MCP Support (E130 + E131 + E132 + E133 + E134 + E135 + E136 + E137 + E138 enhancements)
+# Yunshu Drive MCP Support
 
-> Applies to v2.2.0 Theme Studio Edition source maintenance through E145 (MCP features since E130; E131–E138 are same-version enhancements). Zero new dependencies: Node.js ≥ 18 only. Implementation lives in `mcp.js` and `mcp-client.js`.
+> Applies to v2.2.0 Theme Studio Edition. Zero new dependencies: Node.js ≥ 18 only. Implementation lives in `mcp.js` and `mcp-client.js`.
 
 ## Two directions
 

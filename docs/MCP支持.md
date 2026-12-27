@@ -1,6 +1,6 @@
-# 云枢网盘 MCP 支持指南（E130 + E131 + E132 + E133 + E134 + E135 + E136 + E137 + E138 增强）
+# 云枢网盘 MCP 支持指南
 
-> 适用版本：v2.2.0 主题工坊版（源码维护到 E145；MCP 能力自 E130 起，E131–E138 为同版本增强）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
+> 适用版本：v2.2.0 主题工坊版。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
 
 ## 一、两种方向
 
