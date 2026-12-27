@@ -1,16 +1,16 @@
-# 安全策略 / Security Policy
+# 安全策略
 
-## 支持范围 / Supported versions
+## 支持范围
 
 - **当前主线：** GitHub `main` 分支（当前 v2.2.0 主题工坊版），是唯一接受安全修复的源码版本。
 - **发布包：** 最新 GitHub Release 与 `main` 同步；旧版本请先升级到最新版本再复测问题。
 - **部署形态：** 单机自托管（Node.js ≥ 18、JSON/磁盘数据目录）；不包含集群/多租户高可用方案。
 
-## 报告漏洞 / Reporting a vulnerability
+## 报告漏洞
 
 请**不要**在公开 Issue 中披露可直接利用的漏洞细节、真实令牌、Cookie、用户文件或服务器数据。
 
-- 首选：GitHub 仓库 **Security → Report a vulnerability**（私密 Security Advisory）：
+- 首选：GitHub 仓库的「安全 → 报告漏洞」入口（私密安全通告）：
   <https://github.com/qingfengOfficial/yunshu-cloud-drive/security/advisories/new>
 - 报告建议包含：
   1. 受影响版本/提交（`git rev-parse HEAD` 或 Release 标签）与部署方式（是否经反向代理、是否开启 HTTPS、关键配置字段，注意脱敏）；

@@ -35,8 +35,18 @@
 
 | 官网宣传页 | 账号页「档案馆入口」 |
 |:---:|:---:|
-| ![官网宣传页：纸本档案美学与能力地图](docs/assets/showcase-landing.png) | ![账号页：双栏品牌栏与纸本登录卡](docs/assets/showcase-account.png) |
-| 中英文切换、指针视差、能力地图与双版本对比。 | 深色品牌栏、档案叠页插画与四模式滑动标签。 |
+| ![官网宣传页：纸本档案美学与能力地图](docs/assets/showcase-landing.png) | ![账号页：档案馆入口浮层与纸本登录卡](docs/assets/showcase-account.png) |
+| 中英文切换、指针视差、能力地图与双版本对比。 | 档案馆入口浮层、深色品牌栏与四模式登录标签。 |
+
+| 主题工坊 · 纸本档案（默认） | 主题工坊 · 拂晓 |
+|:---:|:---:|
+| ![主题工坊：纸本档案选中态](docs/assets/showcase-theme-paper.png) | ![主题工坊：拂晓选中态](docs/assets/showcase-theme-fluent.png) |
+| 暖纸、朱砂、宋体标题与细线页签；下挂 8 纸色与跟随系统。 | 无衬线几何、4px 圆角、白底与下划线页签。 |
+
+| 主题工坊 · 液态玻璃 | 主题工坊 · 印刷粗野 |
+|:---:|:---:|
+| ![主题工坊：液态玻璃选中态](docs/assets/showcase-theme-glass.png) | ![主题工坊：印刷粗野选中态](docs/assets/showcase-theme-brutal.png) |
+| 极光深色底、漂浮胶囊、高光描边与背景模糊。 | 2px 硬墨边框、硬偏移阴影、直角与等宽标签。 |
 
 | 传输中心 3.0 | 传输策略 |
 |:---:|:---:|
@@ -48,10 +58,15 @@
 | ![调阅台：全局聚合检索与作用域胶囊](docs/assets/showcase-palette.png) | ![通知中心：筛选统计与批量管理](docs/assets/showcase-notifications.png) |
 | 聚合文件、分享、留言、审批、通知与回收站，支持最近使用。 | 6 项统计、类型筛选、搜索、全部已读与深链跳转。 |
 
-| 剪贴板 2.0 | 手机端与公共投递版 |
+| 剪贴板 2.0 | MCP 接入 |
 |:---:|:---:|
-| ![剪贴板：粘贴文本自动生成 txt 文件](docs/assets/showcase-clipboard.png) | ![公共投递版：传输中心仅本机策略与上传任务](docs/assets/showcase-public.png) |
-| 系统文件/截图/文本粘贴上传，内部剪贴板跨标签同步。 | 手机 390×844 适配；公共版保持本机策略与匿名投递边界。 |
+| ![剪贴板：粘贴文本自动生成 txt 文件](docs/assets/showcase-clipboard.png) | ![MCP 接入：云枢 MCP 服务端与外部 MCP 服务器面板](docs/assets/showcase-mcp.png) |
+| 系统文件/截图/文本粘贴上传，内部剪贴板跨标签同步。 | 内置 MCP 服务端（33 个工具、流式 HTTP 与 stdio 桥接）与外部 MCP 服务器管理面板。 |
+
+| 公共投递版 · 传输中心 |
+|:---:|
+| ![公共投递版：传输中心仅本机策略与上传任务](docs/assets/showcase-public.png) |
+| 公共版保持本机策略与匿名投递边界，不开放账户数据与远程下载。 |
 
 ## 双版本
 
@@ -149,11 +164,11 @@ bash ensure-up.sh
 - **大文件分享 / 大文件传输 / 访客上传 / 投递箱 / 局域网文件共享**：支持断点续传、上传队列、提取码、有效期、访问上限、访客留言回复、投递收集 2.0 与整包 ZIP 流式下载。
 - **Nextcloud / Seafile / Cloudreve / 阿里云盘 / Google Drive / Dropbox 的轻量自托管替代选型**：云枢聚焦零依赖单机自托管、单文件前端与双版本治理；不提供原生桌面/手机同步客户端、S3/OSS/COS/OneDrive 多云存储适配或 BT 下载，选型前请核对边界。
 - **带审批、审计、回收站、通知、版本历史的团队网盘**：1–5 人顺序文件审批、审计中心、回收站 2.0、通知中心 2.0、团队空间、版本时光机 2.0 与流转账本。
-- **中文界面 / 中英文切换 / 离线 PWA / 手机适配的私有云盘**：桌面与手机 390×844 布局、六套主题装帧（纸本 / 夜读 / 青瓷 / 蓝晒 / 秋藏 / 紫檀）与跟随系统、离线 PWA 静态外壳与全局中英文切换。
+- **中文界面 / 中英文切换 / 离线 PWA / 手机适配的私有云盘**：桌面与手机 390×844 布局、四套独立设计语言（纸本档案 / 拂晓 / 液态玻璃 / 印刷粗野）与纸本 8 纸色跟随系统、离线 PWA 静态外壳与全局中英文切换。
 
-## 关键词 / Search keywords
+## 关键词
 
-**中文关键词（按场景分类）**
+**关键词（按场景分类）**
 
 - **产品与部署**：私有云盘、自托管网盘、自建网盘、开源网盘、开源私有云、个人网盘、个人云盘、家庭 NAS、NAS 网盘、homelab 文件存储、局域网文件共享、文件服务器、本地部署、数据自主、零依赖网盘、无数据库网盘、Node.js 网盘、Node.js 文件服务器、轻量网盘、双版本网盘、私有云、Apache-2.0 开源协议。
 - **传输与分享**：WebDAV 网盘、WebDAV 文件服务器、WebDAV 2.0、大文件传输、大文件分享、文件分享链接、提取码分享、有效期分享、访客上传、投递箱、投递收集、访客留言、断点续传、上传队列、下载队列、远程下载、传输中心、实时吞吐、传输限速、上传并发、分片上传、Range 下载、秒传去重、整包 ZIP 下载。
@@ -162,14 +177,6 @@ bash ensure-up.sh
 - **替代选型（轻量自托管参考，非等价）**：Nextcloud 轻量替代、Seafile 替代、Cloudreve 替代、ownCloud 替代、阿里云盘替代、百度网盘替代、Google Drive 替代、Dropbox 替代。
 - **边界说明**：不含原生桌面/手机同步客户端、S3/OSS/COS/OneDrive 多云存储适配、BT/FTP/S3 下载或视频转码；关键词仅描述已实现能力与适用选型。
 
-**English keywords (by category)**
-
-- **Product & deployment**: self-hosted cloud drive, self-hosted cloud storage, private cloud, private cloud storage, personal cloud, personal cloud storage, open-source cloud drive, open-source file server, home NAS, NAS alternative, homelab, homelab file server, LAN file sharing, on-premise cloud, local deployment, data ownership, zero-dependency cloud drive, zero-dependency file server, no database file server, Node.js cloud drive, Node.js file server, lightweight cloud drive, dual-edition cloud drive, Apache-2.0.
-- **Transfer & sharing**: WebDAV server, WebDAV cloud drive, WebDAV 2.0, large file transfer, large file sharing, file share link, extraction code, expiry link, guest upload, drop box, drop collection, guest comments, resumable upload, upload queue, download queue, remote download, transfer center, live throughput, bandwidth limit, upload concurrency, multipart upload, Range download, deduplication, streaming ZIP download.
-- **Security & governance**: file approvals, sequential approvals, notification center, audit center, activity ledger, trash center, version history, version compare, version time machine, team spaces, shared library, file lock, Passkey, passwordless login, TOTP, 2FA, two-factor authentication, app-specific password, API token, private vault, AES-256-GCM, scrypt, data guard, backup restore, integrity check, admin diagnostics.
-- **Docs & UX**: online documents, Markdown editor, collaborative editing, document templates, media center, photo lightbox, memories slideshow, command palette, global search, Cmd+K, Chinese/English switch, Chinese interface, dark reading mode, offline PWA, PWA, responsive layout, mobile friendly, paper-archive aesthetic, landing page.
-- **Alternative evaluation (lightweight self-hosted reference, not equivalent)**: Nextcloud alternative, Seafile alternative, Cloudreve alternative, ownCloud alternative, Aliyun Drive alternative, Baidu Netdisk alternative, Google Drive alternative, Dropbox alternative.
-- **Boundaries**: no native desktop/mobile sync clients, no S3/OSS/COS/OneDrive storage adapters, no BT/FTP/S3 downloads, no video transcoding; keywords describe implemented capabilities and selection scenarios only.
 
 ## 开源协议
 

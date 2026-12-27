@@ -4,14 +4,14 @@
 |---|---|
 | [配置指南](配置指南.md) | 配置项总表、配置文件位置、双版本推荐配置、环境变量覆盖、反向代理 / Passkey / 邮件注意事项 |
 | [部署指南](部署指南.md) | 源码包目录速览、本机启动、systemd / supervisor、Nginx HTTPS、备份与排障 |
-| [MCP 支持指南](MCP支持.md)（[English](en/MCP.md)） | 云枢作为 MCP 服务端（HTTP `/mcp`、stdio 桥接、33 个工具、资源 / 提示词）与 MCP 客户端（外部服务器、白名单、调用历史与预设）的配置、权限边界与排障 |
-| [Agent 操作配置指南](Agent操作配置指南.md)（[English](en/Agent-Setup.md)） | 把外部 AI Agent 接入云枢：接入方式选择、令牌与最小授权、常见客户端配置位置、复制即用模板、系统提示词模板、常用工具调用、典型流程与排障清单 |
-| [Configuration Guide (English)](en/CONFIGURATION.md) | English configuration reference |
-| [Deployment Guide (English)](en/DEPLOYMENT.md) | English deployment guide |
+| [MCP 支持指南](MCP支持.md)（[英文版](en/MCP.md)） | 云枢作为 MCP 服务端（HTTP `/mcp`、stdio 桥接、33 个工具、资源 / 提示词）与 MCP 客户端（外部服务器、白名单、调用历史与预设）的配置、权限边界与排障 |
+| [Agent 操作配置指南](Agent操作配置指南.md)（[英文版](en/Agent-Setup.md)） | 把外部 AI Agent 接入云枢：接入方式选择、令牌与最小授权、常见客户端配置位置、复制即用模板、系统提示词模板、常用工具调用、典型流程与排障清单 |
+| [配置指南（英文版）](en/CONFIGURATION.md) | 英文版配置参考 |
+| [部署指南（英文版）](en/DEPLOYMENT.md) | 英文版部署说明 |
 | [部署样例（docs/deploy）](deploy/README.md) | Nginx、systemd、supervisor 占位示例 |
-| [双版本说明](../双版本说明.md)（[English](../双版本说明.en.md)） | 账户空间版与公共投递版的边界、启动与数据守护 |
-| [双版本部署（README-双版本）](../README-双版本.md)（[English](../README-双版本.en.md)） | 双版本部署与功能差异 |
-| [邮件验证码配置](../邮件验证码配置.md)（[English](../邮件验证码配置.en.md)） | Resend、Turnstile 与管理员后台配置说明 |
+| [双版本说明](../双版本说明.md)（[英文版](../双版本说明.en.md)） | 账户空间版与公共投递版的边界、启动与数据守护 |
+| [双版本部署（README-双版本）](../README-双版本.md)（[英文版](../README-双版本.en.md)） | 双版本部署与功能差异 |
+| [邮件验证码配置](../邮件验证码配置.md)（[英文版](../邮件验证码配置.en.md)） | Resend、Turnstile 与管理员后台配置说明 |
 | [v2.2.0 主题工坊版发布说明](RELEASE_v2.2.0.md) | 当前版本能力、升级兼容、验收范围与边界 |
 | [v2.0.0 最终版发布说明（历史 PDF）](云枢网盘-v2.0.0-最终版发布说明.pdf) | 历史版本发布说明存档 |
 | [结构治理评估](REFACTOR_ASSESSMENT.md) | 架构与治理评估 |

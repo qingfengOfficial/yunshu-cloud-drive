@@ -84,9 +84,10 @@ def main():
     def t_mcp_doc():
         zh = read('docs/MCP支持.md')
         en = read('docs/en/MCP.md')
-        for kw in ['两种方向', '使用前检查', 'HTTP Streamable MCP', 'stdio 桥接', '工具清单（33 个）', 'Resources、Prompts 与参数补全',
+        for kw in ['两种方向', '使用前检查', '流式 HTTP 接入', 'stdio 桥接', '工具清单（33 个）', '资源、提示词与参数补全', '接口（REST API）',
                    '权限与安全边界', '限制与说明', '云枢作为 MCP 客户端', '常见问题', '自测']:
             ok(kw in zh, 'MCP支持.md 缺少章节/关键词: ' + kw)
+        ok('HTTP Streamable MCP' not in zh, '中文 MCP 指南不出现英文标题/整句')
         for kw in ['Two directions', 'Before you start', 'HTTP Streamable MCP', 'stdio bridge', 'Tools (33)',
                    'Resources, prompts, and completions', 'Permissions and security boundaries', 'Limits and notes',
                    'Yunshu as an MCP client', 'FAQ', 'Self-tests']:

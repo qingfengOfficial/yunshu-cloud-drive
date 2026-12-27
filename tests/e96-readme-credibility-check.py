@@ -69,8 +69,10 @@ def main():
                 ok(bad not in raw, f'{lang} 不含虚假第三方结论: {bad}')
 
     def t_keywords_and_links():
-        for kw in ['常见搜索与适用场景', '中文关键词（按场景分类）', 'English keywords (by category)', '仅用于检索和说明已实现的功能范围', '不代表与任何竞品等价']:
+        for kw in ['常见搜索与适用场景', '关键词（按场景分类）', '仅用于检索和说明已实现的功能范围', '不代表与任何竞品等价']:
             ok(kw in zh, 'README.md 保留关键词段/声明: ' + kw)
+        ok('English keywords (by category)' not in zh, '中文 README 不再包含英文关键词段')
+        ok('中文关键词（按场景分类）' not in zh, '中文 README 不再使用中英混排关键词标题')
         for kw in ['Common searches and use cases', 'English keywords (by category)', 'Chinese search keywords (中文)', 'only for discoverability', 'not a claim of equivalence']:
             ok(kw.lower() in en.lower(), 'README.en.md 保留关键词段/声明: ' + kw)
         for kw in ['Nextcloud 轻量替代', 'Seafile 替代', 'Cloudreve 替代', 'WebDAV 文件服务器', '大文件传输', '访客上传', '文件审批', '审计中心', '回收站', '版本历史', '离线 PWA', '中英文切换']:

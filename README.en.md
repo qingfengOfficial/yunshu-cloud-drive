@@ -35,8 +35,18 @@ Current version: **v2.2.0 Theme Studio Edition (feature baseline E145, 2026-12-2
 
 | Official Landing Page | Account Page "Archive Entrance" |
 |:---:|:---:|
-| ![Official landing page: paper-archive aesthetic and capability map](docs/assets/showcase-landing.png) | ![Account page: two-column brand column and paper login card](docs/assets/showcase-account.png) |
-| Chinese/English switching, pointer parallax, capability map, and dual-edition comparison. | Dark brand column, stacked archive illustration, and four sliding login tabs. |
+| ![Official landing page: paper-archive aesthetic and capability map](docs/assets/showcase-landing.png) | ![Account page: archive entrance overlay and paper login card](docs/assets/showcase-account.png) |
+| Chinese/English switching, pointer parallax, capability map, and dual-edition comparison. | Archive entrance overlay, dark brand column, and four sliding login tabs. |
+
+| Theme Studio · Paper Ledger (default) | Theme Studio · Fluent Dawn |
+|:---:|:---:|
+| ![Theme Studio: Paper Ledger selected](docs/assets/showcase-theme-paper.png) | ![Theme Studio: Fluent selected](docs/assets/showcase-theme-fluent.png) |
+| Warm paper, cinnabar accents, Songti titles, and hairline rules; eight paper tones plus Follow system. | Sans-serif geometry, 4px corners, white ground, and underline tabs. |
+
+| Theme Studio · Liquid Glass | Theme Studio · Print Brutal |
+|:---:|:---:|
+| ![Theme Studio: Liquid Glass selected](docs/assets/showcase-theme-glass.png) | ![Theme Studio: Print Brutal selected](docs/assets/showcase-theme-brutal.png) |
+| Deep aurora ground, floating capsules, specular outlines, and backdrop blur. | 2px hard ink borders, hard offset shadows, straight corners, and equal-width labels. |
 
 | Transfer Center 3.0 | Transfer Policy |
 |:---:|:---:|
@@ -48,10 +58,15 @@ Current version: **v2.2.0 Theme Studio Edition (feature baseline E145, 2026-12-2
 | ![Review Desk: global aggregate search and scope chips](docs/assets/showcase-palette.png) | ![Notification Center: filter stats and bulk management](docs/assets/showcase-notifications.png) |
 | Aggregates files, shares, comments, approvals, notifications, and trash with recents. | Six stat cards, type filters, search, mark-all-read, and deep links. |
 
-| Clipboard 2.0 | Mobile and Public Delivery Edition |
+| Clipboard 2.0 | MCP Access |
 |:---:|:---:|
-| ![Clipboard: pasting text automatically generates a txt file](docs/assets/showcase-clipboard.png) | ![Public Delivery Edition: Transfer Center keeps only local policy and uploads](docs/assets/showcase-public.png) |
-| System file/screenshot/text paste upload with cross-tab internal clipboard. | Mobile 390×844 adaptation; public edition keeps local policy and anonymous drop boundaries. |
+| ![Clipboard: pasting text automatically generates a txt file](docs/assets/showcase-clipboard.png) | ![MCP Access: Yunshu MCP server and external MCP server panel](docs/assets/showcase-mcp.png) |
+| System file/screenshot/text paste upload with cross-tab internal clipboard. | Built-in MCP server (33 tools, Streamable HTTP, and stdio bridge) plus external MCP server management. |
+
+| Public Delivery Edition · Transfer Center |
+|:---:|
+| ![Public Delivery Edition: Transfer Center keeps only local policy and uploads](docs/assets/showcase-public.png) |
+| Public edition keeps local-only policy and anonymous drop boundaries, without account data or remote downloads. |
 
 ## Dual Editions
 

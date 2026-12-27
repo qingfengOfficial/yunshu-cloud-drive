@@ -1,6 +1,6 @@
 # 云枢网盘 MCP 支持指南
 
-> 适用版本：v2.2.0 主题工坊版。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。想让 AI Agent 按步骤接入并开始操作文件，请同时阅读 [Agent 操作配置指南](Agent操作配置指南.md)。
+> 适用版本：v2.2.0 主题工坊版。MCP（模型上下文协议）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。想让 AI Agent 按步骤接入并开始操作文件，请同时阅读 [Agent 操作配置指南](Agent操作配置指南.md)。
 
 ## 一、两种方向
 
@@ -27,7 +27,7 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 
 ## 三、云枢作为 MCP 服务端
 
-### 1. HTTP Streamable MCP（推荐）
+### 1. 流式 HTTP 接入（推荐）
 
 端点：`https://你的云枢域名/mcp`（本地 `http://127.0.0.1:8088/mcp`）。
 
@@ -127,11 +127,11 @@ node mcp.js --config /path/to/config.json
 
 所有工具带 MCP 注解（`readOnlyHint` / `destructiveHint` / `openWorldHint`），`tools/list` 支持分页。
 
-### 4. Resources、Prompts 与参数补全
+### 4. 资源、提示词与参数补全
 
-- **Resources**：`yunshu://file/<id>`（列出未回收站文件，读取返回文本或 base64 blob）、`yunshu://folder/<id>`（列出文件夹直接子项，`root` 表示根目录）。
+- **资源**：`yunshu://file/<id>`（列出未回收站文件，读取返回文本或 base64 blob）、`yunshu://folder/<id>`（列出文件夹直接子项，`root` 表示根目录）。
 - **资源模板**：通过 `resources/templates/list` 返回文件与文件夹 URI 模板，供客户端提示可读取的资源形态。
-- **Prompts**：`summarize_file`（参数 `id`）、`find_file`（参数 `query`）、`share_file`（参数 `id`、`days`）。
+- **提示词**：`summarize_file`（参数 `id`）、`find_file`（参数 `query`）、`share_file`（参数 `id`、`days`）。
 - **参数补全**：`completion/complete` 支持文件 `id`（按 id / 文件名前缀补全）与 `share_file.days`（给出 1 / 3 / 7 / 30）。
 
 ### 5. 权限与安全边界
@@ -189,7 +189,7 @@ node mcp.js --config /path/to/config.json
 - **HTTP（Streamable HTTP）**：向配置 URL POST JSON-RPC，`Accept: application/json, text/event-stream`；兼容 JSON 与 SSE 两种响应体；回传 `Mcp-Session-Id` 与 `MCP-Protocol-Version`；可配置 `Authorization` 等请求头。
 - **stdio**：使用 `child_process.spawn(command, args, { shell:false })` 启动本地 MCP 进程，按行 JSON-RPC 通信，可配置 `args`、`cwd`、`env`；默认 20 秒超时，结束后自动终止子进程。
 
-### 3. REST API
+### 3. 接口（REST API）
 
 | 方法与路径 | 说明 |
 |---|---|

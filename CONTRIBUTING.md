@@ -1,4 +1,4 @@
-# 贡献指南 / Contributing
+# 贡献指南
 
 感谢愿意改进云枢网盘。这个项目刻意保持**零 npm 运行时依赖**与单文件部署体验，提交前请先读本指南。
 
@@ -23,7 +23,7 @@ python3 tests/e98-security-check.py
 
 GitHub 仓库同时包含：
 
-- 根目录 `server.js`、`index.html`、`landing.html`、`sw.js` —— **唯一规范源（canonical）**；
+- 根目录 `server.js`、`index.html`、`landing.html`、`sw.js` —— **唯一规范源**；
 - `账户空间版/` 与 `公共投递版/` 下的同名文件 —— 必须与根目录**逐字节一致**。
 
 请只编辑根目录文件，然后同步副本：
@@ -57,13 +57,3 @@ node tools/editions.js --check  # 校验三份副本哈希一致（CI 会跑）
 ## 报告问题
 
 使用 `.github/ISSUE_TEMPLATE/` 中的 Bug / 功能建议表单，写清版本、部署方式（是否反代/HTTPS）、复现步骤、期望与实际结果；请先搜索是否已有相同 Issue。涉及安全漏洞请改走私密 Advisory。
-
----
-
-## English summary
-
-- Zero runtime npm dependencies; Node.js ≥ 18, no `npm install` required.
-- Edit only canonical root files (`server.js`, `index.html`, `landing.html`, `sw.js`), then run `node tools/editions.js --sync` and `node tools/editions.js --check`.
-- Before opening a PR run: `node --check server.js`, `node tools/editions.js --check`, `node tests/ci-smoke.js`, `python3 tests/e98-security-check.py`.
-- Never commit real tokens, `config.json`, `data/`, logs, or user data. Report vulnerabilities privately via GitHub Security Advisories (see `SECURITY.md`).
-- Self-tests are author-run checks, not third-party audits or production certification; describe coverage honestly.
