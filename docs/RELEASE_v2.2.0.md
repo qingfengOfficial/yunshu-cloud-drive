@@ -35,3 +35,9 @@
 - 本项目自测覆盖主题工坊、次级面板、剩余业务模块、动效降级、MCP 双向支持、双版本边界、三版一致性与源码包逐文件哈希对版；测试为作者本地自测，不是第三方复现、独立安全审计或生产级保证。
 - 视觉效果以 Chromium 桌面 1440×900 与手机 390×844 实测为准；未在真实微信 / 企业微信 WebView 完整矩阵实测 `@starting-style`、`dvh`、`backdrop-filter`。
 - 动效层只覆盖视觉表现，不改任何业务逻辑、权限、配额或接口；完整边界见 [README](../README.md)。
+
+## 六、文档
+
+- [MCP 支持指南](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/MCP支持.md)（[English](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/en/MCP.md)）：HTTP / stdio 接入、33 个工具、资源与提示词、外部 MCP 白名单 / 调用历史 / 预设、权限边界与排障。
+- [Agent 操作配置指南](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/Agent操作配置指南.md)（[English](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/en/Agent-Setup.md)）：接入方式选择、令牌与最小授权、常见客户端配置位置、复制即用模板、系统提示词模板、常用工具调用与典型流程。
+- 完整文档索引见 [docs/README.md](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/README.md)。
