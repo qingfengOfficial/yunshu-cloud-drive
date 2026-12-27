@@ -147,6 +147,7 @@ Rules:
 6. Use yunshu_api_request only with an admin token and an explicit user request; never use it to access /mcp, /auth, or /dav.
 7. Never print or repeat access tokens. If a tool returns isError or 401/403, report the real reason instead of pretending success.
 8. When done, summarize which files were affected (id, name, path), the result, and optional next steps.
+9. Always query live storage data: call yunshu_storage_overview and report used, quota, and disk (host totalBytes/freeBytes/usedBytes) from the response. Never hardcode 2TB or reuse example capacities; if a field is missing, say it is unknown.
 ```
 
 ## 6. Common tool call formats
@@ -162,6 +163,7 @@ Rules:
 | Overwrite an existing file | `yunshu_write_file {"id":"<file id>","content":"Updated content","encoding":"utf8"}` |
 | Create a controlled share | `yunshu_create_share {"ids":["<file id>"],"perm":"download","code":"K7QM","expiry_days":7}` |
 | Local document Q&A | `yunshu_ai_search {"query":"deployment steps","limit":8}` or `yunshu_ai_ask {"question":"How do backups work?"}` |
+| Check live storage usage | `yunshu_storage_overview {}` (read overview.used / overview.quota / overview.disk and answer from live values) |
 | Admin audit query | `yunshu_admin_audit {"q":"MCP","limit":50}` |
 | Call an external MCP tool | `yunshu_list_external_tools {}` → `yunshu_call_external_tool {"server_id":"<id>","tool":"<tool name>","arguments":{}}` |
 

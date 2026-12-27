@@ -104,7 +104,7 @@ Desktop client example:
 | | `yunshu_read_file` | Read by ID or name; UTF-8 text or base64 binary, default 256 KiB, up to 4 MiB |
 | | `yunshu_file_versions` | List version history |
 | | `yunshu_restore_version` | Restore a version |
-| | `yunshu_storage_overview` | Storage usage, quota, and item stats |
+| | `yunshu_storage_overview` | Storage usage, quota, real host disk availability, and item stats |
 | Write | `yunshu_create_folder` | Create a folder (`parent` defaults to `root`) |
 | | `yunshu_write_file` | Create or overwrite a file (UTF-8/base64, ≤ 16 MiB per call); without `id`, a same-name file in the same folder is overwritten |
 | | `yunshu_move_items` | Move 1–200 items; conflict policy `rename` / `skip` / `overwrite` |
@@ -157,6 +157,7 @@ Other security conventions:
 
 ### 6. Limits and notes
 
+- Storage capacity: `yunshu_storage_overview` returns `overview.used` (current space usage), `overview.quota` (the configured account quota), and `overview.disk` (live `totalBytes`, `usedBytes`, and `freeBytes` from the filesystem hosting the data directory). Report capacity or free space only from the live response; never assume a fixed capacity or reuse example values from the docs (such as 2TB). `quota` limits uploads; `disk` reflects real host headroom.
 - `yunshu_write_file`: up to ~16 MiB per call; use the web UI or chunked REST upload for larger files.
 - `yunshu_read_file`: default 256 KiB, adjustable up to 4 MiB; truncated reads set `truncated: true`.
 - Tool result text beyond 48000 characters is truncated with a hint to narrow the query.

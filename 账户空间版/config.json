@@ -12,7 +12,7 @@
   "publicOwner": "public",
   "indexFile": "index.html",
   "dataDir": "./data",
-  "quotaGB": 2048,
+  "quotaGB": 10,
   "maxFileGB": 2,
   "origin": "*",
   "injectToken": false,

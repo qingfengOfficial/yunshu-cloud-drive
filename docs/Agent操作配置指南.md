@@ -149,6 +149,7 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 6. yunshu_api_request 仅限管理员令牌且用户明确要求时使用；不要用它访问 /mcp、/auth、/dav。
 7. 不输出、不复述访问令牌；工具返回 isError 或 401/403 时如实说明原因，不假装成功。
 8. 完成后简要汇报：操作了哪些文件（id、名称、路径）、结果、可选的下一步建议。
+9. 存储容量与已用空间必须实时查询：调用 yunshu_storage_overview 读取 used、quota 与 disk（宿主磁盘 totalBytes/freeBytes/usedBytes），按本次返回值如实汇报；禁止写死 2TB 或套用任何示例容量，字段缺失时说明未知。
 ```
 
 ## 六、常用工具调用格式
@@ -164,6 +165,7 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 | 覆盖已有文件 | `yunshu_write_file {"id":"<文件 id>","content":"更新后的内容","encoding":"utf8"}` |
 | 创建受控分享 | `yunshu_create_share {"ids":["<文件 id>"],"perm":"download","code":"K7QM","expiry_days":7}` |
 | 本地文档问答 | `yunshu_ai_search {"query":"部署步骤","limit":8}` 或 `yunshu_ai_ask {"question":"如何备份？"}` |
+| 查看真实存储用量 | `yunshu_storage_overview {}`（读取 overview.used / overview.quota / overview.disk，按实时值回答） |
 | 管理员审计查询 | `yunshu_admin_audit {"q":"MCP","limit":50}` |
 | 调用外部 MCP 工具 | `yunshu_list_external_tools {}` → `yunshu_call_external_tool {"server_id":"<id>","tool":"<工具名>","arguments":{}}` |
 

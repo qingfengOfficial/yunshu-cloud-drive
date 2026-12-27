@@ -104,7 +104,7 @@ node mcp.js --config /path/to/config.json
 | | `yunshu_read_file` | 按 ID 或名称读取内容；文本返回 UTF-8，二进制返回 base64，默认最多 256 KiB，上限 4 MiB |
 | | `yunshu_file_versions` | 查看历史版本 |
 | | `yunshu_restore_version` | 还原历史版本 |
-| | `yunshu_storage_overview` | 查看当前空间用量、配额与项目统计 |
+| | `yunshu_storage_overview` | 查看当前空间用量、配额、宿主磁盘真实可用空间与项目统计 |
 | 文件写入 | `yunshu_create_folder` | 新建文件夹（`parent` 默认 `root`） |
 | | `yunshu_write_file` | 新建或覆盖写入文件（UTF-8 / base64，单次 ≤ 16 MiB）；不带 `id` 且同目录同名时会自动覆盖 |
 | | `yunshu_move_items` | 批量移动（1–200 项），冲突策略 `rename` / `skip` / `overwrite` |
@@ -157,6 +157,7 @@ node mcp.js --config /path/to/config.json
 
 ### 6. 限制与说明
 
+- 存储容量口径：`yunshu_storage_overview` 返回 `overview.used`（当前空间已用）、`overview.quota`（管理员配置的账户配额）与 `overview.disk`（数据目录所在文件系统实时读取的 `totalBytes` / `usedBytes` / `freeBytes`）。回答容量、剩余空间时以本次调用返回值为准；不要假定固定容量，也不要把文档示例值（如 2TB）当成真实容量。`quota` 决定上传上限，`disk` 反映宿主机真实余量。
 - 单次 `yunshu_write_file` 上限约 16 MiB；更大的文件请使用网页或 REST 分片上传。
 - `yunshu_read_file` 默认读取前 256 KiB，可通过 `max_bytes` 调至 4 MiB；超出会标记 `truncated: true`。
 - 单次工具结果文本超过 48000 字符会截断并提示缩小查询范围。

@@ -58,7 +58,7 @@ bash start-account.sh     # or start-public.sh / start-both.sh
 
 | Key | Default | Description |
 |---|---|---|
-| `quotaGB` | `10` | Total space quota in GB (examples: 2048 account / 100 public) |
+| `quotaGB` | `10` | Configured application storage quota in GB (default `10`); this is not the host disk size. Set it to match your deployment and member allocation; restart after changing. Public delivery commonly uses `100` |
 | `maxFileGB` | `2` | Single file size limit in GB |
 | `zipLimitGB` | `4` | Per-ZIP limit in GB (ZIP format 4GB constraint) |
 | `downloadCacheGB` | `8` | Persistent download snapshot cache limit in GB |
@@ -66,6 +66,8 @@ bash start-account.sh     # or start-public.sh / start-both.sh
 | `versionMaxCount` | `5` | History versions kept per file; `0` disables history (max 50) |
 | `textPreviewMaxBytes` | `524288` | Text preview read limit in bytes |
 | `searchIndexMaxBytes` | `2097152` | Full-text search index read limit per file in bytes (2MB default) |
+
+> Note: `quotaGB` is the application quota configured by the administrator; account usage and remaining quota are calculated from it. The real host filesystem total, used, and available bytes are read from the data directory's disk by the server and returned live in the `disk` field (`totalBytes`, `usedBytes`, `freeBytes`) of `/me` and `/storage/overview`. The UI shows both, and agents must quote the live values rather than assuming a fixed capacity or copying example values from the docs.
 | `activityMaxEntries` | `300` | Max activity ledger entries per account (10–2000) |
 | `dropClosed` / `dropMaxFiles` | per-share | Drop-share state/limits, not global configuration keys |
 | `remoteFetchAllowedHosts` | `[]` | Host allow-list for remote fetch; private/loopback addresses are blocked by default |

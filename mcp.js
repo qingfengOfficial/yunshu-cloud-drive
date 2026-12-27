@@ -286,7 +286,7 @@ const TOOL_DEFS = [
     inputSchema: { type: 'object', required: ['id', 'version_id'], properties: { id: { type: 'string' }, version_id: { type: 'string' } } },
   },
   {
-    name: 'yunshu_storage_overview', title: '存储与统计', description: '查看当前空间用量、配额与项目统计（/storage/overview 与 /me）。',
+    name: 'yunshu_storage_overview', title: '存储与统计', description: '查看当前空间用量、账户配额、宿主磁盘真实可用空间与项目统计（/storage/overview 与 /me）；容量以本次实时返回值为准，不假设固定值。',
     annotations: { readOnlyHint: true, openWorldHint: false },
     inputSchema: { type: 'object', properties: {} },
   },

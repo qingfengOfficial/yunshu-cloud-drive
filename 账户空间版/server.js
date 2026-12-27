@@ -153,6 +153,20 @@ try{ fs.mkdirSync(VAULT_DIR, { recursive: true, mode:0o700 }); }catch(e){}
 fs.mkdirSync(TMP, { recursive: true });
 fs.mkdirSync(SEARCH_INDEX_DIR, { recursive: true });
 
+/* 真实主机磁盘口径：统一读取数据目录所在文件系统，供 /me、存储概览与管理诊断复用。
+   返回字节数；读取失败时返回 null，界面与 Agent 应显示“未知”而不是固定容量。 */
+function hostDiskStats(){
+  try{
+    if (typeof fs.statfsSync !== 'function') return null;
+    const st = fs.statfsSync(DIR);
+    const bsize = Number(st.bsize) || 0;
+    const totalBytes = (Number(st.blocks) || 0) * bsize;
+    const freeBytes = (Number(st.bavail) || 0) * bsize;
+    if (!(totalBytes > 0)) return null;
+    return { totalBytes, freeBytes, usedBytes: Math.max(0, totalBytes - freeBytes) };
+  }catch(e){ return null; }
+}
+
 /* 轻量审计日志：只记录元数据，不记录请求正文、令牌、Cookie 或文件内容。 */
 function auditRecord(entry){
   try{
@@ -3219,8 +3233,10 @@ function serveIndex(req, res){
   const html = loadIndex();
   if (html == null) return send(res, 404, { error: 'index.html not found' });
   if (indexGz.src !== html){
-    indexGz.buf = zlib.gzipSync(Buffer.from(html), { level: 9 });
-    indexGz.br = zlib.brotliCompressSync(Buffer.from(html), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } });
+    /* 性能：单文件首页约 2.3 MB，同步压缩用 br 5 级 + 大小提示比 9 级明显更快（本机约 62ms 对 192ms），体积仅约增 6% */
+    const raw = Buffer.from(html);
+    indexGz.buf = zlib.gzipSync(raw, { level: 6 });
+    indexGz.br = zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } });
     indexGz.etag = '"' + crypto.createHash('md5').update(html).digest('hex').slice(0, 20) + '"';
     indexGz.src = html;
   }
@@ -3263,8 +3279,8 @@ function serveLanding(req, res){
     const html = fs.readFileSync(LANDING, 'utf8');
     landingCache = {
       mtime: st.mtimeMs, html,
-      buf: zlib.gzipSync(Buffer.from(html), { level: 9 }),
-      br: zlib.brotliCompressSync(Buffer.from(html), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }),
+      buf: zlib.gzipSync(Buffer.from(html), { level: 6 }),
+      br: zlib.brotliCompressSync(Buffer.from(html), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }),
       etag: '"' + crypto.createHash('md5').update(html).digest('hex').slice(0, 20) + '"',
     };
   }
@@ -3791,8 +3807,7 @@ function collectDiagnostics(){
       try{ const meta = JSON.parse(fs.readFileSync(path.join(TMP, n), 'utf8')); if (!meta.touched || now - Number(meta.touched) > 30 * 60 * 1000) staleUploads++; }catch(_){ staleUploads++; }
     }
   }catch(e){}
-  let disk = null;
-  try{ const st = fs.statfsSync(DATA_DIR); disk = { freeBytes: Number(st.bavail) * Number(st.bsize), totalBytes: Number(st.blocks) * Number(st.bsize) }; }catch(e){}
+  const disk = hostDiskStats();
   let dbStat = null; try{ dbStat = fs.statSync(DBF); }catch(e){}
   const dbOk = !!(dbStat && dbStat.isFile());
   const checks = [
@@ -6304,7 +6319,7 @@ async function handleRequest(req, res) {
     if (p[0] === 'me' && req.method === 'GET'){
       const account = ownerId === 'admin' ? null : db.users[ownerId];
       const quota = account ? (Number.isFinite(Number(account.quotaBytes)) && Number(account.quotaBytes)>0 ? Number(account.quotaBytes) : 2*1024**3) : QUOTA;
-      return send(res, 200, { quota, used: used(undefined, ownerId), maxFile: MAX_FILE, name: '云枢', version: 8, share: true, zip: true, versions:VERSION_MAX > 0, rev: currentRevision(ownerId), user:req._principal.username, role:req._principal.role, accountMode:PUBLIC_MODE?'public-drop':'personal-spaces', publicMode:PUBLIC_MODE, spaceId:ownerId });
+      return send(res, 200, { quota, used: used(undefined, ownerId), disk: hostDiskStats(), maxFile: MAX_FILE, name: '云枢', version: 8, share: true, zip: true, versions:VERSION_MAX > 0, rev: currentRevision(ownerId), user:req._principal.username, role:req._principal.role, accountMode:PUBLIC_MODE?'public-drop':'personal-spaces', publicMode:PUBLIC_MODE, spaceId:ownerId });
     }
 
     /* ── E30 持久化下载队列 ── */
@@ -6663,8 +6678,8 @@ async function handleRequest(req, res) {
     /* E28: operational health / storage integrity diagnostics (administrator only). */
     if (p[0] === 'admin' && p[1] === 'health' && req.method === 'GET'){
       if (req._principal.role !== 'admin') return send(res,403,{error:'administrator role required'});
-      let disk = null;
-      try{ const st=fs.statfsSync(DIR); disk={ total:st.blocks*st.bsize, free:st.bavail*st.bsize, available:st.bavail*st.bsize }; }catch(e){ disk={ available:false }; }
+      const hd = hostDiskStats();
+      const disk = hd ? { total: hd.totalBytes, free: hd.freeBytes, available: hd.freeBytes, totalBytes: hd.totalBytes, freeBytes: hd.freeBytes, usedBytes: hd.usedBytes } : { available:false };
       let missingBlobs=0, sizeMismatch=0, missingVersions=0;
       const scoped = Object.values(db.items);
       for (const it of scoped){
@@ -6992,6 +7007,7 @@ async function handleRequest(req, res) {
       try{ dupGroups = await e62Duplicates(ownerId); }catch(e){ dupGroups = []; }
       return send(res, 200, {
         quota, used: usedBytes, free: Math.max(0, quota - usedBytes), percent: quota > 0 ? Math.min(100, Math.round(usedBytes / quota * 1000) / 10) : 0,
+        disk: hostDiskStats(),
         items: all.length, files: active.filter(it => it.kind !== 'folder').length, folders: active.filter(it => it.kind === 'folder').length,
         trashed: all.filter(it => it.trashed).length, trashBytes, versionBytes: totalVersionBytes, vaultBytes: vaultUsedBytes(ownerId), versionTop: verTop,
         byKind, largest, duplicates: dupGroups, duplicateGroups: dupGroups.length, duplicateWasted: dupGroups.reduce((n, g) => n + g.wasted, 0),
