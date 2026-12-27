@@ -39,7 +39,26 @@ def main():
     # 复用生产 db.json 的 206 条元数据 / 根目录 64 项做真实规模列表基准（不复制 711MB 内容块）
     tmp_data = srv.tmp / 'data'; tmp_data.mkdir(parents=True, exist_ok=True)
     prod_db = ROOT / 'data' / 'db.json'
-    if prod_db.exists(): shutil.copyfile(prod_db, tmp_data / 'db.json')
+    if prod_db.exists() and not os.environ.get('E152_FORCE_SYNTH'):
+        shutil.copyfile(prod_db, tmp_data / 'db.json')
+    else:
+        # CI 环境不带生产 db.json：合成同规模元数据（206 条 / 根目录 64 项）保证测试自洽
+        items = {}
+        def mk(i, name, kind, parent, size):
+            nid = f'n{i:06d}'
+            items[nid] = {'id': nid, 'name': name, 'kind': kind, 'parent': parent, 'size': size,
+                          'modified': f'2026-12-{(i % 28) + 1:02d}T08:{(i % 60):02d}:00.000Z',
+                          'owner': '我', 'ownerId': 'admin', '_rev': 1, 'hasContent': kind != 'folder',
+                          'mime': 'application/octet-stream' if kind == 'file' else ''}
+            return nid
+        folders = []
+        for i in range(64):
+            is_dir = i % 3 != 0
+            nid = mk(i, f'目录{i:02d}' if is_dir else f'文档{i:02d}.pdf', 'folder' if is_dir else 'file', 'root', 0 if is_dir else 2048 * (i + 1))
+            if is_dir: folders.append(nid)
+        for j in range(142):
+            mk(64 + j, f'子文件{j:03d}.txt', 'file', folders[j % len(folders)], 512 * (j + 1))
+        (tmp_data / 'db.json').write_text(json.dumps({'items': items}, ensure_ascii=False), encoding='utf-8')
     srv.start()
     try:
         def t_ui():
