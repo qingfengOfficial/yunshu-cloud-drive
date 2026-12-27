@@ -128,6 +128,7 @@ bash ensure-up.sh
 - [配置指南](docs/配置指南.md)
 - [部署指南](docs/部署指南.md)
 - [MCP 支持指南](docs/MCP支持.md)
+- [Agent 操作配置指南](docs/Agent操作配置指南.md)
 - [文档索引](docs/README.md)
 - [双版本部署说明](README-双版本.md)
 - [更新日志](CHANGELOG.md)

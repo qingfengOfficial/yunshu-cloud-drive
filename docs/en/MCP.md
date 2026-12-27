@@ -1,18 +1,53 @@
 # Yunshu Drive MCP Support
 
-> Applies to v2.2.0 Theme Studio Edition. Zero new dependencies: Node.js ≥ 18 only. Implementation lives in `mcp.js` and `mcp-client.js`.
+> Applies to v2.2.0 Theme Studio Edition. MCP (Model Context Protocol) lets external AI clients read and write Yunshu files, and lets Yunshu consume external MCP tools, resources, and prompts. The implementation lives in `mcp.js` and `mcp-client.js` with **zero new dependencies** — only Node.js ≥ 18 is required. For a step-by-step client setup walkthrough, see the [Agent Operations & Setup Guide](Agent-Setup.md).
 
 ## Two directions
 
-- **Yunshu as an MCP server**: external AI clients connect over **Streamable HTTP** (`POST /mcp`) or the **stdio bridge** (`node mcp.js --url <url> --token <token>`). Tools cover files (list/get/search/read/write/versions/move/rename/star/trash/restore/delete), shares (create/list/get/delete), local AI search/ask/summary, admin stats/users/audit, downloads, and proxying to external MCP tools, resources and prompts (33 tools total). Resources `yunshu://file/<id>`, `yunshu://folder/<id>` (E131, `root` for the root folder), resource templates, prompts `summarize_file` / `find_file` / `share_file`, and `completion/complete` (file ids by id/name prefix, `days` for `share_file`) are also exposed.
-- **Yunshu as an MCP client**: administrators configure external HTTP or stdio MCP servers under **MCP Access** in the sidebar (or `/mcp-servers` APIs), test them, cache tool/resource/prompt lists, call tools, edit or enable/disable servers, set an `allowedTools` allowlist (empty = all), and import Claude/Cursor-style `mcpServers` JSON. Since E132 the panel can also browse and read external resources, browse prompts and fetch them with JSON arguments, and inspect the latest 20 tool calls (tool, ok/failed, ms, error summary; arguments and result bodies are not stored). Since E133 each external server also supports `allowedResources` (URI allowlist, empty = all, trailing `*` = prefix wildcard) and `allowedPrompts` (prompt-name allowlist, empty = all); resource/prompt lists, reads, gets, argument completion and aggregate endpoints enforce them (`403 MCP_RESOURCE_NOT_ALLOWED` / `403 MCP_PROMPT_NOT_ALLOWED`), disabled servers return `409 MCP_SERVER_DISABLED`, and resource templates (`resources/templates/list`) plus prompt argument completion (`completion/complete`) are proxied.
+| Direction | Meaning | Entry point |
+|---|---|---|
+| **Yunshu as an MCP server** | External AI clients such as Claude Desktop, Cursor, Cherry Studio, and Cline call Yunshu capabilities over MCP | HTTP: `POST /mcp` (Streamable HTTP); stdio: `node mcp.js` |
+| **Yunshu as an MCP client** | Yunshu connects to external MCP servers (HTTP or stdio child process), tests and calls them from the **MCP Access** panel, or proxies them through `yunshu_call_external_tool` | Sidebar **MCP Access**; APIs `/mcp-servers`, `/mcp-tools` |
 
-## HTTP MCP endpoint
+**Edition boundary**: MCP is available only in the Account Workspace Edition. The Public Delivery Edition does not expose `/mcp`, `/mcp/info`, `/mcp-servers`, `/mcp-tools`, or the MCP panel.
 
-- URL: `https://your-host/mcp` (local `http://127.0.0.1:8088/mcp`).
-- Auth: `Authorization: Bearer <access token>`; app passwords are limited to file APIs according to their read/write scopes; same-origin login cookies work for browser-based calls with CSRF checks.
-- Protocol versions: `2025-06-18`, `2025-03-26`, `2024-11-05`. Notifications return `202`; `GET /mcp` returns `405`; `DELETE /mcp` returns `204`.
-- Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`, `completion/complete`, `logging/setLevel`. `serverInfo.version` and the external client version are `2.2.0`.
+## Before you start
+
+1. Service URL: local default `http://127.0.0.1:8088`; use your HTTPS domain in production (for example `https://drive.example.com`).
+2. Credentials: the `token` in `config.json` (admin master token, all tools), or an app-specific password `ys_...` created under **Settings → Transfer & connectivity → Manage app passwords & transfer → App passwords & transfer** (file APIs only, limited by `read` / `write` scopes, shown once).
+3. Basic connectivity check:
+
+```bash
+curl -s http://127.0.0.1:8088/health | python3 -m json.tool
+curl -s -H "Authorization: Bearer <ACCESS_TOKEN>" http://127.0.0.1:8088/mcp/info | python3 -m json.tool
+```
+
+4. Web panel: sign in and open **MCP Access** in the sidebar. The server section provides **Copy HTTP config** and **Copy stdio config**. With `injectToken:false` or a cookie-only session, the copied config contains the `<访问令牌>` placeholder and you must replace it with the `token` from `config.json`.
+5. Reverse proxy: allow POST to `/mcp`, a request body limit of at least 24 MiB, long enough timeouts, and no caching or rewriting of the `Authorization` header. See [Configuration Guide](CONFIGURATION.md) and [Deployment Guide](DEPLOYMENT.md).
+
+## Yunshu as an MCP server
+
+### 1. HTTP Streamable MCP (recommended)
+
+Endpoint: `https://your-host/mcp` (local `http://127.0.0.1:8088/mcp`).
+
+- Protocol: JSON-RPC 2.0. Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`, `completion/complete`, `logging/setLevel`.
+- Auth: `Authorization: Bearer <access token>`. App-specific passwords work for file APIs within their `read` / `write` scopes; same-origin login cookies work with Origin / Referer CSRF validation for writes.
+- Protocol version negotiation: `2025-06-18`, `2025-03-26`, `2024-11-05`; unknown or missing values fall back to `2025-06-18`.
+- Request format: `POST /mcp`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`; request body limit 24 MiB.
+- `initialize` responses include `Mcp-Session-Id`, which clients may send on later requests. Notifications return `202`; `GET /mcp` returns `405` (no standalone SSE stream); `DELETE /mcp` returns `204`.
+
+Minimal connectivity check (list tools):
+
+```bash
+curl -s http://127.0.0.1:8088/mcp \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+Client config example (for `mcpServers` clients supporting HTTP and custom headers):
 
 ```json
 {
@@ -20,20 +55,29 @@
     "yunshu-drive": {
       "type": "http",
       "url": "http://127.0.0.1:8088/mcp",
-      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
     }
   }
 }
 ```
 
-## stdio bridge
+> If your client does not support `headers` or only supports stdio, use the stdio bridge below. Field names vary slightly between clients (for example `url`, `type`, or `serverUrl`); follow your client's current documentation.
+
+### 2. stdio bridge (works for desktop clients)
+
+`mcp.js` is also a stdio MCP server that forwards newline-delimited JSON-RPC from stdin/stdout to the Yunshu REST API:
 
 ```bash
 node mcp.js --url http://127.0.0.1:8088 --token YOUR_TOKEN
-# or: node mcp.js --config /path/to/config.json
+# or read config.json (when mcp.js and the server are on the same machine):
+node mcp.js --config /path/to/config.json
 ```
 
-Environment variables `YUNSHU_URL`, `YUNSHU_TOKEN`, `YUNSHU_CONFIG` are supported. stdout carries only newline-delimited JSON-RPC; logs go to stderr.
+Environment variables `YUNSHU_URL`, `YUNSHU_TOKEN`, and `YUNSHU_CONFIG` are supported. When no URL is given and `--config` is not passed, it tries `config.json` in the current working directory and defaults to `http://127.0.0.1:8787`; it exits with status 2 when no token is available. Logs go to stderr only; stdout carries JSON-RPC only.
+
+Desktop client example:
 
 ```json
 {
@@ -46,44 +90,162 @@ Environment variables `YUNSHU_URL`, `YUNSHU_TOKEN`, `YUNSHU_CONFIG` are supporte
 }
 ```
 
-## External MCP client APIs (admin only)
+- Prefer an absolute path for `node` — GUI clients often have a `PATH` without nvm or Homebrew Node.
+- For better hygiene, pass the token through the client's environment (`YUNSHU_TOKEN`) instead of command arguments, which may be visible in process lists.
+- When Yunshu runs on a NAS, in Docker, or on a remote server and the client machine has neither Node nor `mcp.js`, use the remote HTTP endpoint.
+
+### 3. Tools (33)
+
+| Group | Tools | Description |
+|---|---|---|
+| Read | `yunshu_list_files` | List files/folders; filter by parent (`root` for root), kind, starred, trash, and paginate |
+| | `yunshu_get_file` | Get metadata by ID or name |
+| | `yunshu_search_files` | Search names, paths, and indexed content with `type:` `tag:` `is:` syntax and pagination |
+| | `yunshu_read_file` | Read by ID or name; UTF-8 text or base64 binary, default 256 KiB, up to 4 MiB |
+| | `yunshu_file_versions` | List version history |
+| | `yunshu_restore_version` | Restore a version |
+| | `yunshu_storage_overview` | Storage usage, quota, and item stats |
+| Write | `yunshu_create_folder` | Create a folder (`parent` defaults to `root`) |
+| | `yunshu_write_file` | Create or overwrite a file (UTF-8/base64, ≤ 16 MiB per call); without `id`, a same-name file in the same folder is overwritten |
+| | `yunshu_move_items` | Move 1–200 items; conflict policy `rename` / `skip` / `overwrite` |
+| | `yunshu_rename_item` | Rename one item |
+| | `yunshu_star_items` | Star / unstar items |
+| | `yunshu_trash_items` | Move to trash (restorable) |
+| | `yunshu_restore_items` | Restore from trash |
+| | `yunshu_delete_items` | Permanently delete; requires `confirm: true` |
+| Shares | `yunshu_create_share` | Create/update a share (permission `view`/`download`/`edit`/`drop`, access code, expiry, access limit, comments, drop limits, etc.) |
+| | `yunshu_list_shares` | List shares in this space |
+| | `yunshu_get_share` | Share config, stats, and recent events |
+| | `yunshu_delete_share` | Revoke a share |
+| Local AI | `yunshu_ai_search` / `yunshu_ai_ask` / `yunshu_ai_summary` | Local TF-IDF search, extractive Q&A, and summaries; no external model |
+| Admin | `yunshu_admin_stats` / `yunshu_admin_users` / `yunshu_admin_audit` | Stats, users, audit log (admin only) |
+| | `yunshu_list_downloads` | Download / transfer queue |
+| External MCP | `yunshu_list_external_tools` / `yunshu_call_external_tool` | List / call configured external MCP tools (admin only; allowlist and disabled state apply) |
+| | `yunshu_list_external_resources` / `yunshu_read_external_resource` | List / read external MCP resources (admin only, disabled state applies) |
+| | `yunshu_list_external_prompts` / `yunshu_get_external_prompt` | List / get external MCP prompts (admin only, disabled state applies) |
+| Advanced | `yunshu_api_request` | Admin escape hatch for internal REST APIs (JSON); blocks `/mcp`, `/auth`, `/dav` |
+
+All tools carry MCP annotations (`readOnlyHint` / `destructiveHint` / `openWorldHint`); `tools/list` is paginated.
+
+### 4. Resources, prompts, and completions
+
+- **Resources**: `yunshu://file/<id>` (lists non-trashed files; reads return text or a base64 blob) and `yunshu://folder/<id>` (lists direct children; `root` is the root folder).
+- **Resource templates**: `resources/templates/list` returns file and folder URI templates.
+- **Prompts**: `summarize_file` (`id`), `find_file` (`query`), `share_file` (`id`, `days`).
+- **Argument completion**: `completion/complete` completes file IDs by ID / filename prefix and `share_file.days` with 1 / 3 / 7 / 30.
+
+### 5. Permissions and security boundaries
+
+| Caller | Allowed |
+|---|---|
+| Admin access token (`token` in `config.json`) or admin session | All tools (files, shares, AI, admin, external MCP) |
+| App-specific password (`ys_...`) | File API tools over `/mcp`; admin/share/external MCP tools receive upstream 403; read-only scope cannot write |
+| Regular / read-only member session | Read tools work; write tools follow existing role permissions (`viewer` is read-only) |
+| Unauthenticated | `401 unauthorized` |
+
+Other security conventions:
+
+- All `/mcp` tool executions call the existing REST API through internal loopback using the caller's original token or cookie (with a same-origin `Origin` header for CSRF validation). Quotas, trash, quarantine, approvals, versions, and audit rules therefore apply exactly as on the web UI.
+- Quarantined items and trash items are blocked by existing API rules; MCP exposes no bypass.
+- Managing external MCP servers (`/mcp-servers`, `/mcp-tools`, resources/prompts) is admin-only. stdio configs can spawn local processes — configure trusted servers only.
+- External servers support `allowedTools` (empty array = all), `allowedResources` (empty = all; a trailing `*` is a prefix wildcard), and `allowedPrompts` (empty = all). Allowlists apply to list, read, call, and aggregate endpoints: blocked tools return `403 MCP_TOOL_NOT_ALLOWED`, resources return `403 MCP_RESOURCE_NOT_ALLOWED`, prompts return `403 MCP_PROMPT_NOT_ALLOWED`; disabled servers return `409 MCP_SERVER_DISABLED`.
+- External server configs live in `data/db.json` under `mcpServers` (per owner). HTTP headers, stdio env vars, and preset arguments may contain secrets — protect backups (file mode defaults to `0600`).
+- Every external tool call (success, tool `isError`, upstream error, allowlist block, disabled block) appends a summary to the server's `recentCalls` (last 20 entries: time, tool, ok, duration ms, error code/summary, and preset name when matched). **Arguments and result bodies are never stored**; editing or disabling a server preserves history.
+- Each external server can store up to 30 named call presets (`toolPresets`; names are case-insensitive unique, args must be a JSON object ≤ 64 KiB, tools must pass `allowedTools`). Config export (`mcpServers`) excludes presets; deleting a server removes its presets.
+- External resources and prompts are fetched live and shown only temporarily in the web panel; nothing is cached in the database. Resource templates are structural hints and do not grant read access. Prompt argument completion proxies `ref/prompt` + one `argument` only; resource completion is not proxied.
+- The Public Delivery Edition does not expose MCP endpoints or panels.
+
+### 6. Limits and notes
+
+- `yunshu_write_file`: up to ~16 MiB per call; use the web UI or chunked REST upload for larger files.
+- `yunshu_read_file`: default 256 KiB, adjustable up to 4 MiB; truncated reads set `truncated: true`.
+- Tool result text beyond 48000 characters is truncated with a hint to narrow the query.
+- `GET /mcp` does not provide a standalone SSE stream (returns 405); legacy SSE-only MCP transport (`/sse` + message URL) is not supported.
+- The stdio bridge speaks newline-delimited JSON-RPC. External MCP tests/calls use one-shot connections and do not keep child processes alive; stdio servers run with `shell:false` and a default 20 s timeout.
+- `resources/subscribe`, sampling, elicitation, and resource completion are not implemented.
+- Front-end parameter validation in the call panel is advisory; the server forwards submitted arguments to the upstream server as-is.
+
+## Yunshu as an MCP client (external MCP tools)
+
+Entry: **MCP Access** in the left sidebar → **External tools** (or **Connect external MCP server**). Full functionality is available to administrators.
+
+### 1. Web panel
+
+1. Open **MCP Access → Connect external MCP server**.
+2. Add a server: name, transport (HTTP / stdio), URL or command and args, optional headers / env JSON, timeout, and optional allowlists for tools, resource URIs, and prompt names (comma-separated; empty = all; resource URIs support a trailing `*` prefix wildcard).
+3. Saving connects and tests immediately, fetches the tool list with pagination, and shows tool/resource/prompt counts plus **Connected / Connection failed** status.
+4. Click **Call tool**: the dropdown lists only allowlisted tools (disabled servers disable the button), then enter JSON arguments and run.
+5. Each server supports **Edit** (prefilled form, auto-retest on save without duplicates) and **Disable / Enable**.
+6. **Import mcpServers JSON** accepts Claude / Cursor-style configs (same-name servers skipped, invalid entries counted, `allowedTools` preserved); **Export config** downloads `yunshu-mcp-servers.json`, re-importable and containing raw headers/env values — treat it as a secret.
+7. When resource/prompt counts are non-zero, **Resources N** and **Prompts N** buttons browse external resources (text or binary placeholder), resource templates (`uriTemplate`, name, description, MIME), and prompts (JSON arguments → messages). The prompt panel also supports selecting an argument, entering a value, and applying completion suggestions back into the arguments JSON.
+8. **Recent calls N** expands the latest 20 calls with tool, ok/failed, duration, error summary, and preset chip; search by tool / preset / error summary and filter All / OK / Failed; **Clear calls** is irreversible.
+9. The call panel renders parameter help from `inputSchema` (field, type, required ★/optional, description, default, enum, range, array `items`, nested object summaries) and generates a JSON template. Templates auto-apply when the user has not edited arguments for the current tool; manual edits are kept with a hint, and **Fill template** overwrites them. Local validation checks JSON object syntax, required fields, types, enums, ranges/lengths before sending; invalid calls never reach the upstream server. Results default to extracted text with a **Raw JSON** toggle and copy action.
+10. The **Call presets** bar selects a saved preset (name · tool) and **Apply** switches tool, arguments JSON, and schema; **Save current…** opens an inline name field (local JSON validation; inline empty/duplicate/invalid/backend errors); **Delete** asks for confirmation and falls back to the first remaining preset. Server cards show **Presets N**. A call is tagged with the preset name only when the submitted arguments match the selected preset.
+11. The external tools toolbar provides search (server name, URL, stdio command/args, cached tool names; `/` focuses the search box), five counted status chips (All / Connected / Failed / Untested / Disabled), a **Showing X / Y servers** counter, an empty state with **Clear filters**, and **Test all** (reconnects each server and summarizes OK / failed / disabled). Reopening the panel resets filters.
+12. The panel follows the four design languages (brand header, sticky section jump bar, card hierarchy, visible-labeled form, inset inspect/call panels, press and reduced-motion fallbacks). On mobile it becomes a bottom sheet with a drag handle, pull-to-dismiss / spring-back, and a focus trap.
+
+### 2. Supported external transports
+
+- **HTTP (Streamable HTTP)**: POST JSON-RPC to the configured URL with `Accept: application/json, text/event-stream`; parses JSON and SSE response bodies; forwards `Mcp-Session-Id` and `MCP-Protocol-Version`; supports custom headers such as `Authorization`.
+- **stdio**: spawns a local MCP process with `child_process.spawn(command, args, { shell:false })`, speaks newline-delimited JSON-RPC, supports `args`, `cwd`, `env`; default timeout 20 seconds; terminates the child process afterwards.
+
+### 3. REST APIs
 
 | Method & path | Purpose |
 |---|---|
-| `GET /mcp/info` | Server endpoint, protocol versions, tool descriptors, stdio hint |
-| `GET/POST /mcp-servers` | List or create/update external MCP servers (supports `allowedTools`; list items include `recentCalls` since E132; GET supports `?q=` and `?status=all\|enabled\|disabled\|connected\|error\|idle` since E135; since E137 `q` also matches `allowedResources`, `allowedPrompts` and `serverInfo.name`; since E138 `q` also matches preset names/tools and each item includes `toolPresets` and `toolPresetCount`) |
-| `GET /mcp-servers/export` | Export all external MCP configs as a re-importable `mcpServers` JSON (admin, E137; includes raw headers/env, audited `MCP_SERVERS_EXPORT`) |
-| `PATCH /mcp-servers/:id` | `{enabled:true|false}` to enable/disable a server (E131) |
-| `POST /mcp-servers/import` | Import `mcpServers` JSON |
-| `DELETE /mcp-servers/:id` | Remove a server |
-| `DELETE /mcp-servers/:id/calls` | Clear a server's recent-call history (admin, E137; audited `MCP_CALLS_CLEAR`, missing server 404 `MCP_SERVER_NOT_FOUND`) |
-| `POST /mcp-servers/:id/test` | Initialize, test, fetch tools (paginated) and cache capabilities/resources/prompts |
-| `GET /mcp-servers/:id/tools` | Fetch tools without saving |
-| `GET /mcp-servers/:id/resources`, `POST /mcp-servers/:id/resources/read` | List/read external resources (E131; filtered/enforced by `allowedResources` since E133, 403 `MCP_RESOURCE_NOT_ALLOWED`) |
-| `GET /mcp-servers/:id/resource-templates` | List external resource templates via `resources/templates/list` (E133) |
-| `GET /mcp-servers/:id/prompts`, `POST /mcp-servers/:id/prompts/get` | List/get external prompts (E131; filtered/enforced by `allowedPrompts` since E133, 403 `MCP_PROMPT_NOT_ALLOWED`) |
-| `POST /mcp-servers/:id/completion` | Proxy prompt argument completion via `completion/complete` (`{name, argument, value}`, E133, subject to `allowedPrompts`) |
-| `POST /mcp-servers/:id/call` | Call `{tool, arguments, presetId?}`; records `recentCalls` for ok/error/blocked/disabled attempts (E132); since E138 an optional matching `presetId` (same tool) stores the `preset` name only (arguments/results still not stored) |
-| `GET /mcp-servers/:id/calls` | Read recent calls with optional `?q=` (tool/preset name/error code/error summary since E138) and `?status=all\|ok\|failed`; returns `calls`/`total`/`matched`/`query`/`status`; invalid status 400, missing server 404 (E135) |
-| `GET /mcp-servers/:id/presets` | List a server's call presets and return the server view (admin, E138; `{ok,presets,count,server}`) |
-| `POST /mcp-servers/:id/presets` | Create or update (by `id`) a call preset `{id?,name,tool,args}` (admin, E138; name 1–60 chars, case-insensitive unique 409 `MCP_PRESET_NAME_TAKEN`; `args` must be a JSON object ≤64 KiB else 400 `MCP_PRESET_INVALID`; tool outside `allowedTools` 403 `MCP_TOOL_NOT_ALLOWED`; 31st preset 409 `MCP_PRESET_LIMIT`; unknown update id 404 `MCP_PRESET_NOT_FOUND`; audited `MCP_PRESET_SAVE`) |
-| `DELETE /mcp-servers/:id/presets/:pid` | Delete a call preset (admin, E138; audited `MCP_PRESET_DELETE`, returns `{ok,deleted,presets,count,server}`, missing 404 `MCP_PRESET_NOT_FOUND`) |
-| `GET /mcp-tools` | Aggregate allowlisted tools from enabled servers (optional `q`, `server_id`, returns `unfilteredTools` since E135) |
-| `GET /mcp-tools/resources`, `GET /mcp-tools/prompts` | Aggregate resources/prompts from enabled servers (optional `server_id`, E131; filtered by allowlists with `blocked` counts since E133; optional `q` and `unfilteredResources`/`unfilteredPrompts` since E135) |
-| `GET /mcp-tools/resource-templates` | Aggregate resource templates from enabled servers (optional `server_id`, E133; optional `q` and `unfilteredResourceTemplates` since E135) |
+| `GET /mcp/info` | Server endpoint, protocol versions, tool descriptors, stdio hint (login required) |
+| `POST /mcp` | MCP JSON-RPC Streamable HTTP endpoint (token / app password / session) |
+| `DELETE /mcp` | End MCP session (204) |
+| `GET /mcp-servers` | List external MCP servers (admin; each item includes `recentCalls`, `toolPresets`, `toolPresetCount`; supports `?q=` and `?status=all\|enabled\|disabled\|connected\|error\|idle`; invalid status returns 400 `MCP_FILTER_INVALID`; `q` matches name, URL, stdio command, tool names, `allowedResources`, `allowedPrompts`, `serverInfo.name`, preset names/tools) |
+| `GET /mcp-servers/export` | Export all external MCP configs as re-importable `mcpServers` JSON (admin; raw headers/env included; audited `MCP_SERVERS_EXPORT`) |
+| `POST /mcp-servers` | Create or update (with `id`) an external MCP server (admin; supports tool/resource/prompt allowlists) |
+| `PATCH /mcp-servers/:id` | `{enabled:true\|false}` to enable/disable a server (admin) |
+| `POST /mcp-servers/import` | Import `mcpServers` JSON (admin) |
+| `DELETE /mcp-servers/:id` | Delete a server (admin; removes its presets too) |
+| `DELETE /mcp-servers/:id/calls` | Clear recent-call history (admin; audited `MCP_CALLS_CLEAR`; 404 `MCP_SERVER_NOT_FOUND`) |
+| `POST /mcp-servers/:id/test` | Initialize, test, paginate tools, and cache capabilities/resources/prompts/status (admin) |
+| `GET /mcp-servers/:id/tools` | Fetch tools live (admin) |
+| `GET /mcp-servers/:id/resources` / `POST /mcp-servers/:id/resources/read` | List/read external resources (admin; filtered by `allowedResources`; 403 `MCP_RESOURCE_NOT_ALLOWED`) |
+| `GET /mcp-servers/:id/resource-templates` | Live `resources/templates/list` (admin) |
+| `GET /mcp-servers/:id/prompts` / `POST /mcp-servers/:id/prompts/get` | List/get external prompts (admin; filtered by `allowedPrompts`; 403 `MCP_PROMPT_NOT_ALLOWED`) |
+| `POST /mcp-servers/:id/completion` | `{name, argument, value}` proxies `completion/complete` for prompts (admin; subject to `allowedPrompts`) |
+| `POST /mcp-servers/:id/call` | `{tool, arguments, presetId?}` calls an external tool (admin; records `recentCalls`; stores a `preset` name only when `presetId` matches the server preset and tool; arguments/results never stored) |
+| `GET /mcp-servers/:id/calls` | Recent calls with optional `?q=` (tool/preset/error code/summary) and `?status=all\|ok\|failed` (admin; returns `calls`/`total`/`matched`/`query`/`status`; invalid status 400, missing server 404) |
+| `GET /mcp-servers/:id/presets` | List call presets and return the server view (admin; `{ok,presets,count,server}`) |
+| `POST /mcp-servers/:id/presets` | Create or update by `id` `{id?,name,tool,args}` (admin; name 1–60 chars, case-insensitive unique 409 `MCP_PRESET_NAME_TAKEN`; args JSON object ≤64 KiB else 400 `MCP_PRESET_INVALID`; tool outside `allowedTools` 403 `MCP_TOOL_NOT_ALLOWED`; 31st preset 409 `MCP_PRESET_LIMIT`; unknown update 404 `MCP_PRESET_NOT_FOUND`; audited `MCP_PRESET_SAVE`) |
+| `DELETE /mcp-servers/:id/presets/:pid` | Delete a preset (admin; audited `MCP_PRESET_DELETE`; returns `{ok,deleted,presets,count,server}`; 404 `MCP_PRESET_NOT_FOUND`) |
+| `GET /mcp-tools` | Aggregate allowlisted tools from enabled servers (admin; `?q=` filters tool name/description, `?server_id=` limits server; returns `unfilteredTools`/`query`/`serverId`) |
+| `GET /mcp-tools/resources` / `GET /mcp-tools/prompts` | Aggregate resources/prompts from enabled servers (`?server_id=`; allowlists apply with `blocked`; `?q=` filters name/URI/description/argument names and returns `unfilteredResources`/`unfilteredPrompts`; allowlists run before search) |
+| `GET /mcp-tools/resource-templates` | Aggregate resource templates from enabled servers (`?server_id=`; `?q=` filters template URI/name/description; returns `unfilteredResourceTemplates`) |
 
-Calling a tool outside `allowedTools` returns `403 MCP_TOOL_NOT_ALLOWED`; calling a disabled server returns `409 MCP_SERVER_DISABLED`. External resource/prompt proxying is read-only and does not cache content into Yunshu storage. stdio servers are spawned with `shell:false` and a default 20 s timeout; HTTP servers support Streamable HTTP responses in JSON or SSE form and forward `Mcp-Session-Id` / `MCP-Protocol-Version`. External server configuration is stored in `data/db.json` under `mcpServers` and may contain secrets in headers/env — protect backups accordingly. Since E133 resource templates are cached on test (`resourceTemplates`) and viewed live via `/mcp-servers/:id/resource-templates`; prompt argument completion is proxied through `/mcp-servers/:id/completion`. Since E135 list endpoints accept read-only search/filter parameters: `/mcp-servers?q=&status=all|enabled|disabled|connected|error|idle` (invalid status -> `400 MCP_FILTER_INVALID`), `/mcp-tools?q=&server_id=` and `/mcp-tools/resources|prompts|resource-templates?q=&server_id=` (returns `unfiltered*` original counts; allowlists run before search), plus `GET /mcp-servers/:id/calls?q=&status=all|ok|failed` (`q` matches tool/error code/error summary; missing server 404). Since E136 the call panel is a front-end assistant only: it renders parameter help and a JSON template from `inputSchema`, validates JSON/required/types/enum/min-max/length locally before sending (blocked calls never reach the upstream server), extracts `content[type=text]` result lines with a Raw JSON toggle and copies the current view; no backend API, forwarding semantics or data format changes. Since E137 config export (`GET /mcp-servers/export`, re-importable via `POST /mcp-servers/import`, raw headers/env included, audited `MCP_SERVERS_EXPORT`), call-history clearing (`DELETE /mcp-servers/:id/calls`, audited `MCP_CALLS_CLEAR`, 404 `MCP_SERVER_NOT_FOUND`), wider `q` matching (`allowedResources`, `allowedPrompts`, `serverInfo.name`), panel Test all, prompt argument completion UI, nested array `items`/object schema summaries, interruptible dialog transitions, staggered cards, mobile sheet drag-to-dismiss, a focus trap and 34/36px mobile touch targets are available. Since E138 external servers persist up to 30 named call presets (`toolPresets: [{id,name,tool,args,createdAt,updatedAt}]`, args ≤64 KiB, case-insensitive unique names, tools constrained by `allowedTools`, audited `MCP_PRESET_SAVE`/`MCP_PRESET_DELETE`, preserved on edit/toggle, removed with the server, **not** included in config export); the call panel gains a Call presets bar (select + Apply / Save current… / Delete) with inline name input, local JSON validation and inline duplicate/empty/backend errors, allowlist-blocked apply refusal, confirm-before-delete and fallback selection; `POST /mcp-servers/:id/call` accepts an optional `presetId` that labels the `recentCalls` entry with the preset name only when the tool matches (manual argument edits remove the label); call-history and server `q` searches match preset names; server cards show Presets N; the new `e138-mcp-style` layer adds paper-tag styling, 0.97 press, `@starting-style` save-box fade-in, 34/36px mobile touch targets, single-column mobile save box, reduced-motion/transparency/contrast/`data-anim=off` coverage, no `transition: all` and no `will-change`.
+## FAQ
 
-## Limits and self-tests
+- **External clients cannot reach `/mcp`**: confirm `Authorization: Bearer <token>`, confirm the Account Workspace Edition is running (not Public Delivery), and ensure the reverse proxy allows POST to `/mcp` with a large body limit (up to 16 MiB write per call; 24 MiB MCP request body limit).
+- **Copied HTTP config contains a placeholder token**: the page did not inject a token (`injectToken:false` or cookie session). Replace `<access token>` / `<访问令牌>` with the `token` from `config.json`.
+- **External MCP test fails**: check the panel error. For HTTP, verify URL, reachability, and headers such as Authorization; for stdio, verify `command` is on the service process `PATH`, arguments and env are correct, and the child logs to stderr.
+- **"Tool not in allowlist"**: clear the server allowlist or add the tool name under allowed tools and save/retest; enable a disabled server first.
+- **Resource / prompt count is 0**: the external server did not declare `resources` / `prompts` capabilities during `initialize`, or the method returned an error; tools are unaffected.
+- **Recent call failed even though the tool works**: the card separates failed rows and error summaries; `MCP_TOOL_NOT_ALLOWED` is an allowlist block, `MCP_SERVER_DISABLED` a disabled server, `MCP_TOOL_ERROR` an upstream `isError`, and `MCP_CALL_FAILED` a network/protocol error.
+- **Resources / prompts list is empty but the server has data**: check `allowedResources` / `allowedPrompts`. Resource allowlist entries match exact URIs unless ending with `*` (prefix match). Edit the server to clear or adjust the allowlist and save/retest.
+- **Resource templates are empty**: the server does not implement `resources/templates/list` (or did not declare `resources`); resources still work. `403 MCP_RESOURCE_NOT_ALLOWED` / `403 MCP_PROMPT_NOT_ALLOWED` mean a local allowlist block, not an upstream error.
+- **A server or call is missing in the panel**: clear the search box and switch status chips back to All; `/` focuses the server search; reopening resets filters. Status filtering uses the cached result of the latest test (untested / connected / failed / disabled).
+- **Where are Test all and Export config**: in the External tools toolbar. Test all reconnects each server and duration depends on server count and timeouts; per-server testing and export are temporarily disabled while it runs. The export contains raw headers/env values — do not share it casually.
+- **Can cleared call history be recovered**: no. `DELETE /mcp-servers/:id/calls` clears `recentCalls`; server config, cached tools, and presets are unaffected.
+- **Preset save fails**: check name is non-empty, ≤ 60 chars, and unique (case-insensitive); args are a valid JSON object ≤ 64 KiB; tool is within allowed tools; fewer than 30 presets exist. Errors appear inline under the save field.
+- **Where are presets stored / exported**: in `data/db.json` under the server's `toolPresets` (arguments may contain secrets — protect backups). Export config only exports `mcpServers` connection settings, without presets; importing a new server brings no presets. Deleting a server removes its presets.
+- **Call button does nothing / parameter validation hint**: the panel validates required fields, types, enums, ranges/lengths from `inputSchema` locally; fix the hint or use **Fill template**. Validation is front-end assistance only and does not change what the server forwards.
+- **Admin tools return 403**: you are using an app-specific password or a non-admin session; switch to the admin access token or admin session.
+- **Write exceeds limit**: ≤ 16 MiB per call; use the web UI or chunked REST upload for larger files.
 
-- `yunshu_write_file`: up to ~16 MiB per call; larger files should use the regular chunked upload API/UI.
-- `yunshu_read_file`: default 256 KiB, adjustable up to 4 MiB; binary content returned as base64.
-- `GET /mcp` does not offer a standalone SSE stream; legacy SSE-only MCP transport is not supported.
-- E138 call presets: preset arguments may contain sensitive values (tokens, paths) and live in `data/db.json` under the server's `toolPresets`; protect backups accordingly; config export (`mcpServers`) intentionally excludes presets, so re-import starts with none; presets only reuse arguments in the web panel and do not alter server-side allowlist/disable/call validation; this round has been repackaged and pushed to GitHub with updated `v2.1.0` Release assets; `window.__E130.version` is `E138`.
-- Tests: `python3 tests/e130-mcp-check.py`, `python3 tests/e138-mcp-presets-check.py`, `python3 tests/e138-mcp-ui-check.py`, `python3 tests/e130-mcp-ui-check.py`, `python3 tests/e131-mcp-enhance-check.py`, `python3 tests/e131-mcp-ui-check.py`, `python3 tests/e132-mcp-browse-check.py`, `python3 tests/e132-mcp-ui-check.py`, `python3 tests/e133-mcp-allowlist-check.py`, `python3 tests/e133-mcp-ui-check.py`, `python3 tests/e134-mcp-ui-check.py`, `python3 tests/e135-mcp-search-check.py`, `python3 tests/e135-mcp-ui-check.py`, `python3 tests/e136-mcp-ui-check.py`, `python3 tests/e137-mcp-export-check.py`, `python3 tests/e137-mcp-ui-check.py`, `python3 tests/e138-mcp-presets-check.py`, `python3 tests/e138-mcp-ui-check.py` (author self-tests, not a third-party audit). See the Chinese guide `docs/MCP支持.md` for the full tool table and security notes.
-- E133 allowlists: `allowedResources` entries match an exact resource URI unless they end with `*` (prefix match); `allowedPrompts` matches exact prompt names; both are normalized to unique entries (max 200) and preserved on edit/import. Resource templates are structural hints only and do not grant read access; resource completion is not proxied.
-- E137 wrap-up: the export file contains raw header/env secrets and should be stored like credentials; clearing call history is irreversible; test-all, prompt completion UI, nested schema summaries, CSS transitions, mobile drag and focus trap are front-end interactions and do not change server call semantics; `window.__E130.version` is `E137`.
-- E136 call assistant: front-end only (schema hints/template, local validation, extracted text/raw result views, copy). Validation is advisory and the server still forwards arguments verbatim; `window.__E130.version` is `E136`.
-- E135 search/filter: read-only query parameters and one read-only endpoint only; storage format, permissions, allowlist semantics and the MCP tool set are unchanged. The panel adds a server search box (`/` shortcut), five counted status chips, no-match empty state with clear filters, and recent-call search plus All/OK/Failed filters; re-renders keep focus and scroll position; the mobile toolbar wraps without overflow.
-- E134 UI only: the MCP Access panel is polished following design skills (brand header, sticky section jump bar, card hierarchy, visible-labeled form, inset inspect/call panels, press/reduced-motion fallbacks, mobile bottom sheet). No MCP API, allowlist semantics or data format changed.
-- E132 call history: `recentCalls` keeps at most 20 summaries per server (tool, ok, ms, code, error, at) in `data/db.json`; call arguments and result bodies are never stored, and editing/toggling a server preserves the history.
+## Self-tests
+
+MCP self-test scripts live under `tests/` and cover the protocol handshake, file tools, external HTTP/stdio clients, allowlists and disabled servers, resources/prompts, call history and presets, import/export, search/filter, and panel interaction:
+
+```bash
+node --check server.js && node --check mcp.js && node --check mcp-client.js
+python3 tests/e130-mcp-check.py
+python3 tests/e130-mcp-ui-check.py
+```
+
+- These are **author-run self-tests**, not a third-party security audit or production certification. External MCP server compatibility depends on the other implementation (only Streamable HTTP and newline-delimited JSON-RPC stdio are covered).
+- The full MCP UI / allowlist / preset / search / export suites are the `tests/e13*-*.py` scripts; run them like any Python script (some need Playwright Chromium).

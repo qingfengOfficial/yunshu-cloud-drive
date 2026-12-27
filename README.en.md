@@ -128,6 +128,7 @@ The admin username is `admin`; the access token is generated on first start and 
 - [Configuration guide](docs/en/CONFIGURATION.md)
 - [Deployment guide](docs/en/DEPLOYMENT.md)
 - [MCP guide](docs/en/MCP.md)
+- [Agent operations & setup guide](docs/en/Agent-Setup.md)
 - [Documentation index](docs/README.md)
 - [Dual-edition deployment](README-双版本.en.md)
 - [Changelog](CHANGELOG.en.md)
