@@ -1,6 +1,6 @@
 # Yunshu Drive MCP Support (E130 + E131 + E132 + E133 + E134 + E135 + E136 + E137 + E138 enhancements)
 
-> Applies to v2.1.0 Star Bridge source maintenance through E138. Zero new dependencies: Node.js ≥ 18 only. Implementation lives in `mcp.js` and `mcp-client.js`.
+> Applies to v2.2.0 Theme Studio Edition source maintenance through E145 (MCP features since E130; E131–E138 are same-version enhancements). Zero new dependencies: Node.js ≥ 18 only. Implementation lives in `mcp.js` and `mcp-client.js`.
 
 ## Two directions
 
@@ -12,7 +12,7 @@
 - URL: `https://your-host/mcp` (local `http://127.0.0.1:8088/mcp`).
 - Auth: `Authorization: Bearer <access token>`; app passwords are limited to file APIs according to their read/write scopes; same-origin login cookies work for browser-based calls with CSRF checks.
 - Protocol versions: `2025-06-18`, `2025-03-26`, `2024-11-05`. Notifications return `202`; `GET /mcp` returns `405`; `DELETE /mcp` returns `204`.
-- Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`, `completion/complete`, `logging/setLevel`. `serverInfo.version` and the external client version are `2.1.0`.
+- Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`, `completion/complete`, `logging/setLevel`. `serverInfo.version` and the external client version are `2.2.0`.
 
 ```json
 {

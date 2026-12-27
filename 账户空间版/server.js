@@ -40,7 +40,7 @@ const net = require('net');
 const { AsyncLocalStorage } = require('async_hooks');
 const mcpCore = require('./mcp.js');
 const mcpClient = require('./mcp-client.js');
-const RELEASE = Object.freeze({ name:'Yunshu Drive', edition:'Final', version:'2.1.0', baseline:'E130', codename:'星桥', releasedAt:'2026-12-26' });
+const RELEASE = Object.freeze({ name:'Yunshu Drive', edition:'Final', version:'2.2.0', baseline:'E145', codename:'主题工坊', releasedAt:'2026-12-27' });
 
 /* ── 配置 ─────────────────────────────────────────────── */
 const CONFIG_FILE = process.env.YUNSHU_CONFIG || path.join(__dirname, 'config.json');

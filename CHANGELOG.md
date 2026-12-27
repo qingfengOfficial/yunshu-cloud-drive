@@ -1,8 +1,23 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E143 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E145 维护）
 
-> 本文件合并 E20 至 E143 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E145 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E145 · v2.2.0 主题工坊版：四套独立设计语言 + 纸本 8 纸色（布局预览式主题卡、悬停预览、设置与调阅台同源）（2026-12-27）
+
+> 新版本 **v2.2.0 主题工坊版**（功能基线 E145；v2.1.0 星桥版已封版）。取代被否决的 E144「八套纸色展厅」：主题不再是换配色，而是四套独立设计语言。仅前端 `index.html`、`landing.html`、元数据/文档、测试与发布包变更；不改任何后端接口、数据格式或权限语义。测试为项目自测，**不是第三方审计**。
+
+- **四套设计语言（不是换色）：** `paper` 纸本档案（宋体 / 发丝细线 / 印章红 / 8 纸色变体）、`fluent` 拂晓（Fluent 2：Segoe 字栈、白/灰层次、4px 小圆角、1px 细线、32px 方角按钮、下划线页签、46px 紧凑行）、`glass` 液态玻璃（深空极光、浮动胶囊侧栏/顶栏、backdrop blur、18–30px 大圆角、54px 玻璃卡行、渐变胶囊按钮、弹簧缓动）、`brutal` 印刷粗野（Archivo 字体、2px 硬边框、硬偏移阴影、直角、酸黄/橙、等宽标签、56px 行）；`YS_THEME_LIST` 8 套纸色全部标记 `skin:'paper'`，新增 3 套皮肤条目；`applyTheme` 写入 `data-skin`，非纸本隐藏 `#themeBtn`。
+- **主题工坊（`#themePop.e145-studio`）：** 桌面 980px 居中模态 + 遮罩（≤899px 或高度 <560px 为底部单栏弹层 `.e145-sheet`）；左栏实时预览（`#esPv` 按皮肤切换结构/轮廓/底色）、名称/英文/明暗、特征胶囊、设计手记与快捷键；右栏 4 张固定配色布局缩略图皮肤卡（`.es-skin` + `.es-thumb[data-thumb]`）、纸本色块（8 张 `.es-tone`）、跟随系统行。
+- **交互：** 悬停/聚焦只预览（`__E145.currentPreview()`），移出回退当前主题；点击/Enter 应用且不关闭；方向键 / Home / End 循环并同步预览；Tab 圈内；Esc / 遮罩 / × 关闭并归还焦点；可打断；`prefers-reduced-motion` 与 `data-anim=off` 关闭过渡。
+- **纸本色与记忆：** 月白/松烟 token 补回；`state.paperTone` 写入 `persist`（`prefs.paperTone`），从非纸本切回纸本卡回上次纸色；跟随系统在纸本/夜读间随 OS 明暗解析。
+- **同步与文案：** 设置抽屉「外观主题」改为 4 张皮肤卡（P/F/G/B）+ 8 纸色 + 跟随系统（`MutationObserver` 在抽屉重写后同步 checked）；顶栏 `#themePickerBtn` title/aria 改为「主题工坊」（英文 Theme studio）；调阅台 `theme-binding` 中文 / 英文字段改为四套设计语言，输入「拂晓 / 液态玻璃 / 印刷粗野」可直接应用，「主题工坊」打开工坊；暴露 `window.__E145`；`__E139` 状态机保留。
+- **对比度实测（canvas sRGB）：** 纸本 8 色 ink/paper 14.89–16.25，拂晓 15.88、液态玻璃 17.27、印刷粗野 17.05；所有主题其余关键文字 ≥4.5（最低 rosewood toastlink 4.66、dark btnfg/seal 4.55）。
+- **测试：** 新增 `tests/e145-theme-studio-check.py` **20/20**（静态契约、默认态与 API、11 主题对比度/元数据、桌面工坊结构与初始焦点、悬停/聚焦预览、拂晓/玻璃/粗野 computed style 结构差异、纸本色与记忆、跟随系统、设置同步、键盘与关闭、持久化、顶栏文案、调阅台、英文、1024×768、390×844/320×568 移动、reduced-motion/data-anim、0 报错）；`tests/e139-theme-check.py` 改为 E145 时代纸本回归 **5/5**；`tests/e144-theme-gallery-check.py` 改为迁移守卫 **4/4**。
+- **版本与文档：** `server.js` `RELEASE` = `version:'2.2.0', baseline:'E145', codename:'主题工坊', releasedAt:'2026-12-27'`；`VERSION`=2.2.0；`mcp.js` / `mcp-client.js` 版本 2.2.0；重写 `docs/RELEASE_v2.2.0.md`；`landing.html`、README、CHANGELOG、docs 索引与 MCP 指南同步 v2.2.0 主题工坊版/E145；`tests/e88-final-release-check.py` 同步新版本与 `yunshu-drive-v2.2.0-*.zip`。
+- **发布状态：** 三版 `index.html` / `landing.html` / `server.js` / `sw.js` / `mcp.js` / `mcp-client.js` 经 `tools/editions.js --check` 同步（59 段内联脚本）；源码包与 GitHub Release 见 `docs/releases/README.md`。
+- **边界：** 仅前端主题表现层，不改权限/配额/分享/MCP 行为；主题偏好只存本机 `localStorage`；四套皮肤按签名外观实现（纸本 8 色含明暗 + 跟随系统，拂晓/粗野为浅色、液态玻璃为深色）；未在真实微信/企业微信 WebView 实测 `oklch()`、`dvh` 与 `backdrop-filter`，以 Chromium 1440×900、1024×768、390×844、320×568 实测为准。
 
 ## E143 · 官网做主页 + 登录浮层：入口与排版收口（2026-12-27）
 

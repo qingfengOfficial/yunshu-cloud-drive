@@ -109,10 +109,10 @@ def main():
                 for tok in ['ui-moments', 'MochiSidebar', 'MochiTabBar', 'MochiSearchBar', 'MochiTitleBar', '--e141-tonal', '--e141-selected', 'grid-template-areas', '"menu crumbs nf nd up avatar"', '"search search lang notif theme picker"', 'min-height: 44px', 'border-radius: 999px', 'width: 48px; height: 28px', 'border-radius: 24px', 'inset: 8px auto 8px 8px', '@media (max-width: 940px)', '@media (max-width: 760px)', '@media (max-width: 350px)', 'prefers-reduced-motion', ':root[data-anim="off"]', '.nav-item.is-active::before{ content: none; }', '.tabbar button::before', '.storage']:
                     e80.ok(tok in css, 'missing E141 css token: ' + tok)
                 e80.ok('.storage' in css and 'position: sticky' in css, 'storage card is sticky bottom')
-                e80.eq(html.count('<script'), 58, 'inline script count 58')
+                e80.eq(html.count('<script'), 59, 'inline script count 59')
                 e80.ok('window.__E141' in html and 'aria-current' in html, 'E141 script hooks present')
                 e80.ok('data-e141' not in html, 'no stray data-e141 marker')
-            check('静态：E141 样式/脚本在位、58 段内联脚本、无 transition:all/will-change/keyframes、参考 token 与降级齐全', t_static)
+            check('静态：E141 样式/脚本在位、59 段内联脚本、无 transition:all/will-change/keyframes、参考 token 与降级齐全', t_static)
 
             # ── 2. 桌面 1440：顶栏 62px + 胶囊搜索 + 胶囊按钮 ─────────
             def t_desktop_1440():

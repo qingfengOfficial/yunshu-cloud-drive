@@ -1,6 +1,6 @@
 # 云枢网盘 MCP 支持指南（E130 + E131 + E132 + E133 + E134 + E135 + E136 + E137 + E138 增强）
 
-> 适用版本：v2.1.0 星桥版（源码维护到 E138）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
+> 适用版本：v2.2.0 主题工坊版（源码维护到 E145；MCP 能力自 E130 起，E131–E138 为同版本增强）。MCP（Model Context Protocol）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。
 
 ## 一、两种方向
 
@@ -209,7 +209,7 @@ node mcp.js --config /path/to/config.json
 - `node --check server.js && node --check mcp.js && node --check mcp-client.js`
 - `python3 tests/e130-mcp-check.py`：覆盖 HTTP MCP 协议、文件读写/移动/分享/回收站、管理员与逃生舱边界、会话 CSRF 与只读令牌、stdio 桥接、外部 HTTP/stdio MCP 客户端、鉴权错误。
 - `python3 tests/e130-mcp-ui-check.py`：Playwright 验证导航入口、弹窗渲染与复制、添加/测试/调用/导入/删除外部 MCP、390×844 移动端布局与 0 控制台报错。
-- `python3 tests/e131-mcp-enhance-check.py`（E131）：5/5 组，覆盖版本 2.1.0/33 工具、资源模板/folder/completion、分页工具与注解、外部资源/提示词读取与聚合、MCP 代理工具、白名单/停用/编辑、viewer 403。
+- `python3 tests/e131-mcp-enhance-check.py`（E131）：5/5 组，覆盖版本 2.2.0/33 工具、资源模板/folder/completion、分页工具与注解、外部资源/提示词读取与聚合、MCP 代理工具、白名单/停用/编辑、viewer 403。
 - `python3 tests/e131-mcp-ui-check.py`（E131）：Playwright 5/5 组，覆盖白名单与能力计数、编辑回填/改名不重复、停用/启用、调用下拉过滤与移动端布局。
 - `python3 tests/e132-mcp-browse-check.py`（E132）：4/4 组，覆盖资源/提示词实时列表与读取、调用历史（成功/工具错误/白名单拦截/停用拦截、编辑保留、20 条上限且最新在前）。
 - `python3 tests/e132-mcp-ui-check.py`（E132）：Playwright 6/6 组，覆盖卡片「最近调用」、浏览资源并读取、提示词带 JSON 参数获取、调用历史面板、390×844 移动端与 0 控制台报错。

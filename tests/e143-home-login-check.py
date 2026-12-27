@@ -65,7 +65,7 @@ def main():
                 idx = (ROOT / 'index.html').read_text(encoding='utf-8')
                 land = (ROOT / 'landing.html').read_text(encoding='utf-8')
                 e80.ok('id="e143-home-style"' in idx and 'id="e143-home-script"' in idx, 'index 缺少 E143 注入层')
-                e80.ok(idx.count('<script') == 58, 'index 内联脚本应为 58 段: %d' % idx.count('<script'))
+                e80.ok(idx.count('<script') == 59, 'index 内联脚本应为 59 段: %d' % idx.count('<script'))
                 e80.ok('id="e143-landing-script"' in land and 'nav-cta-mobile' in land and 'data-ys-entry-label' in land, 'landing 缺少 E143 入口层')
                 e80.ok(not __import__('re').search(r'https?://', land), 'landing 不得含外部 URL')
                 e80.ok(not __import__('re').search(r'<script[^>]+src=', land, __import__('re').I), 'landing 不得含外链脚本')
@@ -78,7 +78,7 @@ def main():
                     c = json.loads(r.stdout.strip().splitlines()[-1])
                     e80.ok(c['bad'] == [], variant + ' 脚本编译失败: ' + str(c['bad']))
                 e80.ok(idx.count('window.YUNSHU_ME && window.YUNSHU_AUTHED !== false') >= 1, '缺少门禁期间 focus 不匿名请求通知的守卫')
-            check('静态契约：E143 注入层/58 段脚本/三版一致/landing 零外链', t_static)
+            check('静态契约：E143 注入层/59 段脚本/三版一致/landing 零外链', t_static)
 
             # ── 2. 桌面 1440×900：未登录 / 官网主页 + 登录浮层 ─────
             c1 = browser.new_context(viewport={'width': 1440, 'height': 900})

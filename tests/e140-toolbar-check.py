@@ -118,7 +118,7 @@ def main():
                 for tok in ['--e140-track', '--e140-thumb', 'MochiChipGroup', 'MochiSegmentedControl', '.toolbar::before{ content: none; }', '.sorts::before', '.viewtoggle::before', 'is-fade-end', 'is-scrollable', '@media (max-width: 760px)', '@media (max-width: 360px)', 'prefers-reduced-motion', ':root[data-anim="off"]', 'body.has-selection:not(:has(.is-dragging)) .toolbar', 'body.has-selection:not(:has(.is-dragging)) .toolbar #normalTools', '.viewtoggle:has(#viewGrid.is-on)::before', '.sorts:has(.sort-btn[data-sort="name"].is-on)::before', '.sorts:has(.sort-btn[data-sort="size"].is-on)::before']:
                     e80.ok(tok in css, 'missing E140 css token: ' + tok)
                 e80.ok('.toolbar .sorts .sort-btn[data-sort]{ display: inline-flex; }' in css, 'restores hidden size sort button')
-                e80.eq(html.count('<script'), 58, 'inline script count 58')
+                e80.eq(html.count('<script'), 59, 'inline script count 59')
                 e80.ok('window.__E140' in html and 'ResizeObserver' in html, 'E140 script hooks present')
             check('静态：E140 样式/脚本在位、无 transition:all/will-change、Mochi 分段与渐隐 token 齐全', t_static)
 

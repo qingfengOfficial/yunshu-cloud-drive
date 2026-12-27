@@ -100,18 +100,18 @@ def main():
                 e80.ok(html.count('id="e142-i-folder-plus"') == 1 and 'id="newFolderBtn"' in html, 'folder-plus symbol present')
                 btn_i = html.index('id="newFolderBtn"'); btn = html[btn_i:btn_i + 320]
                 e80.ok('href="#e142-i-folder-plus"' in btn and 'title="新建文件夹"' in btn, 'topbar newFolderBtn uses folder-plus + title')
-                e80.eq(html.count('<script'), 58, 'inline script count 58')
+                e80.eq(html.count('<script'), 59, 'inline script count 59')
                 e80.ok('<g id="e142-i-folder-plus">' in html, 'symbol injected in sprite')
                 # 所有内联脚本编译 0 错误
                 r = subprocess.run(['node', '-e', "const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');const re=/<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/g;let m,n=0;const bad=[];while((m=re.exec(s))){n+=1;try{new Function(m[1]);}catch(e){bad.push([n,e.message]);}}process.stdout.write(JSON.stringify({count:n,bad}));", str(ROOT / 'index.html')], capture_output=True, text=True)
                 e80.ok(r.returncode == 0, 'compile_check.js failed: ' + r.stderr[:200])
                 c = json.loads(r.stdout.strip())
-                e80.eq(c['count'], 58, 'compiled script count'); e80.eq(c['bad'], [], 'all scripts compile')
+                e80.eq(c['count'], 59, 'compiled script count'); e80.eq(c['bad'], [], 'all scripts compile')
                 # 三个版本文件一致
                 hashes = [subprocess.run(['sha256sum', str(p)], capture_output=True, text=True).stdout.split()[0]
                           for p in [ROOT / 'index.html', ROOT / '账户空间版' / 'index.html', ROOT / '公共投递版' / 'index.html']]
                 e80.ok(len(set(hashes)) == 1, 'three index.html editions identical')
-            check('静态：E142 样式/脚本/图标符号在位、58 段脚本编译 0 错、三版本一致、无原生 prompt', t_static)
+            check('静态：E142 样式/脚本/图标符号在位、59 段脚本编译 0 错、三版本一致、无原生 prompt', t_static)
 
             # ── 桌面 1440 主流程 ────────────────────────────────────
             ctx = new_ctx(); page = ctx.new_page(); wire(page, 'desktop')

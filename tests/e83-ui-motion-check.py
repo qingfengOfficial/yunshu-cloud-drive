@@ -167,7 +167,7 @@ def main():
             r = subprocess.run(['node', '-e', node_code], cwd=str(ROOT), capture_output=True, text=True, timeout=40)
             eq(r.returncode, 0, f'node inline compile exit {r.returncode} {r.stderr}')
             compiled = json.loads(r.stdout.strip().splitlines()[-1])
-            eq(compiled['count'], 58, 'inline script count 58 (E139–E143 scripts)'); eq(compiled['bad'], [], 'all inline scripts compile')
+            eq(compiled['count'], 59, 'inline script count 59 (E139–E145 scripts)'); eq(compiled['bad'], [], 'all inline scripts compile')
 
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=CHROMIUM, headless=True, args=['--no-sandbox', '--disable-dev-shm-usage'])
