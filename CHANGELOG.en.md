@@ -1,4 +1,4 @@
-**简体中文** | [English](CHANGELOG.en.md)
+[简体中文](CHANGELOG.md) | **English**
 
 # Yunshu Drive Release Announcements and Version History (E20–E95, including E96–E145 maintenance)
 
