@@ -1,8 +1,51 @@
 **简体中文** | [English](CHANGELOG.en.md)
 
-# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E145 维护）
+# 云枢网盘更新公告与版本记录（E20–E95，含 E96–E148 维护）
 
-> 本文件合并 E20 至 E145 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+> 本文件合并 E20 至 E148 的阶段公告。各阶段技术变更、测试范围与限制见下文及 `docs/releases/`。文中测试数字均为项目自测，非第三方审计或生产级保证。
+
+## E148 · 动效与过渡增强层：四皮肤节奏、主题材质形变、缺失入场与按压缩放（v2.2.0 维护增强，尚未重打包）
+
+> 属于 **v2.2.0 主题工坊版** 的维护增强（功能基线 E145，`VERSION` / `RELEASE` 元数据不变）。仅前端 CSS 覆盖层与测试/文档变更：不改任何 JS 状态机、不改后端接口/数据格式，不新增脚本（仍 59 段内联脚本）。**当前为本地工作树改动，尚未重打源码包或推送 GitHub Release。**
+
+- **样式层（`<style id="e148-motion-style">`，位于真实 `</head>` 前且晚于 E147）：** 源文件 `.tasks/e148-motion/e148-motion.css`（约 18.4KB），由 `.tasks/e148-motion/build.py` 从 `index.before-e148.html` 幂等重建并断言 59 段脚本；只动 `transform` / `opacity` / `scale` / 颜色 / 圆角 / 阴影，不使用 `transition: all` 与 `will-change`。
+- **四皮肤节奏 token：** 纸本 `press 100 / release 160 / fast 140 / pop 200 / modal 240 / sheet 320 / theme 240ms`、按压缩放 `.97` + 下移 1px；拂晓 `90/150/130/170/200/260/220ms`、`.98`；液态玻璃 `110/200/150/220/300/340/260ms`、`.95`、无下移；印刷粗野 `70/100/100/110/130/160/150ms`、缩放保持 1 改为 `translate(2px,2px)` 与去阴影。抽屉统一 `cubic-bezier(.32,.72,0,1)`，各皮肤曲线独立。
+- **主题切换材质形变：** `body` / `.topbar` / `.content` 与各弹层外壳列表加入 `background-color, color, border-color, border-radius, box-shadow` 过渡；`.sidebar` 把 `transform var(--dur-sheet, 360ms) var(--ease-drawer, …)` 放在首位，保留 E124 手机侧栏抽屉 0.36s 契约；刻意排除 `.e130-card` / `.e64-card` / `.pf-pop` / `.e55-cmd-panel` / `.e49-paper` 等已由 E145/E146/E147 精确控制圆角的元素。实测液态玻璃 0→28px 圆角 260ms、印刷粗野 28→0 150ms（WAAPI 定帧）。
+- **既有弹层只换节奏不改名：** E70 团队空间保留 `e83ModalIn` 动画名，纸本保持原 300ms 不改，拂晓 200ms、液态玻璃 300ms、印刷粗野 130ms；E83/E84 弹层与 E65 三点菜单（保留 `e65MenuIn` 名）同步换皮肤节奏，遮罩同步；不改 keyframes 名以保住既有回归断言。
+- **补齐缺失入场：** ① 系统自检 E67：遮罩 `.e67-scrim` 淡入 `e148FadeIn`（四皮肤 240/200/300/130ms）；卡片 `.e67-card` **仅在桌面 ≥761px** 用 `e148DialogIn`（起始 `opacity:0` + 下沉 10/8/16/6px + 缩放 .985/.99/.96/1），手机端禁用卡片动画以保住 E67 纸本「卡片宽高精确等于视口」契约，同时不改变 E147 玻璃/拂晓/粗野手机卡片 `calc(100vw - 16px)`、24px 圆角、92dvh 的形态。② 存储清理抽屉 E62：遮罩 220ms 淡入；`.e62-storage-panel` 改用 CSS transition（transform/opacity/颜色/圆角/阴影，transform 纸本 320 / 拂晓 260 / 玻璃 340 / 粗野 160ms，opacity 220ms）+ `@starting-style` 从右侧滑入，首次打开（元素懒创建）与二次打开均可真正滑入并可被快速再次打开打断，落位 `opacity:1` / `transform:none`。
+- **按压缩放反馈：** 为 E146/E147 覆盖的关闭钮、按钮、`.e65-menu-item`、`.e62-storage-panel button` 等统一显式 `transition-property`（不碰 E124 的 `.btn` 与 E65/E67 等未列元素）；纸本 `translateY(1px) scale(.97)`、拂晓 `.98`、液态玻璃 `.95`、印刷粗野 `translate(2px,2px); scale:1; box-shadow:none`；按下时长 100/90/110/70ms、释放回弹 160/150/200/100ms。
+- **降级：** `prefers-reduced-motion: reduce` 下既有弹层保持 `animation-name:none`（E70/E72/E66/E147 既有契约），E67 卡片/遮罩与 E62 遮罩 `animation:none`，`.e62-storage-panel` 立即可见（`opacity:1; transform:none; transition:none`），主题形变与按压缩放关闭；`:root[data-anim="off"]` 下对应 transition/animation 全部关闭、存储抽屉立即可见、按压复位。修正过一处选择器分组缺陷：`data-anim=off` 块内裸写的 `.e62-storage-panel` 等选择器曾无条件丢失 transition，已全部补上 `:root[data-anim="off"]` 前缀。
+- **测试：** 新增 `tests/e148-motion-check.py` **11/11 组通过**：静态契约（单例/真实 head/晚于 E147/59 段脚本/无 `transition:all` 与 `will-change`/降级与 token 齐全）；四皮肤 token 与侧栏 `transform 0.36s` / `--ease-drawer` 保留且新增圆角/阴影/底色过渡；主题材质形变 WAAPI 定帧 0→28px 与 28→0 及 260ms/150ms 时长；E70 四皮肤动画名与时长；E67 桌面四皮肤入场与落位；E62 存储抽屉首次/二次滑入与玻璃 26px 圆角；按压缩放/释放 CSSTransition；reduced-motion 降级；`data-anim=off` 降级；390×844 手机（纸本 E67 仍精确全屏且无入场动画、玻璃 E67 按 E147 内缩形态无动画、遮罩仍淡入、E62 抽屉 340ms 滑入全宽无溢出、E70 300ms）；0 console / page error。说明：无头 Chromium 的 rAF/墙钟抖动大，中途形态统一用 Web Animations API `getAnimations()` → `pause()` → `currentTime = t` 定帧采样。本次实拍截图见 `.tasks/e148-motion/shots/e148-*.png`（四皮肤 E70/E67、纸本/玻璃存储抽屉、手机纸本/玻璃 E67 与玻璃存储抽屉）。
+- **回归：** E124 4/4、E125 4/4、E126 5/5、E145 20/20、E146 4/4、E147 4/4、E65 10/10（首轮回归发现 reduced-motion 下 `.e65-menu` 过渡时长被分成 `1e-05s` 导致 9/10，已改为单独 `transition:none` 后重跑 10/10）、E66 12/12、E67 4/4、E70 5/5、E72 7/7、E75 8/8、E76 6/6、E83 4/4、E84 4/4、E62 10/10、E64 15/15、E56 9/9，共 18 个相关套件 **135/135 组** 全部通过（E65 为修复后复跑结果，其余为连续回归结果）；日志见 `.tasks/e148-motion/regression.log`。
+- **边界：** 仅前端视觉/动效表现层，不改任何业务逻辑、权限、配额或接口；不升版本号、不改 `landing.html` 与服务端；未在真实微信/企业微信 WebView 实测 `@starting-style`、`dvh` 与 `backdrop-filter`，以 Chromium 1440×900、390×844 实测为准；项目自测不是第三方审计。
+
+## E147 · 剩余业务模块纳入四套设计语言（v2.2.0 维护增强，尚未重打包）
+
+> 属于 **v2.2.0 主题工坊版** 的维护增强（功能基线 E145，`VERSION` / `RELEASE` 元数据不变）。仅前端样式层与测试/文档变更：不改 JS 状态机、不改后端接口/数据格式，不新增脚本（仍 59 段内联脚本）。**当前为本地工作树改动，尚未重打源码包或推送 GitHub Release。**
+
+- **缺口定位：** E145 覆盖主界面外壳、E146 覆盖分享/审批/回收站/通知/传输/MCP 等次级面板后，仍有独立业务弹层停留在纸本圆角/默认按钮：团队空间 E70、智能查阅 E72、远程链接下载 E75、私人保险箱 E76、系统自检 E67、在线文档编辑器 E64 + 导出菜单 E65、分享在线编辑 E66、复制兜底 E56、存储清理助手 E62 storage。
+- **E147 样式层（`<style id="e147-remaining-style">`，位于真实 `</head>` 前且晚于 E146）：** 仅作用于 `fluent` / `glass` / `brutal`，纸本基线不变。覆盖 8 个居中弹层外壳 `.e70-card` `.e72-card` `.e75-card` `.e76-card` `.e67-card` `.e64-card` `.e66-se-card` `.e56-cfb-card` 与侧边抽屉 `.e62-storage-panel`，统一处理头部/标题/关闭钮、页脚、主按钮/危险按钮、输入框/select/textarea、统计与卡片块、空态、状态胶囊、标签与 chip、编辑器工具栏/预览区与导出菜单 `.e65-menu`。
+  - **拂晓 Fluent：** 8px 弹层 / 4px 控件与输入框 / 1px 细线 / 下划线页签（团队空间）/ 主按钮 seal 蓝 / 轻投影；存储抽屉左侧 1px 线。
+  - **液态玻璃 Liquid Glass：** 26px 弹层 + `backdrop-filter: blur(30px) saturate(170%)`、玻璃卡片 18px、999px 胶囊按钮/关闭钮/标签/页签、14px 输入框；存储抽屉左上 26px 圆角 + 毛玻璃；编辑器实时预览与分区玻璃层。
+  - **印刷粗野 Print Brutal：** 0 圆角、2–2.5px 墨色硬边、弹层 7px 7px 0 硬投影、卡片 2–3px 偏移、按钮 2px 墨框 + 2px 偏移 + 等宽字体、酸黄激活页签/胶囊/主按钮、存储抽屉左侧 2.5px 硬边 + `-7px` 硬投影。
+- **手机与降级：** ≤760px 弹层宽度 `calc(100vw - 16px)`、最大高度 92dvh，玻璃 24px 圆角；编辑器全屏高度、单栏化，存储清理抽屉与卡片单列；保留 `data-anim=off` / `prefers-reduced-motion` 降级；无 `transition: all` / `will-change`。
+- **测试：** 新增 `tests/e147-remaining-modules-check.py` **4/4 通过**：静态契约（单例/真实 head/晚于 E146/59 段脚本/无 typo 选择器/三皮肤 token）；1440×900 三皮肤下 E72 / E70 / E75 / E76 / E67 / E62 存储抽屉 / E64 编辑器 / E65 导出菜单的 computed style 结构与组件形态；390×844 团队空间宽度与圆角、存储抽屉全宽、无横向溢出；0 console / page error。实拍截图见 `.tasks/e147-remaining/shots/e147-*.png`。
+- **边界：** 仅前端视觉表现层，不改团队/智能查阅/远程下载/保险箱/自检/编辑器/存储清理的业务逻辑与权限；未在真实微信/企业微信 WebView 实测 `backdrop-filter` 与 `oklch()`，以 Chromium 1440×900、390×844 实测为准；项目自测不是第三方审计。
+
+## E146 · 次级面板与弹层四套设计语言深化（v2.2.0 维护增强，尚未重打包）
+
+> 属于 **v2.2.0 主题工坊版** 的维护增强（功能基线 E145，`VERSION` / `RELEASE` 元数据不变）。仅前端样式层与测试/文档变更：不改任何 JS 状态机、后端接口或数据格式，不新增脚本（仍 59 段内联脚本），并修正两处 E145 类名选择器误写。**当前为本地工作树改动，尚未重打源码包或推送 GitHub Release。**
+
+- **缺口定位：** E145 的四套设计语言只覆盖主界面外壳，分享管理、审批中心、回收站、通知中心、投递收集、传输中心 3.0、MCP 接入、后台管理、批量打标、版本记录、文件详情抽屉、右键菜单、个人菜单、命令面板等次级面板/弹层仍是纸本的 18px 圆角与通用控件样式。
+- **E145 选择器修复：** `.e130-panel` → `.e130-card`（MCP 接入外壳，原类名不存在）、`.e86-panel` → `.e86-card`（传输中心 3.0 外壳，原选择器只命中内部 section）；E145 皮肤层与 E146 均使用真实 DOM 类名，玻璃大字距/粗野窗框可落到外壳上。
+- **E146 三皮肤覆盖（`<style id="e146-panels-style">`，位于真实 `</head>` 前且晚于 E145）：** 仅针对 `fluent` / `glass` / `brutal`，纸本保持不变。覆盖面板外壳 `.e80-modal` `.e81-modal` `.e82-modal` `.e84-modal` `.e79c-modal` `.e79v-modal` `.e78-card` `.e62-modal` `.e17-sheet` 与 `.e130-card` `.e86-card`，以及头部/标题/关闭按钮、统计卡、页签、chip/seg、按钮、输入框/select/textarea、卡片行、空态、页脚、代码块；另补 `#drawerQA button`（详情抽屉操作条）、`#ctx` 右键菜单、抽屉 `.mini-btn/.icon-btn`、`pf-pop` / `.e49-paper` / `.e55-cmd-panel` 与 `e130-badge` / `e130-status` / `e134-pill` / `e137-chip`。
+  - **拂晓 Fluent：** 8px 面板 / 4px 控件 / 1px 细线 / 轻投影 / 下划线页签（`.e80-tab.is-on` 底边 seal 2px）/ 4px chip 与按钮、输入框。
+  - **液态玻璃 Liquid Glass：** 26px 面板、玻璃层 + `backdrop-filter: blur(30px) saturate(170%)`、18px 统计卡、999px 胶囊 chip/按钮/关闭圆钮、14px 输入框、16px 列表行、激活 chip 用 `var(--seal)` 底 + 深色字。
+  - **印刷粗野 Print Brutal：** 0 圆角、2–2.5px 墨色硬边框、面板 7px 7px 0 硬投影、统计卡 3px 3px 0、按钮 2px 墨框 + 2px 偏移 + 等宽字体、直角白底输入框、激活页签/chip/分段用酸黄 `var(--gold)`。
+- **手机与动效：** ≤760px 全屏面板贴边直角，`.e130-card` 保持底部抽屉并按皮肤圆角（玻璃 24px / 粗野 0 / 拂晓 8px）；沿用 E145 token 与 `data-anim=off` / `prefers-reduced-motion` 降级；全层无 `transition: all` 与 `will-change`。
+- **测试：** 新增 `tests/e146-secondary-panels-check.py` **4/4 通过**：① 静态契约（单例、真实 head、晚于 E145、59 段脚本、无 `transition:all`/`will-change`、E145 选择器修复）；② 桌面 1440×900 三皮肤下 MCP / 分享管理 / 通知中心 / 回收站 / 审批 / 传输中心 / 详情抽屉操作条 / 右键菜单的 computed style 结构差异；③ 手机 390×844：MCP 底部抽屉皮肤圆角、分享中心全屏贴边、无横向溢出；④ 全程 0 console / page error。三皮肤 19 张本次实拍截图见 `.tasks/e146-panels/shots/e146-*.png`。
+- **回归：** E145 20/20、E139 5/5、E134 8/8、E142 19/19、E80 分享中心 4/4、E84 通知中心 4/4、E86 传输中心 4/4、E81 审批 4/4、E82 回收站 5/5、E60 i18n 10/10、E96 文档可信度 5/5 全部通过；`tools/editions.js --check` 三版一致。
+- **边界：** 仅次级面板视觉表现层，不改权限/配额/分享/MCP 行为；未改 `landing.html` 与服务端；未在真实微信/企业微信 WebView 实测 `backdrop-filter` 与 `oklch()`，以 Chromium 1440×900、390×844 实测为准；项目自测不是第三方审计。
 
 ## E145 · v2.2.0 主题工坊版：四套独立设计语言 + 纸本 8 纸色（布局预览式主题卡、悬停预览、设置与调阅台同源）（2026-12-27）
 

@@ -3614,8 +3614,8 @@ button,a,input,select,textarea{ touch-action:manipulation; }
 :root[data-skin="fluent"] .e142-card,
 :root[data-skin="fluent"] .pf-pop,
 :root[data-skin="fluent"] .e49-paper,
-:root[data-skin="fluent"] .e86-panel,
-:root[data-skin="fluent"] .e130-panel{
+:root[data-skin="fluent"] .e86-card,
+:root[data-skin="fluent"] .e130-card{
   border-radius: 8px !important;
   border: 1px solid var(--rule-2) !important;
   box-shadow: 0 8px 24px -8px oklch(0% 0 0 / .22), 0 2px 4px oklch(0% 0 0 / .08) !important;
@@ -3917,8 +3917,8 @@ button,a,input,select,textarea{ touch-action:manipulation; }
 :root[data-skin="glass"] .e142-card,
 :root[data-skin="glass"] .pf-pop,
 :root[data-skin="glass"] .e49-paper,
-:root[data-skin="glass"] .e86-panel,
-:root[data-skin="glass"] .e130-panel{
+:root[data-skin="glass"] .e86-card,
+:root[data-skin="glass"] .e130-card{
   border-radius: 26px !important;
   border: 1px solid var(--glass-line-2) !important;
   background: var(--glass-strong) !important;
@@ -4240,8 +4240,8 @@ button,a,input,select,textarea{ touch-action:manipulation; }
 :root[data-skin="brutal"] .e142-card,
 :root[data-skin="brutal"] .pf-pop,
 :root[data-skin="brutal"] .e49-paper,
-:root[data-skin="brutal"] .e86-panel,
-:root[data-skin="brutal"] .e130-panel{
+:root[data-skin="brutal"] .e86-card,
+:root[data-skin="brutal"] .e130-card{
   border-radius: 0 !important;
   border: 2.5px solid var(--ink) !important;
   background: var(--paper) !important;
@@ -5175,6 +5175,1440 @@ button,a,input,select,textarea{ touch-action:manipulation; }
 :root[data-anim="off"] .es-settings *{ transition:none !important; }
 @media (prefers-reduced-motion: reduce) and (max-width: 899.98px), (prefers-reduced-motion: reduce) and (max-height: 559.98px){
   #themePop.e145-studio.is-open{ transform:none !important; }
+}
+</style>
+<style id="e146-panels-style">
+/* ============================================================
+   E146 · 次级面板 / 弹层 四套设计语言深化
+   — 不改纸本档案（paper）基线；只对 fluent / glass / brutal 三种皮肤
+     把「次级面板」纳入同一套设计语言：
+     分享管理 / 审计中心 / 审批中心 / 回收站中心 / 通知中心 / 投递收集 /
+     版本时光机 / API 令牌面板 / 传输中心 3.0 / MCP 接入 / 后台管理 /
+     批量打标 / 文件详情抽屉 / 调阅台 / 历史账本 / 个人菜单。
+   — 仅 CSS 覆盖层：不改任何 JS 状态机，不新增脚本（仍 59 段）。
+   ============================================================ */
+
+/* ────────────────────────────────────────────────────────────
+   1) 拂晓 Fluent：8px 面板 / 4px 控件 / 1px 细线 / 下划线页签 / 轻投影
+   ──────────────────────────────────────────────────────────── */
+:root[data-skin="fluent"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e79v-modal){
+  border-radius: 8px;
+  border: 1px solid var(--rule-2);
+  box-shadow: 0 16px 40px -12px oklch(0% 0 0 / .28);
+}
+:root[data-skin="fluent"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e130-card,.e86-card) :is(.e80-head,.e81-head,.e82-head,.e84-head,.e79c-head,.e79v-head,.e78-head,.e62-modal-head,.e17-mhead,.e130-head,.e86-head){
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+:root[data-skin="fluent"] :is(.e80-head,.e81-head,.e82-head,.e84-head,.e79c-head,.e79v-head,.e78-head,.e62-modal-head,.e17-mhead,.e130-head,.e86-head) :is(h1,h2,h3){
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+:root[data-skin="fluent"] :is(.e84-kicker,.e134-headtext small,.e78-head small,.e130-head small,.e17-mtitle p){
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+:root[data-skin="fluent"] :is(.e80-stat,.e81-stat,.e82-stat,.e84-stat,.e79c-stat,.e79v-stat,.e17-cell,.e86-stat,.e49-stat,.pf-stat,.e134-stat){
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+  box-shadow: none;
+}
+:root[data-skin="fluent"] :is(.e80-stat,.e81-stat,.e82-stat,.e84-stat,.e79c-stat,.e79v-stat,.e86-stat,.e49-stat,.pf-stat) b{
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+:root[data-skin="fluent"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x){
+  border-radius: 4px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+:root[data-skin="fluent"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x):hover{
+  background: var(--paper-2);
+}
+:root[data-skin="fluent"] :is(.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button){
+  border-radius: 4px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  box-shadow: none;
+}
+:root[data-skin="fluent"] :is(.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn):hover{
+  background: var(--paper-2);
+  border-color: var(--rule-2);
+}
+:root[data-skin="fluent"] :is(.e80-tabs,.e81-tabs){
+  border-bottom: 1px solid var(--rule);
+  gap: 2px;
+  padding-bottom: 0;
+}
+:root[data-skin="fluent"] :is(.e80-tab,.e81-tab){
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-3);
+  padding: 7px 10px;
+  font-family: var(--font-ui);
+}
+:root[data-skin="fluent"] :is(.e80-tab.is-on,.e81-tab.is-on){
+  color: var(--ink);
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--seal);
+  font-weight: 600;
+}
+:root[data-skin="fluent"] .e84-chip{
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+}
+:root[data-skin="fluent"] .e84-chip.is-on{
+  background: var(--seal-wash);
+  border-color: var(--seal);
+  color: var(--seal-text);
+  font-weight: 600;
+}
+:root[data-skin="fluent"] .e84-seg{
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+}
+:root[data-skin="fluent"] .e84-seg button.is-on,
+:root[data-skin="fluent"] .e84-seg button[aria-pressed="true"]{
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 1px oklch(0% 0 0 / .08);
+}
+:root[data-skin="fluent"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e130-card,.e86-card,.e49-paper,.e55-cmd-panel,.e142-card,.pf-pop) :is(input[type="text"],input[type="search"],input[type="url"],input[type="number"],input[type="email"],input[type="password"],select,textarea,.e78-input,.e78-select,.e130-input,.e130-select,.e130-textarea,.e84-search,.e17-setting-ctl input,.e17-setting-ctl select){
+  border-radius: 4px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+:root[data-skin="fluent"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e130-card,.e86-card,.e49-paper,.e55-cmd-panel,.e142-card,.pf-pop) :is(input,select,textarea):focus-visible{
+  outline: 2px solid var(--seal);
+  outline-offset: 1px;
+}
+:root[data-skin="fluent"] :is(.e80-cmt,.e80-au-row,.e81-card,.e82-row,.e84-row,.e79c-card,.e79v-timeline > li,.e78-box,.e130-box,.e134-section,.e134-server,.e130-server,.e17-card,.e17-cfg,.e17-userrow,.e17-spacerow,.e17-share-main,.e17-recent,.e86-card,.e86-panel,.e86-task,.e49-daygroup,.e49-tl-item,.pf-recent-row){
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  box-shadow: none;
+}
+:root[data-skin="fluent"] :is(.e80-empty,.e81-empty,.e82-empty,.e84-empty,.e79c-empty,.e79v-empty,.e78-empty,.e49-empty,.e86-empty){
+  border-radius: 4px;
+  border: 1px dashed var(--rule-2);
+  background: var(--paper);
+}
+:root[data-skin="fluent"] :is(.e78-foot,.e84-foot,.e81-foot,.e82-foot,.e86-foot,.e130-foot,.e79c-foot,.e17-mhead){
+  border-top: 1px solid var(--rule);
+  border-bottom-color: var(--rule);
+  background: var(--paper);
+}
+:root[data-skin="fluent"] :is(.e78-card,.e130-card,.e86-card) :is(.e130-code,.e17-pre,.e79v-diff-lines,.e80-codeedit){
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+}
+
+/* ────────────────────────────────────────────────────────────
+   2) 液态玻璃 Liquid Glass：26px 面板 / 999px 控件 / 半透明玻璃层
+   ──────────────────────────────────────────────────────────── */
+:root[data-skin="glass"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet){
+  border-radius: 26px;
+  border: 1px solid var(--glass-line-2);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: 0 32px 80px -28px oklch(0% 0 0 / .84), inset 0 1px 0 var(--glass-hi);
+  color: var(--ink);
+}
+:root[data-skin="glass"] :is(.e78-card,.e84-modal,.e86-card)::before,
+:root[data-skin="glass"] :is(.e78-card,.e84-modal,.e86-card)::after{
+  display: none;
+}
+:root[data-skin="glass"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e130-card,.e86-card) :is(.e80-head,.e81-head,.e82-head,.e84-head,.e79c-head,.e79v-head,.e78-head,.e62-modal-head,.e17-mhead,.e130-head,.e86-head){
+  background: transparent;
+  border-bottom: 1px solid var(--glass-line);
+}
+:root[data-skin="glass"] :is(.e80-head,.e81-head,.e82-head,.e84-head,.e79c-head,.e79v-head,.e78-head,.e62-modal-head,.e17-mhead,.e130-head,.e86-head) :is(h1,h2,h3){
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+:root[data-skin="glass"] :is(.e84-kicker,.e134-headtext small,.e78-head small,.e130-head small,.e17-mtitle p){
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: .06em;
+  color: var(--ink-2);
+}
+:root[data-skin="glass"] :is(.e80-stat,.e81-stat,.e82-stat,.e84-stat,.e79c-stat,.e79v-stat,.e17-cell,.e86-stat,.e49-stat,.pf-stat,.e134-stat){
+  border-radius: 18px;
+  border: 1px solid var(--glass-line);
+  background: oklch(100% 0 0 / .07);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+:root[data-skin="glass"] :is(.e80-stat,.e81-stat,.e82-stat,.e84-stat,.e79c-stat,.e79v-stat,.e86-stat,.e49-stat,.pf-stat) b{
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+:root[data-skin="glass"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x){
+  border-radius: 999px;
+  border: 1px solid var(--glass-line-2);
+  background: oklch(100% 0 0 / .08);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+:root[data-skin="glass"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x):hover{
+  background: oklch(100% 0 0 / .16);
+}
+:root[data-skin="glass"] :is(.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button){
+  border-radius: 999px;
+  border: 1px solid var(--glass-line-2);
+  background: oklch(100% 0 0 / .08);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+:root[data-skin="glass"] :is(.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn):hover{
+  background: oklch(100% 0 0 / .15);
+  border-color: var(--glass-line-2);
+}
+:root[data-skin="glass"] :is(.e80-tabs,.e81-tabs){
+  border-bottom: 1px solid var(--glass-line);
+  padding-bottom: 6px;
+}
+:root[data-skin="glass"] :is(.e80-tab,.e81-tab){
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+:root[data-skin="glass"] :is(.e80-tab.is-on,.e81-tab.is-on){
+  color: var(--ink);
+  background: oklch(100% 0 0 / .12);
+  border-color: var(--glass-line-2);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+:root[data-skin="glass"] .e84-chip{
+  border-radius: 999px;
+  border: 1px solid var(--glass-line);
+  background: oklch(100% 0 0 / .06);
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+}
+:root[data-skin="glass"] .e84-chip.is-on{
+  background: var(--seal);
+  border-color: transparent;
+  color: oklch(14% 0.03 270);
+  font-weight: 700;
+}
+:root[data-skin="glass"] .e84-seg{
+  border-radius: 999px;
+  border: 1px solid var(--glass-line);
+  background: oklch(100% 0 0 / .04);
+  padding: 3px;
+}
+:root[data-skin="glass"] .e84-seg button.is-on,
+:root[data-skin="glass"] .e84-seg button[aria-pressed="true"]{
+  border-radius: 999px;
+  background: oklch(100% 0 0 / .14);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+:root[data-skin="glass"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e130-card,.e86-card,.e49-paper,.e55-cmd-panel,.e142-card,.pf-pop) :is(input[type="text"],input[type="search"],input[type="url"],input[type="number"],input[type="email"],input[type="password"],select,textarea,.e78-input,.e78-select,.e130-input,.e130-select,.e130-textarea,.e84-search,.e17-setting-ctl input,.e17-setting-ctl select){
+  border-radius: 14px;
+  border: 1px solid var(--glass-line-2);
+  background: oklch(100% 0 0 / .06);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+:root[data-skin="glass"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e130-card,.e86-card,.e49-paper,.e55-cmd-panel,.e142-card,.pf-pop) :is(input,select,textarea):focus-visible{
+  outline: 0;
+  border-color: var(--seal);
+  box-shadow: 0 0 0 3px oklch(79% 0.115 232 / .22);
+}
+:root[data-skin="glass"] :is(.e80-cmt,.e80-au-row,.e81-card,.e82-row,.e84-row,.e79c-card,.e79v-timeline > li,.e78-box,.e130-box,.e134-section,.e134-server,.e130-server,.e17-card,.e17-cfg,.e17-userrow,.e17-spacerow,.e17-share-main,.e17-recent,.e86-card,.e86-panel,.e86-task,.e49-daygroup,.e49-tl-item,.pf-recent-row){
+  border-radius: 16px;
+  border: 1px solid var(--glass-line);
+  background: oklch(100% 0 0 / .045);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .06);
+}
+:root[data-skin="glass"] :is(.e82-row,.e84-row,.e81-card,.e78-box,.e130-server,.e134-server):hover{
+  border-color: var(--glass-line-2);
+  background: oklch(100% 0 0 / .075);
+}
+:root[data-skin="glass"] :is(.e80-empty,.e81-empty,.e82-empty,.e84-empty,.e79c-empty,.e79v-empty,.e78-empty,.e49-empty,.e86-empty){
+  border-radius: 20px;
+  border: 1px dashed var(--glass-line-2);
+  background: oklch(100% 0 0 / .03);
+}
+:root[data-skin="glass"] :is(.e78-foot,.e84-foot,.e81-foot,.e82-foot,.e86-foot,.e130-foot,.e79c-foot,.e17-mhead){
+  border-top: 1px solid var(--glass-line);
+  border-bottom-color: var(--glass-line);
+  background: transparent;
+}
+:root[data-skin="glass"] :is(.e130-code,.e17-pre,.e79v-diff-lines,.e80-codeedit){
+  border-radius: 14px;
+  border: 1px solid var(--glass-line);
+  background: oklch(0% 0 0 / .28);
+  color: var(--ink);
+}
+:root[data-skin="glass"] :is(.e134-sectile,.e134-brandmark){
+  border-radius: 14px;
+  border: 1px solid var(--glass-line-2);
+  background: oklch(100% 0 0 / .08);
+}
+:root[data-skin="glass"] :is(.e134-stat,.e130-badge,.e130-status,.e134-pill,.e137-chip){
+  border-radius: 999px;
+  border: 1px solid var(--glass-line);
+  background: oklch(100% 0 0 / .07);
+}
+
+/* ────────────────────────────────────────────────────────────
+   3) 印刷粗野 Print Brutal：直角 / 2px 硬框 / 硬偏移阴影 / 等宽标签
+   ──────────────────────────────────────────────────────────── */
+:root[data-skin="brutal"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet){
+  border-radius: 0;
+  border: 2.5px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 7px 7px 0 var(--ink);
+  color: var(--ink);
+}
+:root[data-skin="brutal"] :is(.e78-card,.e84-modal,.e86-card)::before,
+:root[data-skin="brutal"] :is(.e78-card,.e84-modal,.e86-card)::after{
+  display: none;
+}
+:root[data-skin="brutal"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e130-card,.e86-card) :is(.e80-head,.e81-head,.e82-head,.e84-head,.e79c-head,.e79v-head,.e78-head,.e62-modal-head,.e17-mhead,.e130-head,.e86-head){
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
+}
+:root[data-skin="brutal"] :is(.e80-head,.e81-head,.e82-head,.e84-head,.e79c-head,.e79v-head,.e78-head,.e62-modal-head,.e17-mhead,.e130-head,.e86-head) :is(h1,h2,h3){
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -.02em;
+}
+:root[data-skin="brutal"] :is(.e84-kicker,.e134-headtext small,.e78-head small,.e130-head small,.e17-mtitle p){
+  font-family: var(--font-mono-b);
+  font-weight: 800;
+  font-size: .64rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+:root[data-skin="brutal"] :is(.e80-stat,.e81-stat,.e82-stat,.e84-stat,.e79c-stat,.e79v-stat,.e17-cell,.e86-stat,.e49-stat,.pf-stat,.e134-stat){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(.e80-stat,.e81-stat,.e82-stat,.e84-stat,.e79c-stat,.e79v-stat,.e86-stat,.e49-stat,.pf-stat) b{
+  font-family: var(--font-display);
+  font-weight: 900;
+}
+:root[data-skin="brutal"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  font-weight: 800;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x):active{
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+:root[data-skin="brutal"] :is(.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  font-weight: 700;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn):hover{
+  background: var(--gold);
+  border-color: var(--ink);
+}
+:root[data-skin="brutal"] :is(.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn):active{
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+:root[data-skin="brutal"] :is(.e80-tabs,.e81-tabs){
+  border-bottom: 2px solid var(--ink);
+  gap: 6px;
+  padding-bottom: 8px;
+}
+:root[data-skin="brutal"] :is(.e80-tab,.e81-tab){
+  border: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono-b);
+  font-size: .7rem;
+  font-weight: 700;
+}
+:root[data-skin="brutal"] :is(.e80-tab.is-on,.e81-tab.is-on){
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-weight: 800;
+}
+:root[data-skin="brutal"] .e84-chip{
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  font-size: .68rem;
+  font-weight: 700;
+}
+:root[data-skin="brutal"] .e84-chip.is-on{
+  background: var(--gold);
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 800;
+}
+:root[data-skin="brutal"] .e84-seg{
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  padding: 0;
+  gap: 0;
+}
+:root[data-skin="brutal"] .e84-seg button{
+  border-radius: 0;
+  font-family: var(--font-mono-b);
+  font-weight: 700;
+}
+:root[data-skin="brutal"] .e84-seg button.is-on,
+:root[data-skin="brutal"] .e84-seg button[aria-pressed="true"]{
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: none;
+}
+:root[data-skin="brutal"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e130-card,.e86-card,.e49-paper,.e55-cmd-panel,.e142-card,.pf-pop) :is(input[type="text"],input[type="search"],input[type="url"],input[type="number"],input[type="email"],input[type="password"],select,textarea,.e78-input,.e78-select,.e130-input,.e130-select,.e130-textarea,.e84-search,.e17-setting-ctl input,.e17-setting-ctl select){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  box-shadow: none;
+}
+:root[data-skin="brutal"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e130-card,.e86-card,.e49-paper,.e55-cmd-panel,.e142-card,.pf-pop) :is(input,select,textarea):focus-visible{
+  outline: 2px solid var(--seal);
+  outline-offset: 2px;
+}
+:root[data-skin="brutal"] :is(.e80-cmt,.e80-au-row,.e81-card,.e82-row,.e84-row,.e79c-card,.e79v-timeline > li,.e78-box,.e130-box,.e134-section,.e134-server,.e130-server,.e17-card,.e17-cfg,.e17-userrow,.e17-spacerow,.e17-share-main,.e17-recent,.e86-card,.e86-panel,.e86-task,.e49-daygroup,.e49-tl-item,.pf-recent-row){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(.e82-row,.e84-row,.e81-card,.e78-box,.e130-server,.e134-server):hover{
+  background: var(--seal-wash);
+  border-color: var(--ink);
+}
+:root[data-skin="brutal"] :is(.e80-empty,.e81-empty,.e82-empty,.e84-empty,.e79c-empty,.e79v-empty,.e78-empty,.e49-empty,.e86-empty){
+  border-radius: 0;
+  border: 2px dashed var(--ink);
+  background: var(--paper);
+}
+:root[data-skin="brutal"] :is(.e78-foot,.e84-foot,.e81-foot,.e82-foot,.e86-foot,.e130-foot,.e79c-foot,.e17-mhead){
+  border-top: 2px solid var(--ink);
+  border-bottom-color: var(--ink);
+  background: var(--paper);
+}
+:root[data-skin="brutal"] :is(.e130-code,.e17-pre,.e79v-diff-lines,.e80-codeedit){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+}
+:root[data-skin="brutal"] :is(.e134-sectile,.e134-brandmark){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(.e134-stat,.e130-badge,.e130-status,.e134-pill,.e137-chip){
+  border-radius: 0;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  font-weight: 700;
+}
+
+/* ────────────────────────────────────────────────────────────
+   4) 文件详情抽屉 / 个人菜单 / 调阅台 / 历史账本 细节对齐
+   ──────────────────────────────────────────────────────────── */
+:root[data-skin="fluent"] :is(.drawer .mini-btn,.drawer .icon-btn,.pf-pop .pf-act,.e49-paper .e49-clear,.e49-paper .e49-more,.e55-cmd-panel .e55-cmd-esc,.e55-cmd-panel .e55-cmd-enter){
+  border-radius: 4px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  box-shadow: none;
+}
+:root[data-skin="fluent"] :is(.drawer-preview,.e49-paper .e49-daygroup,.pf-pop .pf-recent-row){
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+  box-shadow: none;
+}
+:root[data-skin="glass"] :is(.drawer .mini-btn,.drawer .icon-btn,.pf-pop .pf-act,.e49-paper .e49-clear,.e49-paper .e49-more,.e55-cmd-panel .e55-cmd-esc,.e55-cmd-panel .e55-cmd-enter){
+  border-radius: 999px;
+  border: 1px solid var(--glass-line-2);
+  background: oklch(100% 0 0 / .08);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+:root[data-skin="glass"] :is(.drawer-preview,.e49-paper .e49-daygroup,.pf-pop .pf-recent-row){
+  border-radius: 16px;
+  border: 1px solid var(--glass-line);
+  background: oklch(100% 0 0 / .045);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / .06);
+}
+:root[data-skin="brutal"] :is(.drawer .mini-btn,.drawer .icon-btn,.pf-pop .pf-act,.e49-paper .e49-clear,.e49-paper .e49-more,.e55-cmd-panel .e55-cmd-esc,.e55-cmd-panel .e55-cmd-enter){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  font-weight: 700;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(.drawer-preview,.e49-paper .e49-daygroup,.pf-pop .pf-recent-row){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+/* 文件详情操作条 #drawerQA / 右键菜单 .ctx */
+:root[data-skin="fluent"] :is(#drawerQA button,#ctx button){
+  border-radius: 4px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  box-shadow: none;
+}
+:root[data-skin="fluent"] :is(#drawerQA button.is-on){ background: var(--seal-wash); border-color: var(--seal); color: var(--seal-text); }
+:root[data-skin="fluent"] #ctx{ border-radius: 8px; border: 1px solid var(--rule-2); box-shadow: 0 16px 40px -12px oklch(0% 0 0 / .28); background: var(--paper); }
+:root[data-skin="glass"] :is(#drawerQA button,#ctx button){
+  border-radius: 999px;
+  border: 1px solid var(--glass-line-2);
+  background: oklch(100% 0 0 / .08);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+:root[data-skin="glass"] :is(#drawerQA button.is-on){ background: var(--seal); border-color: transparent; color: oklch(14% 0.03 270); }
+:root[data-skin="glass"] #ctx{ border-radius: 26px; border: 1px solid var(--glass-line-2); background: var(--glass-strong); -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); box-shadow: 0 32px 80px -28px oklch(0% 0 0 / .84), inset 0 1px 0 var(--glass-hi); }
+:root[data-skin="brutal"] :is(#drawerQA button,#ctx button){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  font-weight: 700;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(#drawerQA button.is-on){ background: var(--gold); color: var(--ink); }
+:root[data-skin="brutal"] :is(#drawerQA button,#ctx button):active{ transform: translate(2px, 2px); box-shadow: none; }
+:root[data-skin="brutal"] #ctx{ border-radius: 0; border: 2.5px solid var(--ink); background: var(--paper); box-shadow: 7px 7px 0 var(--ink); }
+:root[data-skin="brutal"] #ctx hr{ border-color: var(--ink); }
+
+/* ────────────────────────────────────────────────────────────
+   5) 还原：低动效 / 无动效降级保持结构一致
+   ──────────────────────────────────────────────────────────── */
+:root[data-anim="off"][data-skin="brutal"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn):active{
+  transform: none;
+}
+
+/* ────────────────────────────────────────────────────────────
+   6) 手机：全屏弹层保持贴边（不进圆角），MCP 底部抽屉按皮肤圆角
+   ──────────────────────────────────────────────────────────── */
+@media (max-width: 760px){
+  :root[data-skin] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e86-card){
+    border-radius: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    box-shadow: none !important;
+  }
+  :root[data-skin="glass"] .e130-card{
+    border-radius: 24px 24px 0 0 !important;
+  }
+  :root[data-skin="fluent"] .e130-card{
+    border-radius: 8px 8px 0 0 !important;
+  }
+  :root[data-skin="brutal"] .e130-card{
+    border-radius: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 0 !important;
+    box-shadow: 0 -6px 0 var(--ink) !important;
+  }
+}
+</style>
+<style id="e147-remaining-style">
+/* ============================================================
+   E147 · 剩余业务模块四套设计语言补齐
+   — 不改纸本档案（paper）基线；只对 fluent / glass / brutal 三种皮肤，
+     把尚未纳入皮肤的独立业务弹层 / 抽屉统一到同一套设计语言：
+     团队空间 E70 / 智能查阅 E72 / 远程链接下载 E75 / 私人保险箱 E76 /
+     系统自检 E67 / 在线文档编辑器 E64 + 导出菜单 E65 /
+     分享在线编辑 E66 / 复制兜底 E56 / 存储清理助手 E62 storage。
+   — 仅 CSS 覆盖层：不改任何 JS 状态机，不新增脚本（仍 59 段）。
+   ============================================================ */
+
+/* ────────────────────────────────────────────────────────────
+   1) 拂晓 Fluent：8px 面板 / 4px 控件 / 1px 细线 / 下划线页签 / 轻投影
+   ──────────────────────────────────────────────────────────── */
+:root[data-skin="fluent"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e64-card,.e66-se-card,.e56-cfb-card){
+  border-radius: 8px;
+  border: 1px solid var(--rule-2);
+  box-shadow: 0 16px 40px -12px oklch(0% 0 0 / .28);
+  background: var(--paper);
+  color: var(--ink);
+}
+:root[data-skin="fluent"] .e62-storage-panel{
+  border-left: 1px solid var(--rule-2);
+  box-shadow: -16px 0 40px -16px oklch(0% 0 0 / .26);
+  background: var(--paper);
+  color: var(--ink);
+}
+:root[data-skin="fluent"] :is(.e70-head,.e72-head,.e75-head,.e76-head,.e67-head,.e64-head,.e66-se-head,.e62-modal-head){
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  padding: 14px 18px;
+}
+:root[data-skin="fluent"] :is(.e70-head,.e72-head,.e75-head,.e76-head,.e67-head,.e64-head,.e66-se-head,.e62-modal-head) :is(h1,h2,h3){
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+:root[data-skin="fluent"] :is(.e70-head small,.e72-head small,.e75-head small,.e76-head small,.e67-head small,.e64-eyebrow,.e66-se-head small,.e56-cfb-eyebrow){
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--seal-text);
+}
+:root[data-skin="fluent"] :is(.e70-foot,.e72-foot,.e75-foot,.e76-foot,.e67-foot,.e64-foot,.e66-se-foot){
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-ui);
+}
+:root[data-skin="fluent"] :is(.e70-close,.e72-close,.e75-close,.e76-close,.e67-close){
+  border-radius: 4px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+:root[data-skin="fluent"] :is(.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e65-menu-item,.e62-storage-panel button){
+  border-radius: 4px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  box-shadow: none;
+}
+:root[data-skin="fluent"] :is(.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e65-menu-item,.e62-storage-panel button):hover{
+  background: var(--paper-2);
+  border-color: var(--rule-2);
+}
+:root[data-skin="fluent"] :is(.e70-btn.primary,.e72-btn.primary,.e75-btn.primary,.e76-btn.primary,.e67-btn.primary,.e64-btn.is-primary,.e66-se-card .e12-btn.primary,.e56-cfb-acts .btn-primary,.e62-storage-panel button.primary){
+  background: var(--seal);
+  border-color: var(--seal);
+  color: var(--btn-fg);
+  font-weight: 600;
+}
+:root[data-skin="fluent"] :is(.e70-input,.e70-select,.e72-input,.e75-input,.e76-input,.e64-name-input,.e64-ext-select,.e66-se-card textarea,.e56-cfb-card textarea){
+  border-radius: 4px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  box-shadow: none;
+}
+:root[data-skin="fluent"] :is(.e70-tabs,.e70-body,.e72-body,.e75-body,.e76-body,.e67-body,.e64-body){
+  background: var(--paper);
+  color: var(--ink);
+}
+:root[data-skin="fluent"] .e70-tabs{
+  border-bottom: 1px solid var(--rule);
+  gap: 2px;
+  padding: 0 18px;
+}
+:root[data-skin="fluent"] .e70-tabs button{
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+  font-weight: 500;
+}
+:root[data-skin="fluent"] .e70-tabs button.is-on{
+  color: var(--seal-text);
+  border-bottom-color: var(--seal);
+  font-weight: 600;
+}
+:root[data-skin="fluent"] :is(.e70-libcard,.e70-gcard,.e70-row,.e70-mrow,.e70-item,.e70-files,.e70-members,.e70-form,.e70-addbox,.e72-overview,.e72-sect,.e72-res,.e72-summary,.e72-answer,.e75-form,.e75-opts,.e75-list,.e75-job,.e75-empty,.e76-box,.e76-item,.e76-empty,.e67-stat,.e67-check,.e67-brow,.e67-broken,.e67-summary,.e64-banner,.e66-se-conflict,.e62-st-card,.e62-st-sec,.e62-st-hero,.e62-st-empty){
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  box-shadow: none;
+}
+:root[data-skin="fluent"] :is(.e72-overview,.e72-sect,.e72-summary,.e72-answer,.e75-form,.e76-box,.e67-stat,.e67-summary,.e62-st-card,.e62-st-sec,.e62-st-hero){
+  background: var(--paper-2);
+}
+:root[data-skin="fluent"] :is(.e72-term,.e75-badge,.e76-status,.e67-status,.e75-status,.e76-warn,.e75-note,.e72-kw,.e72-source,.e72-score,.e67-section-title){
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+  box-shadow: none;
+}
+:root[data-skin="fluent"] .e65-menu{
+  border-radius: 8px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper);
+  box-shadow: 0 16px 40px -12px oklch(0% 0 0 / .28);
+  padding: 4px;
+}
+:root[data-skin="fluent"] .e65-menu-item{
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+:root[data-skin="fluent"] .e65-menu-item:hover{
+  background: var(--paper-2);
+}
+:root[data-skin="fluent"] :is(.e64-state,.e75-progress,.e62-st-open){
+  border-radius: 4px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+}
+:root[data-skin="fluent"] .e64-pane-edit textarea{
+  background: var(--paper);
+  color: var(--ink);
+}
+:root[data-skin="fluent"] .e64-preview{
+  background: var(--paper-2);
+  border-left: 1px solid var(--rule);
+}
+
+/* ────────────────────────────────────────────────────────────
+   2) 液态玻璃 Liquid Glass：26px 面板 / 玻璃 + blur / 999px 胶囊 / 14px 输入
+   ──────────────────────────────────────────────────────────── */
+:root[data-skin="glass"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e64-card,.e66-se-card,.e56-cfb-card){
+  border-radius: 26px;
+  border: 1px solid var(--glass-line-2);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: 0 36px 80px -28px oklch(0% 0 0 / .72), inset 0 1px 0 var(--glass-hi);
+  color: var(--ink);
+}
+:root[data-skin="glass"] .e62-storage-panel{
+  border-left: 1px solid var(--glass-line-2);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: -28px 0 70px -30px oklch(0% 0 0 / .70);
+  color: var(--ink);
+}
+:root[data-skin="glass"] :is(.e70-head,.e72-head,.e75-head,.e76-head,.e67-head,.e64-head,.e66-se-head,.e62-modal-head){
+  background: oklch(100% 0 0 / .04);
+  border-bottom: 1px solid var(--glass-line);
+}
+:root[data-skin="glass"] :is(.e70-head,.e72-head,.e75-head,.e76-head,.e67-head,.e64-head,.e66-se-head,.e62-modal-head) :is(h1,h2,h3){
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+:root[data-skin="glass"] :is(.e70-head small,.e72-head small,.e75-head small,.e76-head small,.e67-head small,.e64-eyebrow,.e66-se-head small,.e56-cfb-eyebrow){
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: .06em;
+  color: var(--ink-2);
+}
+:root[data-skin="glass"] :is(.e70-foot,.e72-foot,.e75-foot,.e76-foot,.e67-foot,.e64-foot,.e66-se-foot){
+  background: oklch(100% 0 0 / .03);
+  border-top: 1px solid var(--glass-line);
+}
+:root[data-skin="glass"] :is(.e70-close,.e72-close,.e75-close,.e76-close,.e67-close){
+  border-radius: 999px;
+  border: 1px solid var(--glass-line-2);
+  background: oklch(100% 0 0 / .08);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+:root[data-skin="glass"] :is(.e70-close,.e72-close,.e75-close,.e76-close,.e67-close):hover{
+  background: oklch(100% 0 0 / .16);
+}
+:root[data-skin="glass"] :is(.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button){
+  border-radius: 999px;
+  border: 1px solid var(--glass-line-2);
+  background: oklch(100% 0 0 / .08);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+:root[data-skin="glass"] :is(.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button):hover{
+  background: oklch(100% 0 0 / .15);
+  border-color: var(--glass-line-2);
+}
+:root[data-skin="glass"] :is(.e70-btn.primary,.e72-btn.primary,.e75-btn.primary,.e76-btn.primary,.e67-btn.primary,.e64-btn.is-primary,.e66-se-card .e12-btn.primary,.e56-cfb-acts .btn-primary,.e62-storage-panel button.primary){
+  background: var(--seal);
+  border-color: transparent;
+  color: var(--btn-fg);
+  box-shadow: 0 8px 22px -12px color-mix(in oklab, var(--seal) 70%, transparent), inset 0 1px 0 oklch(100% 0 0 / .35);
+}
+:root[data-skin="glass"] :is(.e70-input,.e70-select,.e72-input,.e75-input,.e76-input,.e64-name-input,.e64-ext-select,.e66-se-card textarea,.e56-cfb-card textarea){
+  border-radius: 14px;
+  border: 1px solid var(--glass-line-2);
+  background: oklch(100% 0 0 / .06);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  box-shadow: inset 0 1px 2px oklch(0% 0 0 / .25);
+}
+:root[data-skin="glass"] :is(.e70-input,.e70-select,.e72-input,.e75-input,.e76-input,.e64-name-input,.e64-ext-select):focus,
+:root[data-skin="glass"] :is(.e66-se-card textarea,.e56-cfb-card textarea):focus{
+  outline: none;
+  border-color: var(--seal);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--seal) 24%, transparent);
+}
+:root[data-skin="glass"] :is(.e70-tabs,.e70-body,.e72-body,.e75-body,.e76-body,.e67-body,.e64-body){
+  background: transparent;
+  color: var(--ink);
+}
+:root[data-skin="glass"] .e70-tabs{
+  border-bottom: 1px solid var(--glass-line);
+  gap: 6px;
+  padding: 8px 18px;
+}
+:root[data-skin="glass"] .e70-tabs button{
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+:root[data-skin="glass"] .e70-tabs button.is-on{
+  color: var(--ink);
+  background: oklch(100% 0 0 / .12);
+  border-color: var(--glass-line-2);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+:root[data-skin="glass"] :is(.e70-libcard,.e70-gcard,.e70-row,.e70-mrow,.e70-item,.e70-files,.e70-members,.e70-form,.e70-addbox,.e72-overview,.e72-sect,.e72-res,.e72-summary,.e72-answer,.e75-form,.e75-opts,.e75-list,.e75-job,.e75-empty,.e76-box,.e76-item,.e76-empty,.e67-stat,.e67-check,.e67-brow,.e67-broken,.e67-summary,.e64-banner,.e66-se-conflict,.e62-st-card,.e62-st-sec,.e62-st-hero,.e62-st-empty){
+  border-radius: 18px;
+  border: 1px solid var(--glass-line);
+  background: oklch(100% 0 0 / .05);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+:root[data-skin="glass"] :is(.e72-overview,.e72-sect,.e72-summary,.e72-answer,.e75-form,.e76-box,.e67-stat,.e67-summary,.e62-st-card,.e62-st-sec,.e62-st-hero){
+  background: oklch(100% 0 0 / .07);
+}
+:root[data-skin="glass"] :is(.e72-term,.e75-badge,.e76-status,.e67-status,.e75-status,.e76-warn,.e75-note,.e72-kw,.e72-source,.e72-score,.e67-section-title){
+  border-radius: 999px;
+  border: 1px solid var(--glass-line);
+  background: oklch(100% 0 0 / .07);
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+:root[data-skin="glass"] .e65-menu{
+  border-radius: 22px;
+  border: 1px solid var(--glass-line-2);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  box-shadow: 0 26px 60px -22px oklch(0% 0 0 / .70), inset 0 1px 0 var(--glass-hi);
+  padding: 6px;
+}
+:root[data-skin="glass"] .e65-menu-item{
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+}
+:root[data-skin="glass"] .e65-menu-item:hover{
+  background: oklch(100% 0 0 / .12);
+  border-color: var(--glass-line-2);
+}
+:root[data-skin="glass"] :is(.e64-state,.e75-progress,.e62-st-open){
+  border-radius: 999px;
+  border: 1px solid var(--glass-line);
+  background: oklch(100% 0 0 / .08);
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+}
+:root[data-skin="glass"] .e64-pane-edit textarea{
+  background: oklch(100% 0 0 / .04);
+  color: var(--ink);
+}
+:root[data-skin="glass"] .e64-preview{
+  background: oklch(100% 0 0 / .05);
+  border-left: 1px solid var(--glass-line);
+}
+:root[data-skin="glass"] .e62-storage-panel{
+  border-radius: 26px 0 0 26px;
+}
+:root[data-skin="glass"] .e66-se-card{
+  overflow: hidden;
+}
+
+/* ────────────────────────────────────────────────────────────
+   3) 印刷粗野 Print Brutal：0 圆角 / 2–2.5px 硬边 / 7px 硬投影 / 酸黄 / 等宽
+   ──────────────────────────────────────────────────────────── */
+:root[data-skin="brutal"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e64-card,.e66-se-card,.e56-cfb-card){
+  border-radius: 0;
+  border: 2.5px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 7px 7px 0 var(--ink);
+  color: var(--ink);
+}
+:root[data-skin="brutal"] .e62-storage-panel{
+  border-left: 2.5px solid var(--ink);
+  background: var(--paper);
+  box-shadow: -7px 0 0 var(--ink);
+  color: var(--ink);
+}
+:root[data-skin="brutal"] :is(.e70-head,.e72-head,.e75-head,.e76-head,.e67-head,.e64-head,.e66-se-head,.e62-modal-head){
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
+}
+:root[data-skin="brutal"] :is(.e70-head,.e72-head,.e75-head,.e76-head,.e67-head,.e64-head,.e66-se-head,.e62-modal-head) :is(h1,h2,h3){
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -.02em;
+  text-transform: none;
+}
+:root[data-skin="brutal"] :is(.e70-head small,.e72-head small,.e75-head small,.e76-head small,.e67-head small,.e64-eyebrow,.e66-se-head small,.e56-cfb-eyebrow){
+  font-family: var(--font-mono-b);
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--seal-text);
+}
+:root[data-skin="brutal"] :is(.e70-foot,.e72-foot,.e75-foot,.e76-foot,.e67-foot,.e64-foot,.e66-se-foot){
+  background: var(--paper);
+  border-top: 2px solid var(--ink);
+  font-family: var(--font-mono-b);
+}
+:root[data-skin="brutal"] :is(.e70-close,.e72-close,.e75-close,.e76-close,.e67-close){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  font-weight: 800;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  font-weight: 700;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button):hover{
+  background: var(--gold);
+  border-color: var(--ink);
+}
+:root[data-skin="brutal"] :is(.e70-btn.primary,.e72-btn.primary,.e75-btn.primary,.e76-btn.primary,.e67-btn.primary,.e64-btn.is-primary,.e66-se-card .e12-btn.primary,.e56-cfb-acts .btn-primary,.e62-storage-panel button.primary){
+  background: var(--gold);
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 800;
+}
+:root[data-skin="brutal"] :is(.e70-input,.e70-select,.e72-input,.e75-input,.e76-input,.e64-name-input,.e64-ext-select,.e66-se-card textarea,.e56-cfb-card textarea){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  box-shadow: none;
+}
+:root[data-skin="brutal"] :is(.e70-tabs,.e70-body,.e72-body,.e75-body,.e76-body,.e67-body,.e64-body){
+  background: var(--paper);
+  color: var(--ink);
+}
+:root[data-skin="brutal"] .e70-tabs{
+  border-bottom: 2px solid var(--ink);
+  gap: 6px;
+  padding: 10px 18px 8px;
+}
+:root[data-skin="brutal"] .e70-tabs button{
+  border: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono-b);
+  font-size: .7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+:root[data-skin="brutal"] .e70-tabs button.is-on{
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-weight: 800;
+}
+:root[data-skin="brutal"] :is(.e70-libcard,.e70-gcard,.e70-row,.e70-mrow,.e70-item,.e70-files,.e70-members,.e70-form,.e70-addbox,.e72-overview,.e72-sect,.e72-res,.e72-summary,.e72-answer,.e75-form,.e75-opts,.e75-list,.e75-job,.e75-empty,.e76-box,.e76-item,.e76-empty,.e67-stat,.e67-check,.e67-brow,.e67-broken,.e67-summary,.e64-banner,.e66-se-conflict,.e62-st-card,.e62-st-sec,.e62-st-hero,.e62-st-empty){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(.e72-overview,.e72-sect,.e72-summary,.e72-answer,.e75-form,.e76-box,.e67-stat,.e67-summary,.e62-st-card,.e62-st-sec,.e62-st-hero){
+  box-shadow: 3px 3px 0 var(--ink);
+}
+:root[data-skin="brutal"] :is(.e72-term,.e75-badge,.e76-status,.e67-status,.e75-status,.e76-warn,.e75-note,.e72-kw,.e72-source,.e72-score,.e67-section-title){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  font-size: .68rem;
+  font-weight: 700;
+  box-shadow: none;
+}
+:root[data-skin="brutal"] :is(.e72-term,.e75-badge,.e72-kw){
+  background: var(--gold);
+}
+:root[data-skin="brutal"] .e65-menu{
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+  padding: 4px;
+}
+:root[data-skin="brutal"] .e65-menu-item{
+  border: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-mono-b);
+  font-weight: 700;
+}
+:root[data-skin="brutal"] .e65-menu-item:hover{
+  background: var(--gold);
+  border-color: var(--ink);
+}
+:root[data-skin="brutal"] :is(.e64-state,.e75-progress,.e62-st-open){
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--gold);
+  color: var(--ink);
+  font-family: var(--font-mono-b);
+  font-weight: 800;
+  box-shadow: none;
+}
+:root[data-skin="brutal"] .e64-pane-edit textarea{
+  background: var(--paper);
+  color: var(--ink);
+}
+:root[data-skin="brutal"] .e64-preview{
+  background: var(--paper-2);
+  border-left: 2px solid var(--ink);
+}
+:root[data-skin="brutal"] .e62-storage-panel{
+  border-radius: 0;
+}
+:root[data-skin="brutal"] .e66-se-card{
+  overflow: hidden;
+}
+
+/* ────────────────────────────────────────────────────────────
+   4) 触区 / 按下反馈 / 降级 / 手机
+   ──────────────────────────────────────────────────────────── */
+:root[data-skin="brutal"] :is(.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button):active{
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+:root[data-skin="glass"] :is(.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button,.e65-menu-item):active{
+  transform: scale(.97);
+}
+@media (max-width: 760px){
+  :root[data-skin="fluent"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e66-se-card,.e56-cfb-card),
+  :root[data-skin="glass"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e66-se-card,.e56-cfb-card),
+  :root[data-skin="brutal"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e66-se-card,.e56-cfb-card){
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: 92dvh;
+  }
+  :root[data-skin="glass"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e66-se-card,.e56-cfb-card){
+    border-radius: 24px;
+  }
+  :root[data-skin="fluent"] :is(.e70-tabs,.e70-body,.e72-body,.e75-body,.e76-body,.e67-body,.e64-foot,.e66-se-foot),
+  :root[data-skin="glass"] :is(.e70-tabs,.e70-body,.e72-body,.e75-body,.e76-body,.e67-body,.e64-foot,.e66-se-foot),
+  :root[data-skin="brutal"] :is(.e70-tabs,.e70-body,.e72-body,.e75-body,.e76-body,.e67-body,.e64-foot,.e66-se-foot){
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  :root[data-skin="brutal"] :is(.e70-head,.e72-head,.e75-head,.e76-head,.e67-head,.e64-head,.e66-se-head,.e62-modal-head){
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  /* E64 在线编辑器在手机上沿用原有“整屏编辑”契约（E64/E65 回归要求卡片 = 视口），不套 16px 边距与圆角 */
+  #e64Editor{ padding: 0 !important; }
+  :root[data-skin] #e64Editor .e64-card{
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .e64-body{ grid-template-columns: 1fr !important; }
+  .e62-storage-panel{ width: 100% !important; }
+  .e62-st-cards{ grid-template-columns: 1fr !important; }
+  :root[data-skin="glass"] .e62-storage-panel{ border-radius: 24px 0 0 24px; }
+  :root[data-skin="glass"] .e66-se-card,
+  :root[data-skin="brutal"] .e66-se-card{ border-radius: inherit; }
+}
+:root[data-skin="brutal"][data-anim="off"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e64-card,.e66-se-card,.e65-menu),
+:root[data-skin="glass"][data-anim="off"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e64-card,.e66-se-card,.e65-menu){
+  transition: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce){
+  :root[data-skin="fluent"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e64-card,.e66-se-card,.e65-menu),
+  :root[data-skin="glass"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e64-card,.e66-se-card,.e65-menu),
+  :root[data-skin="brutal"] :is(.e70-card,.e72-card,.e75-card,.e76-card,.e67-card,.e64-card,.e66-se-card,.e65-menu){
+    transition: none !important;
+    animation: none !important;
+  }
+}
+</style>
+<style id="e148-motion-style">
+/* ============================================================
+   E148 · 动效与过渡增强层（Motion & Transition Craft）
+   — 仅 CSS 覆盖层：不新增脚本、不改版本号、保留 E124–E147 动画名
+   — 设计依据：interrupt-ui / animation-performance / apple-design /
+     choreograph / emil-design-eng / animate
+   — 四套皮肤各自一套节奏 token：纸本克制、拂晓迅捷、液态玻璃流体、
+     印刷粗野硬快。纸本弹层原有入场时长保持不动，避免破既有契约。
+   — 本文件只对 transform / opacity / scale / 颜色 / 圆角 / 阴影做过渡，
+     不包含全属性过渡、不写合成层提示，不动布局属性。
+   ============================================================ */
+
+/* ── 1. 皮肤节奏 token ────────────────────────────────────── */
+:root{
+  --e148-dur-press: 100ms;
+  --e148-dur-release: 160ms;
+  --e148-dur-fast: 140ms;
+  --e148-dur-pop: 200ms;
+  --e148-dur-modal: 240ms;
+  --e148-dur-sheet: 320ms;
+  --e148-dur-theme: 240ms;
+  --e148-ease: cubic-bezier(.2,.7,.2,1);
+  --e148-ease-out: cubic-bezier(.2,.8,.2,1);
+  --e148-ease-modal: cubic-bezier(.2,.8,.2,1);
+  --e148-ease-drawer: cubic-bezier(.32,.72,0,1);
+  --e148-dialog-y: 10px;
+  --e148-dialog-scale: .985;
+  --e148-sheet-x: 44px;
+  --e148-press-x: 0px;
+  --e148-press-y: 1px;
+  --e148-press-scale: .97;
+}
+:root[data-skin="paper"]{
+  --e148-dur-press: 100ms;
+  --e148-dur-release: 160ms;
+  --e148-dur-fast: 140ms;
+  --e148-dur-pop: 200ms;
+  --e148-dur-modal: 240ms;
+  --e148-dur-sheet: 320ms;
+  --e148-dur-theme: 240ms;
+  --e148-ease: cubic-bezier(.2,.7,.2,1);
+  --e148-ease-out: cubic-bezier(.2,.8,.2,1);
+  --e148-ease-modal: cubic-bezier(.2,.8,.2,1);
+  --e148-ease-drawer: cubic-bezier(.32,.72,0,1);
+  --e148-dialog-y: 10px;
+  --e148-dialog-scale: .985;
+  --e148-sheet-x: 44px;
+  --e148-press-x: 0px;
+  --e148-press-y: 1px;
+  --e148-press-scale: .97;
+}
+:root[data-skin="fluent"]{
+  --e148-dur-press: 90ms;
+  --e148-dur-release: 150ms;
+  --e148-dur-fast: 130ms;
+  --e148-dur-pop: 170ms;
+  --e148-dur-modal: 200ms;
+  --e148-dur-sheet: 260ms;
+  --e148-dur-theme: 220ms;
+  --e148-ease: cubic-bezier(.2,0,0,1);
+  --e148-ease-out: cubic-bezier(.1,.9,.2,1);
+  --e148-ease-modal: cubic-bezier(.1,.9,.2,1);
+  --e148-ease-drawer: cubic-bezier(.32,.72,0,1);
+  --e148-dialog-y: 8px;
+  --e148-dialog-scale: .99;
+  --e148-sheet-x: 32px;
+  --e148-press-x: 0px;
+  --e148-press-y: 1px;
+  --e148-press-scale: .98;
+}
+:root[data-skin="glass"]{
+  --e148-dur-press: 110ms;
+  --e148-dur-release: 200ms;
+  --e148-dur-fast: 150ms;
+  --e148-dur-pop: 220ms;
+  --e148-dur-modal: 300ms;
+  --e148-dur-sheet: 340ms;
+  --e148-dur-theme: 260ms;
+  --e148-ease: cubic-bezier(.22,.61,.36,1);
+  --e148-ease-out: cubic-bezier(.16,1,.3,1);
+  --e148-ease-modal: cubic-bezier(.16,1,.3,1);
+  --e148-ease-drawer: cubic-bezier(.32,.72,0,1);
+  --e148-dialog-y: 16px;
+  --e148-dialog-scale: .96;
+  --e148-sheet-x: 56px;
+  --e148-press-x: 0px;
+  --e148-press-y: 0px;
+  --e148-press-scale: .95;
+}
+:root[data-skin="brutal"]{
+  --e148-dur-press: 70ms;
+  --e148-dur-release: 100ms;
+  --e148-dur-fast: 100ms;
+  --e148-dur-pop: 110ms;
+  --e148-dur-modal: 130ms;
+  --e148-dur-sheet: 160ms;
+  --e148-dur-theme: 150ms;
+  --e148-ease: cubic-bezier(.2,.8,.2,1);
+  --e148-ease-out: cubic-bezier(.2,.8,.2,1);
+  --e148-ease-modal: cubic-bezier(.2,.8,.2,1);
+  --e148-ease-drawer: cubic-bezier(.2,.8,.2,1);
+  --e148-dialog-y: 6px;
+  --e148-dialog-scale: 1;
+  --e148-sheet-x: 24px;
+  --e148-press-x: 2px;
+  --e148-press-y: 2px;
+  --e148-press-scale: 1;
+}
+
+/* ── 2. 主题切换材质形变（颜色 + 圆角 + 阴影，不碰布局） ────── */
+:root[data-skin] body,
+:root[data-skin] .topbar,
+:root[data-skin] .content{
+  transition-property: background-color, color, border-color, border-radius, box-shadow;
+  transition-duration: var(--e148-dur-theme);
+  transition-timing-function: var(--e148-ease);
+}
+/* 侧栏必须把 transform 抽屉过渡放首位：手机抽屉 0.36s --ease-drawer 是 E124 契约 */
+:root[data-skin] .sidebar{
+  transition-property: transform, background-color, color, border-color, border-radius, box-shadow;
+  transition-duration: var(--dur-sheet, 360ms), var(--e148-dur-theme), var(--e148-dur-theme), var(--e148-dur-theme), var(--e148-dur-theme), var(--e148-dur-theme);
+  transition-timing-function: var(--ease-drawer, cubic-bezier(.32,.72,0,1)), var(--e148-ease), var(--e148-ease), var(--e148-ease), var(--e148-ease), var(--e148-ease);
+}
+/* 弹层外壳：切皮肤时圆角/阴影/底色一起渐变，纸本→液态玻璃的 0→28px 不再瞬变。
+   刻意排除已有 JS/入场过渡的 .e130-card / .e64-card / .pf-pop / .e55-cmd-panel / .e49-paper */
+:root[data-skin] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e86-card,.e70-card,.e72-card,.e73-card,.e75-card,.e76-card,.e67-card,.e66-se-card,.e56-cfb-card,.e65-menu){
+  transition-property: background-color, color, border-color, border-radius, box-shadow;
+  transition-duration: var(--e148-dur-theme);
+  transition-timing-function: var(--e148-ease);
+}
+
+/* ── 3. 弹层入场节奏：只改时长/曲线，保留既有 keyframe 名 ────── */
+:root[data-skin="fluent"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e70-card,.e72-card,.e73-card,.e75-card,.e76-card,.e66-se-card,.e86-card){
+  animation-duration: var(--e148-dur-modal) !important;
+  animation-timing-function: var(--e148-ease-modal) !important;
+}
+:root[data-skin="glass"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e70-card,.e72-card,.e73-card,.e75-card,.e76-card,.e66-se-card,.e86-card){
+  animation-duration: var(--e148-dur-modal) !important;
+  animation-timing-function: var(--e148-ease-modal) !important;
+}
+:root[data-skin="brutal"] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e70-card,.e72-card,.e73-card,.e75-card,.e76-card,.e66-se-card,.e86-card){
+  animation-duration: var(--e148-dur-modal) !important;
+  animation-timing-function: var(--e148-ease-modal) !important;
+}
+/* 遮罩：和卡片同一节奏收放，避免卡片已落位遮罩还在慢慢淡入 */
+:root[data-skin="fluent"] :is(.e70-scrim,.e72-scrim,.e73-scrim,.e75-scrim,.e76-scrim,.e78-scrim,.e79c-scrim,.e79v-scrim,.e80-scrim,.e81-scrim,.e82-scrim,.e84-scrim,.e86-scrim,.e66-se-scrim),
+:root[data-skin="glass"] :is(.e70-scrim,.e72-scrim,.e73-scrim,.e75-scrim,.e76-scrim,.e78-scrim,.e79c-scrim,.e79v-scrim,.e80-scrim,.e81-scrim,.e82-scrim,.e84-scrim,.e86-scrim,.e66-se-scrim),
+:root[data-skin="brutal"] :is(.e70-scrim,.e72-scrim,.e73-scrim,.e75-scrim,.e76-scrim,.e78-scrim,.e79c-scrim,.e79v-scrim,.e80-scrim,.e81-scrim,.e82-scrim,.e84-scrim,.e86-scrim,.e66-se-scrim){
+  animation-duration: var(--e148-dur-modal) !important;
+  animation-timing-function: var(--e148-ease-modal) !important;
+}
+/* E65 三点菜单：保留 e65MenuIn 名（E65 回归断言），只换成皮肤节奏 */
+:root[data-skin="fluent"] .e65-menu,
+:root[data-skin="glass"] .e65-menu,
+:root[data-skin="brutal"] .e65-menu{
+  animation-duration: var(--e148-dur-pop) !important;
+  animation-timing-function: var(--e148-ease-modal) !important;
+}
+
+/* ── 4. 补齐缺失入场：E67 系统自检 / E62 存储清理抽屉 ────────── */
+@keyframes e148FadeIn{ from{ opacity:0; } to{ opacity:1; } }
+@keyframes e148DialogIn{
+  from{ opacity:0; transform: translateY(var(--e148-dialog-y)) scale(var(--e148-dialog-scale)); }
+  to{ opacity:1; transform: none; }
+}
+.e67-scrim:not([hidden]){
+  animation: e148FadeIn var(--e148-dur-modal) var(--e148-ease-modal) both;
+}
+/* 仅在桌面给 E67 卡片加下沉入场：手机端 E67 回归要求卡片宽高精确等于视口（≤250ms 读取），不能用缩放 */
+@media (min-width: 761px){
+  .e67-scrim:not([hidden]) .e67-card{
+    animation: e148DialogIn var(--e148-dur-modal) var(--e148-ease-modal) both;
+  }
+}
+/* E62 存储清理右侧抽屉：隐藏移除后从右侧滑入并淡入，可被快速再次打开打断（transition 而非 keyframes） */
+.e62-storage-scrim:not([hidden]){
+  animation: e148FadeIn 220ms var(--e148-ease) both;
+}
+.e62-storage-panel{
+  transition-property: transform, opacity, background-color, color, border-color, border-radius, box-shadow;
+  transition-duration: var(--e148-dur-sheet), 220ms, var(--e148-dur-theme), var(--e148-dur-theme), var(--e148-dur-theme), var(--e148-dur-theme), var(--e148-dur-theme);
+  transition-timing-function: var(--e148-ease-drawer), var(--e148-ease), var(--e148-ease), var(--e148-ease), var(--e148-ease), var(--e148-ease), var(--e148-ease);
+}
+@starting-style{
+  .e62-storage-panel{
+    opacity: 0;
+    transform: translateX(var(--e148-sheet-x));
+  }
+}
+
+/* ── 5. 次级面板按压反馈：四套皮肤各按自己的材质回弹 ────────── */
+:root[data-skin] :is(
+  .e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,
+  .e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,
+  .e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button,
+  .e70-close,.e72-close,.e75-close,.e76-close,.e67-close,
+  .e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,
+  .e62-storage-panel button,.e65-menu-item,#drawerQA button,#ctx button
+){
+  transition-property: transform, scale, background-color, border-color, color, box-shadow;
+  transition-duration: var(--e148-dur-release), var(--e148-dur-release), var(--e148-dur-fast), var(--e148-dur-fast), var(--e148-dur-fast), var(--e148-dur-release);
+  transition-timing-function: var(--e148-ease-out), var(--e148-ease-out), var(--e148-ease), var(--e148-ease), var(--e148-ease), var(--e148-ease-out);
+}
+:root[data-skin="paper"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button,.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button,.e65-menu-item,#drawerQA button,#ctx button):active:not(:disabled){
+  transform: translateY(var(--e148-press-y)) scale(var(--e148-press-scale));
+  transition-duration: var(--e148-dur-press);
+}
+:root[data-skin="fluent"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button,.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button,.e65-menu-item,#drawerQA button,#ctx button):active:not(:disabled){
+  transform: translateY(var(--e148-press-y)) scale(var(--e148-press-scale));
+  transition-duration: var(--e148-dur-press);
+}
+:root[data-skin="glass"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button,.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button,.e65-menu-item,#drawerQA button,#ctx button):active:not(:disabled){
+  transform: translateY(var(--e148-press-y)) scale(var(--e148-press-scale));
+  transition-duration: var(--e148-dur-press);
+}
+:root[data-skin="brutal"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button,.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button,.e65-menu-item,#drawerQA button,#ctx button):active:not(:disabled){
+  transform: translate(var(--e148-press-x), var(--e148-press-y));
+  scale: 1;
+  box-shadow: none;
+  transition-duration: var(--e148-dur-press);
+}
+
+/* ── 6. 页签 / 时间线状态切换：颜色过渡，避免硬切 ────────────── */
+:is(.e80-tab,.e81-tab,.e70-tab){
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: var(--e148-dur-fast);
+  transition-timing-function: var(--e148-ease);
+}
+
+/* ── 7. 降级：减少动效保持「无入场动画」既有契约；data-anim=off 全关 ── */
+@media (prefers-reduced-motion: reduce){
+  :root[data-skin] body,
+  :root[data-skin] .topbar,
+  :root[data-skin] .content,
+  :root[data-skin] .sidebar,
+  :root[data-skin] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e86-card,.e70-card,.e72-card,.e73-card,.e75-card,.e76-card,.e67-card,.e66-se-card,.e56-cfb-card),
+  :root[data-skin] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button,.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button,.e65-menu-item,#drawerQA button,#ctx button),
+  :is(.e80-tab,.e81-tab,.e70-tab),
+  .e62-storage-panel{
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+  }
+  :root[data-skin] .e65-menu{ transition: none !important; }
+  :is(.e67-scrim,.e62-storage-scrim),
+  .e67-scrim .e67-card{
+    animation: none !important;
+  }
+  .e62-storage-panel{
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  :root[data-skin] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button,.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button,.e65-menu-item,#drawerQA button,#ctx button):active:not(:disabled){
+    transform: none !important;
+    scale: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+:root[data-anim="off"][data-skin] body,
+:root[data-anim="off"][data-skin] .topbar,
+:root[data-anim="off"][data-skin] .content,
+:root[data-anim="off"][data-skin] .sidebar,
+:root[data-anim="off"][data-skin] :is(.e80-modal,.e81-modal,.e82-modal,.e84-modal,.e79c-modal,.e79v-modal,.e78-card,.e62-modal,.e17-sheet,.e86-card,.e70-card,.e72-card,.e73-card,.e75-card,.e76-card,.e67-card,.e66-se-card,.e56-cfb-card,.e65-menu),
+:root[data-anim="off"][data-skin] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button,.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button,.e65-menu-item,#drawerQA button,#ctx button),
+:root[data-anim="off"] :is(.e80-tab,.e81-tab,.e70-tab),
+:root[data-anim="off"] .e62-storage-panel{
+  transition: none !important;
+}
+:root[data-anim="off"] .e62-storage-panel{
+  opacity: 1 !important;
+  transform: none !important;
+  animation: none !important;
+}
+:root[data-anim="off"] :is(.e67-scrim,.e62-storage-scrim),
+:root[data-anim="off"] .e67-scrim .e67-card{
+  animation: none !important;
+}
+:root[data-anim="off"][data-skin] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button,.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button,.e65-menu-item,#drawerQA button,#ctx button):active:not(:disabled){
+  transform: none !important;
+  scale: 1 !important;
+}
+
+/* ── 8. 触屏 / 小屏：抽屉滑动距离收敛，避免整屏弹层位移过大 ── */
+@media (max-width: 760px){
+  :root{
+    --e148-sheet-x: 28px;
+  }
+  :root[data-skin="paper"] .e62-storage-panel{ --e148-sheet-x: 36px; }
+  :root[data-skin="fluent"] .e62-storage-panel{ --e148-sheet-x: 28px; }
+  :root[data-skin="glass"] .e62-storage-panel{ --e148-sheet-x: 44px; }
+  :root[data-skin="brutal"] .e62-storage-panel{ --e148-sheet-x: 20px; }
+  :root[data-skin="glass"] :is(.e80-x,.e81-x,.e82-x,.e84-x,.e79c-x,.e79v-x,.e78-close,.e62-modal-x,.e17-x,.e130-close,.e86-x,.e80-btn,.e80-mini,.e81-btn,.e81-mini,.e82-btn,.e84-btn,.e84-mini,.e79c-btn,.e79v-btn,.e78-btn,.e130-btn,.e86-btn,.e17-go,.e17-admin-actions .mini-btn,.e62-modal-actions button,.e62-modal-body button,.e17-user-actions button,.e70-close,.e72-close,.e75-close,.e76-close,.e67-close,.e70-btn,.e72-btn,.e75-btn,.e76-btn,.e67-btn,.e64-btn,.e66-se-card .e12-btn,.e56-cfb-acts .btn,.e62-storage-panel button,.e65-menu-item,#drawerQA button,#ctx button):active:not(:disabled){
+    scale: .97;
+  }
 }
 </style>
 </head>
