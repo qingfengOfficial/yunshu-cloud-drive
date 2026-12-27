@@ -35247,7 +35247,9 @@ body.ys-readonly #e142FolderDlg{ display:none !important; }
       }
       var h = Math.max(1, card.offsetHeight || 320);
       var threshold = Math.min(96, h * 0.26);
-      var dismiss = !S.busy && (d.dy > threshold || (d.dy > 24 && d.vel > 0.55));
+      var idle = performance.now() - d.lastT;
+      var vel = idle > 90 ? 0 : d.vel;
+      var dismiss = !S.busy && (d.dy > threshold || (d.dy > 24 && vel > 0.55));
       if (dismiss){
         el.classList.add('is-dismissing');
         card.style.transition = 'transform .24s cubic-bezier(.32,.72,0,1)';

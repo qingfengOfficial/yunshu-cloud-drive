@@ -33,6 +33,8 @@
 - **设置同步：** 设置抽屉「外观主题」同步为 4 张皮肤卡（P/F/G/B）+ 8 纸色 + 跟随系统；`MutationObserver` 在抽屉重写 innerHTML 后同步 `aria-checked`。
 - **文案与入口：** 顶栏 `#themePickerBtn` 的 `title` / `aria-label` 改为「主题工坊」（英文 `Theme studio`）；调阅台 `theme-binding` 中文 / 英文字段改为四套设计语言（输入「拂晓 / 液态玻璃 / 印刷粗野」可直接应用，「主题工坊」打开工坊）；暴露 `window.__E145`，保留 `__E139` 状态机与 API。
 
+- **顺手修复（E142）：** 手机新建文件夹底部抽屉松手判定加入 90ms 空闲速度归零（与 E62 快捷面板一致），避免慢拖后停顿松手被最后一次 pointermove 的瞬时速度误判为快速轻扫而关闭。
+
 ## 三、对比度实测（canvas sRGB，11 套主题）
 
 | 主题 | ink / paper | 明暗 |
@@ -66,7 +68,7 @@
 | `tests/e88-final-release-check.py` | **4/4** | release 元数据、官网标识（桌面/手机/公共版、中英文 FAQ7）、源码包逐文件哈希对版 |
 | `tests/e96-readme-credibility-check.py` | **5/5** | README / CHANGELOG 可信度与历史记录位置 |
 | `tests/e130-mcp-check.py` / `e130-mcp-ui-check.py` / `e131-mcp-enhance-check.py` / `e133-mcp-allowlist-check.py` / `e137-mcp-export-check.py` / `e138-mcp-ui-check.py` | **10/10、6/6、5/5、5/5、5/5、9/9** | 确认 MCP 双向支持与面板不受主题变更影响 |
-| `tests/e140-toolbar-check.py` / `e141-nav-shell-check.py` / `e142-new-folder-check.py` / `e143-home-login-check.py` | **12/12、14/14、19/19、11/11** | 工具区、导航壳、新建文件夹、官网主页回归（E142 首次运行拖拽用例时序抖动失败一次，重跑 19/19 通过） |
+| `tests/e140-toolbar-check.py` / `e141-nav-shell-check.py` / `e142-new-folder-check.py` / `e143-home-login-check.py` | **12/12、14/14、19/19、11/11** | 工具区、导航壳、新建文件夹、官网主页回归（E142 修复 90ms 空闲速度归零后连续 3 次 19/19） |
 | `tests/e124-motion-polish-check.py` / `e125-motion-continuity-check.py` / `e126-interruptible-motion-check.py` | **4/4、4/4、5/5** | 动效、连续性、可打断手势回归（59 段内联脚本编译 0 错） |
 | `tests/e83-ui-motion-check.py` / `e85-palette2-check.py` / `e86-transfer-center-check.py` | **4/4、3/3、4/4** | 历史 UI / 调色 / 传输中心回归 |
 

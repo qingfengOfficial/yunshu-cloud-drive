@@ -11,6 +11,7 @@
 - **四套设计语言（不是换色）：** `paper` 纸本档案（宋体 / 发丝细线 / 印章红 / 8 纸色变体）、`fluent` 拂晓（Fluent 2：Segoe 字栈、白/灰层次、4px 小圆角、1px 细线、32px 方角按钮、下划线页签、46px 紧凑行）、`glass` 液态玻璃（深空极光、浮动胶囊侧栏/顶栏、backdrop blur、18–30px 大圆角、54px 玻璃卡行、渐变胶囊按钮、弹簧缓动）、`brutal` 印刷粗野（Archivo 字体、2px 硬边框、硬偏移阴影、直角、酸黄/橙、等宽标签、56px 行）；`YS_THEME_LIST` 8 套纸色全部标记 `skin:'paper'`，新增 3 套皮肤条目；`applyTheme` 写入 `data-skin`，非纸本隐藏 `#themeBtn`。
 - **主题工坊（`#themePop.e145-studio`）：** 桌面 980px 居中模态 + 遮罩（≤899px 或高度 <560px 为底部单栏弹层 `.e145-sheet`）；左栏实时预览（`#esPv` 按皮肤切换结构/轮廓/底色）、名称/英文/明暗、特征胶囊、设计手记与快捷键；右栏 4 张固定配色布局缩略图皮肤卡（`.es-skin` + `.es-thumb[data-thumb]`）、纸本色块（8 张 `.es-tone`）、跟随系统行。
 - **交互：** 悬停/聚焦只预览（`__E145.currentPreview()`），移出回退当前主题；点击/Enter 应用且不关闭；方向键 / Home / End 循环并同步预览；Tab 圈内；Esc / 遮罩 / × 关闭并归还焦点；可打断；`prefers-reduced-motion` 与 `data-anim=off` 关闭过渡。
+- **顺带修复 E142 抽屉慢拖误关：** 手机新建文件夹底部抽屉松手判定改为 `performance.now() - lastT > 90ms` 时把速度归零（与 E62 快捷面板一致），慢拖 60px 后停顿再松手稳定回弹，不再因最后一次 pointermove 的瞬时速度误判快速轻扫而关闭。
 - **纸本色与记忆：** 月白/松烟 token 补回；`state.paperTone` 写入 `persist`（`prefs.paperTone`），从非纸本切回纸本卡回上次纸色；跟随系统在纸本/夜读间随 OS 明暗解析。
 - **同步与文案：** 设置抽屉「外观主题」改为 4 张皮肤卡（P/F/G/B）+ 8 纸色 + 跟随系统（`MutationObserver` 在抽屉重写后同步 checked）；顶栏 `#themePickerBtn` title/aria 改为「主题工坊」（英文 Theme studio）；调阅台 `theme-binding` 中文 / 英文字段改为四套设计语言，输入「拂晓 / 液态玻璃 / 印刷粗野」可直接应用，「主题工坊」打开工坊；暴露 `window.__E145`；`__E139` 状态机保留。
 - **对比度实测（canvas sRGB）：** 纸本 8 色 ink/paper 14.89–16.25，拂晓 15.88、液态玻璃 17.27、印刷粗野 17.05；所有主题其余关键文字 ≥4.5（最低 rosewood toastlink 4.66、dark btnfg/seal 4.55）。
