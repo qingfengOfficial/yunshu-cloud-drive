@@ -157,7 +157,8 @@ def main():
                             '.e78-card', '.e17-sheet', '.e62-modal', '#drawerQA', '#ctx', 'prefers-reduced', 'max-width:760px']:
                     if tok == 'prefers-reduced': continue
                     e80.ok(tok.replace(' ', '') in c, 'missing E146 css token ' + tok)
-                e145 = (ROOT / '.tasks' / 'e145-theme-studio' / 'e145-skins.css').read_text(encoding='utf-8')
+                # CI checkout 不含 .tasks/，改为直接读取已注入 index.html 的 E145 样式块校验选择器修复
+                i5 = html.index('<style id="e145-theme-studio-style">'); j5 = html.index('</style>', i5); e145 = html[i5:j5]
                 e80.ok('.e130-panel' not in e145 and '.e86-panel' not in e145, 'E145 wrong selectors fixed in source')
                 e80.ok('.e130-card' in e145 and '.e86-card' in e145, 'E145 points at real modal classes')
                 for tok in ['#e146-panels-style', 'e146-panels.css']:
