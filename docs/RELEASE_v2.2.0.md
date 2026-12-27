@@ -71,6 +71,7 @@
 | `tests/e140-toolbar-check.py` / `e141-nav-shell-check.py` / `e142-new-folder-check.py` / `e143-home-login-check.py` | **12/12、14/14、19/19、11/11** | 工具区、导航壳、新建文件夹、官网主页回归（E142 修复 90ms 空闲速度归零后连续 3 次 19/19） |
 | `tests/e124-motion-polish-check.py` / `e125-motion-continuity-check.py` / `e126-interruptible-motion-check.py` | **4/4、4/4、5/5** | 动效、连续性、可打断手势回归（59 段内联脚本编译 0 错） |
 | `tests/e83-ui-motion-check.py` / `e85-palette2-check.py` / `e86-transfer-center-check.py` | **4/4、3/3、4/4** | 历史 UI / 调色 / 传输中心回归 |
+| `tests/e57-account-motion-check.py` | **7/7** | 账号页四标签滑块动效；CI 负载下把固定 380ms 等待改为等待滑块与激活标签对齐（≤1.5px），连续 2 次通过 |
 
 **验收口径：** Chromium（Playwright）1440×900、1024×768、390×844、320×568；`0 pageerror / 0 console error / 0 4xx`；三版同步后 `node tools/editions.js --check` 通过。
 

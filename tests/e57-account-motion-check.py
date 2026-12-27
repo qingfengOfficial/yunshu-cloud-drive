@@ -267,6 +267,15 @@ def main():
                   return { tw: tr.width, tx: tr.x, aw: ar.width, ax: ar.x, active: a.dataset.mode, transform: getComputedStyle(t).transform };
                 }""")
 
+            def wait_thumb_ready(pg, timeout=3000):
+                pg.wait_for_function("""() => {
+                  const t = document.querySelector('.e57-tab-thumb');
+                  const a = document.querySelector('.e57-tabs button.is-active');
+                  if (!t || !a) return false;
+                  const tr = t.getBoundingClientRect(), ar = a.getBoundingClientRect();
+                  return Math.abs(tr.x - ar.x) <= 1.5 && Math.abs(tr.width - ar.width) <= 1.5;
+                }""", timeout=timeout)
+
             def t_email_tabs():
                 open_gate(p2, mail.base)
                 btns = p2.locator('.e57-tabs button')
@@ -280,7 +289,7 @@ def main():
                 ok(g1['tw'] > 40 and abs(g1['tw'] - g1['aw']) <= 1.5, '滑块宽度未对齐激活标签: %s' % g1)
                 ok(abs(g1['tx'] - g1['ax']) <= 1.5, '滑块位移未对齐激活标签: %s' % g1)
                 # 邮件验证码
-                btns.nth(1).click(); p2.wait_for_timeout(380)
+                btns.nth(1).click(); wait_thumb_ready(p2)
                 g2 = thumb_geom(); eq(g2['active'], 'otp', '切换到邮件验证码')
                 ok(g2['tx'] > g1['tx'] + 20, '滑块应向右移动: %s -> %s' % (g1, g2))
                 ok(g2['tw'] > 40 and abs(g2['tw'] - g2['aw']) <= 1.5, 'otp 滑块宽度: %s' % g2)
@@ -292,7 +301,7 @@ def main():
                 ok(p2.locator('#e17CaptchaWrap').is_visible(), 'otp 应显示人机验证容器')
                 p2.screenshot(path=str(SHOTS / 'account-email-otp.png'))
                 # 重置密码
-                btns.nth(2).click(); p2.wait_for_timeout(380)
+                btns.nth(2).click(); wait_thumb_ready(p2)
                 g3 = thumb_geom(); eq(g3['active'], 'reset', '切换到重置密码')
                 ok(g3['tx'] > g2['tx'] + 20, '滑块继续右移')
                 ok(p2.locator('#e17PasswordLabel').is_visible(), '重置模式应显示新密码框')
@@ -301,7 +310,7 @@ def main():
                 ok('确认重置密码' in p2.locator('.e57-go').inner_text(), '重置按钮文案')
                 ok(p2.locator('#e17CodeLabel').is_visible(), '重置模式应显示验证码框')
                 # 创建账户
-                btns.nth(3).click(); p2.wait_for_timeout(380)
+                btns.nth(3).click(); wait_thumb_ready(p2)
                 g4 = thumb_geom(); eq(g4['active'], 'register', '切换到创建账户')
                 ok(g4['tx'] > g3['tx'] + 20, '滑块继续右移')
                 eq(p2.locator('#e17PasswordLabel').inner_text().strip().split('\n')[0], '密码', '创建账户密码标签')
@@ -310,7 +319,7 @@ def main():
                 # 密码可见切换后切换模式应重置为 password
                 p2.locator('#e17PassToggle').click(); eq(p2.locator('#e17Pass').get_attribute('type'), 'text', '切模式前显示密码')
                 # 回到密码登录
-                btns.nth(0).click(); p2.wait_for_timeout(420)
+                btns.nth(0).click(); wait_thumb_ready(p2)
                 g5 = thumb_geom(); eq(g5['active'], 'login', '回到密码登录')
                 ok(g5['tx'] < g2['tx'] - 20, '滑块应回到左侧: %s' % g5)
                 ok(abs(g5['tx'] - g1['tx']) <= 2 and abs(g5['tw'] - g1['tw']) <= 2, '滑块应回到初始位置: %s vs %s' % (g5, g1))
@@ -319,7 +328,7 @@ def main():
                 eq(p2.locator('#e17Email').get_attribute('placeholder'), '邮箱 / 管理员账户名', '登录邮箱占位')
                 ok(not p2.locator('#e17CodeLabel').is_visible(), '登录模式应隐藏验证码')
                 ok(not p2.locator('#e17CaptchaWrap').is_visible(), '登录模式应隐藏人机验证')
-                p2.set_viewport_size({'width': 1440, 'height': 900}); p2.wait_for_timeout(380)
+                p2.set_viewport_size({'width': 1440, 'height': 900}); wait_thumb_ready(p2)
                 g6 = thumb_geom(); ok(abs(g6['tw'] - g6['aw']) <= 1.5, 'resize 后滑块宽度应保持对齐: %s' % g6)
                 p2.screenshot(path=str(SHOTS / 'account-email-tabs.png'))
                 ok(len(stub_hits) == 1, '人机验证脚本应由本地 stub 提供一次: %s' % stub_hits)
