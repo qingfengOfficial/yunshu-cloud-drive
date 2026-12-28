@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """E130 UI：MCP 接入面板（服务端信息 + 外部 MCP 服务器添加/测试/调用/导入/删除/移动端布局）。"""
-import importlib.util, json, sys, threading, time
+import importlib.util, json, sys, threading, time, urllib.parse
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,7 +53,12 @@ def main():
                 page.wait_for_function("() => window.__E130.state().notice && /复制|Copied/.test(window.__E130.state().notice)", timeout=5000)
                 val = page.evaluate("() => navigator.clipboard.readText()")
                 e80.eq(val, srv.base + '/mcp', 'clipboard endpoint')
-            check('入口与弹窗：端点和工具清单渲染、复制端点', t_open)
+                # copy direct URL with token for single-URL AI clients
+                page.click('[data-e130copy="url"]')
+                page.wait_for_function("() => window.__E130.state().notice && /复制|Copied/.test(window.__E130.state().notice)", timeout=5000)
+                val2 = page.evaluate("() => navigator.clipboard.readText()")
+                e80.eq(val2, srv.base + '/mcp?token=' + urllib.parse.quote(srv.token, safe=''), 'clipboard direct url with token')
+            check('入口与弹窗：端点和工具清单渲染、复制端点与直连地址', t_open)
 
             def t_add_test():
                 page.fill('#e130Name', 'ui-fake')

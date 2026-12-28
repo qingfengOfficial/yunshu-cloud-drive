@@ -5291,7 +5291,9 @@ async function handleRequest(req, res) {
   }
   const p = u.pathname.split('/').filter(Boolean);
   const authReadOnly = ['GET','HEAD','OPTIONS'].includes(String(req.method || 'GET').toUpperCase());
-  const auth = (req.headers.authorization || '').replace(/^Bearer /, '') || (authReadOnly ? (u.searchParams.get('token') || '') : '');
+  // 只填一个地址的 AI 客户端无法设置 Authorization 头：/mcp 支持 ?token=<令牌>（也接受 ?key=）
+  const mcpQueryAuth = (p[0] === 'mcp' && p.length === 1) ? (u.searchParams.get('token') || u.searchParams.get('key') || '').trim() : '';
+  const auth = (req.headers.authorization || '').replace(/^Bearer /, '') || (authReadOnly ? (u.searchParams.get('token') || '') : '') || mcpQueryAuth;
 
   /* 公开端点：健康检查 / 分享 / 静态首页 */
   if (p[0] === 'health' && req.method === 'GET') return send(res, 200, {
@@ -6146,9 +6148,14 @@ async function handleRequest(req, res) {
   const effSess = useAppToken ? null : sess;
   const authed = PUBLIC_MODE || tokenOk || !!effSess || useAppToken;
   if (!authed){
-    if (recent.length >= 8) return send(res, 429, { error: 'too many attempts' });
+    const mcpLimit = (p[0] === 'mcp' && p.length === 1) ? 120 : 8;
+    if (recent.length >= mcpLimit) return send(res, 429, { error: 'too many attempts', code: 'AUTH_RATE_LIMITED' });
     recent.push(now); fails.set(ip, recent);
-    return send(res, 401, { error: 'unauthorized' });
+    return send(res, 401, { error: 'unauthorized', ...((p[0] === 'mcp' && p.length === 1) ? { hint: '在地址后追加 ?token=<访问令牌>，或在网盘「MCP 接入」面板点击「复制直连地址（含令牌）」' } : {}) });
+  }
+  if (p[0] === 'mcp' && p.length === 1 && mcpQueryAuth && !req.headers.authorization){
+    // 让 MCP 工具执行时的内部 loopback 请求也能带上同一令牌（否则写文件/搜索等会 401）
+    req.headers.authorization = 'Bearer ' + mcpQueryAuth;
   }
   if (useAppToken) touchApiToken(appToken.rec.id);
   req._session = effSess || null;
@@ -6207,7 +6214,8 @@ async function handleRequest(req, res) {
           toolCount: mcpCore.TOOL_DEFS.length, tools: mcpCore.listToolDescriptors(),
           resourceTemplates: mcpCore.RESOURCE_TEMPLATES || [], promptCount: mcpCore.PROMPTS.length, prompts: mcpCore.PROMPTS,
           stdio: { command: 'node mcp.js', argsHint: '--url <云枢地址> --token <访问令牌>', configFile: 'config.json' },
-          auth: '支持 Bearer 访问令牌、应用专用密码（受其作用域限制）和同源登录会话',
+          auth: '支持 Authorization: Bearer <访问令牌>、URL 查询参数 ?token=<访问令牌>（适合只能填一个地址的 AI 客户端）、应用专用密码（受其作用域限制）和同源登录会话',
+          ...((!req._appToken && req._principal && req._principal.role === 'admin') ? { accessToken: TOKEN } : {}),
         });
       }
       if (p.length === 1){

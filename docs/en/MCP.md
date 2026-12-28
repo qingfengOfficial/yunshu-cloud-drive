@@ -32,7 +32,8 @@ curl -s -H "Authorization: Bearer <ACCESS_TOKEN>" http://127.0.0.1:8088/mcp/info
 Endpoint: `https://your-host/mcp` (local `http://127.0.0.1:8088/mcp`).
 
 - Protocol: JSON-RPC 2.0. Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`, `completion/complete`, `logging/setLevel`.
-- Auth: `Authorization: Bearer <access token>`. App-specific passwords work for file APIs within their `read` / `write` scopes; same-origin login cookies work with Origin / Referer CSRF validation for writes.
+- Auth: `Authorization: Bearer <access token>`. **AI clients that accept only a single URL** can use `https://your-host/mcp?token=<access token>` (works for `POST`; `?key=<access token>` is also accepted). After signing in as an administrator, click **Copy direct URL (with token)** in the **MCP Access** panel to generate it automatically. App-specific passwords work for file APIs within their `read` / `write` scopes; same-origin login cookies work with Origin / Referer CSRF validation for writes.
+- A token in the URL can appear in browser history, proxy logs, or client logs; use it only over HTTPS or a trusted LAN, prefer a scoped app password for read/file-only use, and revoke it in **App passwords** if leaked. Unauthenticated `/mcp` requests return `401` with a `?token=` hint; the per-source failed-attempt limit is raised to 120/minute so AI clients that retry are not rate-limited too early.
 - Protocol version negotiation: `2025-06-18`, `2025-03-26`, `2024-11-05`; unknown or missing values fall back to `2025-06-18`.
 - Request format: `POST /mcp`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`; request body limit 24 MiB.
 - `initialize` responses include `Mcp-Session-Id`, which clients may send on later requests. Notifications return `202`; `GET /mcp` returns `405` (no standalone SSE stream); `DELETE /mcp` returns `204`.
@@ -40,8 +41,15 @@ Endpoint: `https://your-host/mcp` (local `http://127.0.0.1:8088/mcp`).
 Minimal connectivity check (list tools):
 
 ```bash
+# Option 1: Authorization header
 curl -s http://127.0.0.1:8088/mcp \
   -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+
+# Option 2: direct URL with token (for AI clients that accept only one URL)
+curl -s "http://127.0.0.1:8088/mcp?token=<ACCESS_TOKEN>" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
@@ -63,7 +71,7 @@ Client config example (for `mcpServers` clients supporting HTTP and custom heade
 }
 ```
 
-> If your client does not support `headers` or only supports stdio, use the stdio bridge below. Field names vary slightly between clients (for example `url`, `type`, or `serverUrl`); follow your client's current documentation.
+> If your client accepts only one URL and cannot send custom headers, use `http://127.0.0.1:8088/mcp?token=YOUR_TOKEN` (or copy the direct URL from the panel). If your client does not support `headers` or only supports stdio, use the stdio bridge below. Field names vary slightly between clients (for example `url`, `type`, or `serverUrl`); follow your client's current documentation.
 
 ### 2. stdio bridge (works for desktop clients)
 

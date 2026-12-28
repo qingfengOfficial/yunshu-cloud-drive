@@ -32,7 +32,8 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 端点：`https://你的云枢域名/mcp`（本地 `http://127.0.0.1:8088/mcp`）。
 
 - 协议：JSON-RPC 2.0，支持 `initialize`、`notifications/initialized`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/templates/list`、`resources/read`、`prompts/list`、`prompts/get`、`completion/complete`、`logging/setLevel`。
-- 鉴权：请求头 `Authorization: Bearer <访问令牌>`。也支持应用专用密码（仅文件 API，受其 `read` / `write` 作用域限制）和同源登录会话（Cookie 写操作需同源 `Origin` / `Referer` 校验，防 CSRF）。
+- 鉴权：请求头 `Authorization: Bearer <访问令牌>`。**只支持填一个地址的 AI 客户端**可直接使用带令牌的直连地址 `https://你的云枢域名/mcp?token=<访问令牌>`（`POST` 同样有效，也接受 `?key=<访问令牌>`）；在网盘「MCP 接入」面板登录管理员账号后点击「复制直连地址（含令牌）」即可一键生成，无需手工拼接。也支持应用专用密码（仅文件 API，受其 `read` / `write` 作用域限制）和同源登录会话（Cookie 写操作需同源 `Origin` / `Referer` 校验，防 CSRF）。
+- URL 令牌会把令牌带入地址栏、代理或客户端日志；请只在 HTTPS 或可信内网使用，优先给只读/文件类用途创建受作用域限制的应用专用密码，泄露后立即在「应用密码」中撤销。`/mcp` 未带令牌时返回 `401` 并附带 `?token=` 使用提示；同一来源的失败尝试上限放宽到 120 次/分钟，避免 AI 客户端自动重试被过早限流。
 - 协议版本协商：支持 `2025-06-18`、`2025-03-26`、`2024-11-05`；未指定或不在列表内时回退到 `2025-06-18`。
 - 请求格式：`POST /mcp`，`Content-Type: application/json`，`Accept: application/json, text/event-stream`；单次请求体上限 24 MiB。
 - `initialize` 响应会带 `Mcp-Session-Id`，客户端可在后续请求原样回传；通知消息返回 `202`；`GET /mcp` 返回 `405`（不提供独立 SSE 推送流），`DELETE /mcp` 返回 `204`。
@@ -40,8 +41,15 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 最小连通性验证（列出工具）：
 
 ```bash
+# 方式一：请求头
 curl -s http://127.0.0.1:8088/mcp \
   -H "Authorization: Bearer <访问令牌>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+
+# 方式二：直连地址带令牌（适合只能填一个 URL 的 AI 客户端）
+curl -s "http://127.0.0.1:8088/mcp?token=<访问令牌>" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
@@ -63,7 +71,7 @@ curl -s http://127.0.0.1:8088/mcp \
 }
 ```
 
-> 若客户端不支持 `headers` 或只支持 stdio，请使用下面的 stdio 桥接。不同客户端的字段名可能略有差异（例如 `url`、`type`、`serverUrl` 等），以客户端当前版本文档为准。
+> 若客户端支持 URL，只接受一个地址、不能设置请求头，可直接填 `http://127.0.0.1:8088/mcp?token=你的访问令牌`（或从面板复制直连地址）。若客户端不支持 `headers` 或只支持 stdio，请使用下面的 stdio 桥接。不同客户端的字段名可能略有差异（例如 `url`、`type`、`serverUrl` 等），以客户端当前版本文档为准。
 
 ### 2. stdio 桥接（桌面客户端通用）
 

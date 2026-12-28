@@ -46,7 +46,7 @@ curl -s http://127.0.0.1:8088/health | python3 -m json.tool
 curl -s -H "Authorization: Bearer <ACCESS_TOKEN>" http://127.0.0.1:8088/mcp/info | python3 -m json.tool
 ```
 
-A healthy `/mcp/info` returns `endpoint: "/mcp"`, `toolCount: 33`, and tool descriptors. A 401 means check the token; a connection error means check the service and port.
+A healthy `/mcp/info` returns `endpoint: "/mcp"`, `toolCount: 34`, and tool descriptors. A 401 means check the token; a connection error means check the service and port.
 
 ### 2.4 Client runtime
 
@@ -74,8 +74,21 @@ A healthy `/mcp/info` returns `endpoint: "/mcp"`, `toolCount: 33`, and tool desc
 ```
 
 - For local testing use `http://127.0.0.1:8088/mcp`.
-- HTTP field names vary slightly between clients (commonly `type: "http"` + `url` + `headers`; some versions use `serverUrl` or a UI form). If the client does not support `headers`, use the stdio bridge in Template B.
-- The web UI's **MCP Access → Yunshu server → Copy HTTP config** fills in the current origin and token automatically; with `injectToken:false`, replace `<访问令牌>` manually.
+- HTTP field names vary slightly between clients (commonly `type: "http"` + `url` + `headers`; some versions use `serverUrl` or a UI form). If the client does not support `headers`, use the direct URL in Template C or the stdio bridge in Template B.
+- The web UI's **MCP Access → Yunshu server → Copy HTTP config / Copy direct URL (with token)** fills in the token automatically when an administrator is signed in (including account mode, with no need to read `config.json`). If `injectToken:false` (no token injected into the page) or the token is empty, create one under **App passwords**. In account mode, a signed-in administrator receives the token via `/mcp/info` and the panel fills it automatically; a direct URL can also be assembled as `?token=YOUR_TOKEN`.
+
+### Template C: direct URL (for single-URL AI clients)
+
+For AI clients or chat boxes that accept only an MCP URL and cannot set headers:
+
+```text
+https://drive.example.com/mcp?token=YOUR_TOKEN
+```
+
+- Sign in as an administrator, open **MCP Access → Yunshu server**, click **Copy direct URL (with token)**, and paste the whole URL into the AI client.
+- Local testing: `http://127.0.0.1:8088/mcp?token=YOUR_TOKEN`.
+- The token appears in the URL and may be recorded by browser history, proxies, or client logs: use HTTPS or a trusted LAN only; for read/file-only use prefer a scoped app password; revoke leaked tokens under **App passwords**.
+- The token URL works for `POST /mcp` (`?key=` is also accepted). Opening the URL directly in a browser returning `405` is expected (the endpoint only accepts POST, which also confirms the URL and token were recognized).
 
 ### Template B: stdio (token via environment)
 
@@ -217,7 +230,7 @@ Rules:
 
 ## 10. Verification checklist
 
-- [ ] `/health` is OK and `/mcp/info` returns `toolCount: 33` and `endpoint: "/mcp"`.
+- [ ] `/health` is OK and `/mcp/info` returns `toolCount: 34` and `endpoint: "/mcp"`.
 - [ ] The client's tool list shows `yunshu_list_files`, `yunshu_read_file`, `yunshu_write_file`, and other `yunshu_*` tools.
 - [ ] Run a read-only smoke call: `yunshu_storage_overview` or `yunshu_list_files {"folder_id":"root","limit":5}`.
 - [ ] Confirm tokens do not appear in client screenshots, repositories, logs, or share links; revoke unused tokens.

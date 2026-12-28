@@ -48,7 +48,7 @@ curl -s http://127.0.0.1:8088/health | python3 -m json.tool
 curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info | python3 -m json.tool
 ```
 
-`/mcp/info` 正常时会返回 `endpoint: "/mcp"`、`toolCount: 33` 与工具描述；若返回 401，先检查令牌；若连接失败，先确认服务与端口。
+`/mcp/info` 正常时会返回 `endpoint: "/mcp"`、`toolCount: 34` 与工具描述；若返回 401，先检查令牌；若连接失败，先确认服务与端口。
 
 ### 4. 客户端运行环境
 
@@ -76,8 +76,21 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 ```
 
 - 本地调试把 `url` 换成 `http://127.0.0.1:8088/mcp`。
-- 不同客户端对 HTTP 字段的命名可能不同（常见为 `type: "http"` + `url` + `headers`，部分版本使用 `serverUrl` 或 UI 表单）；如果客户端不支持 `headers`，请改用模板 B 的 stdio 桥接。
-- 网页「MCP 接入 → 云枢服务端 → 复制 HTTP 配置」会自动填入当前页面地址与令牌；若 `injectToken:false`，复制结果中的 `<访问令牌>` 需要手动替换。
+- 不同客户端对 HTTP 字段的命名可能不同（常见为 `type: "http"` + `url` + `headers`，部分版本使用 `serverUrl` 或 UI 表单）；如果客户端不支持 `headers`，请改用模板 C 的直连地址或模板 B 的 stdio 桥接。
+- 网页「MCP 接入 → 云枢服务端 → 复制 HTTP 配置 / 复制直连地址（含令牌）」会在管理员登录状态下自动填入令牌（含账号模式，无需手工去找 `config.json`）。若 `injectToken:false`（不向页面注入令牌）或令牌为空，请从「应用密码」创建并复制；账号模式下登录管理员后，面板会通过 `/mcp/info` 获取令牌并自动填入，直连地址也支持手动拼接 `?token=你的访问令牌`。
+
+### 模板 C：单地址直连（只接受一个 URL 的 AI 客户端）
+
+适用于只能填写 MCP 地址、不能自定义请求头的 AI 客户端/网页对话框：
+
+```text
+https://drive.example.com/mcp?token=你的访问令牌
+```
+
+- 登录管理员账号后，在网盘「MCP 接入 → 云枢服务端」点击「复制直连地址（含令牌）」即可直接得到这一整条地址，粘贴给 AI 即可使用。
+- 本地调试：`http://127.0.0.1:8088/mcp?token=你的访问令牌`。
+- 令牌会出现在 URL 中，可能被浏览器历史、代理或客户端日志记录：请只在 HTTPS 或可信内网使用；只读/文件类场景优先使用受 `read`/`write` 作用域限制的应用专用密码，泄露后立即在「应用密码」撤销。
+- 带令牌的 URL 支持 `POST /mcp`（`?key=` 也可）；直接打开链接看到 `405` 属正常（该端点只接受 POST，说明地址与令牌已被识别）。
 
 ### 模板 B：stdio（通过环境变量传令牌）
 
@@ -219,7 +232,7 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 
 ## 十、验证清单
 
-- [ ] `/health` 返回正常，`/mcp/info` 返回 `toolCount: 33` 与 `endpoint: "/mcp"`。
+- [ ] `/health` 返回正常，`/mcp/info` 返回 `toolCount: 34` 与 `endpoint: "/mcp"`。
 - [ ] 客户端工具列表出现 `yunshu_list_files`、`yunshu_read_file`、`yunshu_write_file` 等 `yunshu_*` 工具。
 - [ ] 用只读工具做一次冒烟：`yunshu_storage_overview` 或 `yunshu_list_files {"folder_id":"root","limit":5}`。
 - [ ] 确认令牌没有出现在客户端截图、仓库、日志或分享链接中；不需要的令牌已撤销。
