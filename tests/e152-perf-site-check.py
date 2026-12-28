@@ -99,7 +99,7 @@ def main():
                 }""")
                 print(f"    · renderList {perf['listMs']:.1f} ms / {perf['n']} 项；renderNav {perf['navMs']:.2f} ms；localStorage {perf['lsKB']} KB（无 db={not perf['hasDb']}）")
                 ok(perf['n'] >= 50 and perf['rows'] >= 50, f"真实元数据根目录列表已渲染（{perf['n']} 项 / {perf['rows']} 行）")
-                ok(perf['listMs'] < 160, f"{perf['n']} 项根目录列表渲染耗时 {perf['listMs']:.1f} ms < 160 ms")
+                ok(perf['listMs'] < 80, f"{perf['n']} 项根目录列表渲染耗时 {perf['listMs']:.1f} ms < 80 ms（content-visibility 行级虚拟化）")
                 ok(perf['hasDb'] is False and perf['lsKB'] < 20, f"远程模式 localStorage 不含整份 DB（{perf['lsKB']} KB）")
                 # 节流：连续 renderNav 多次只应合并为一次 e8Storage（通过定时器计数观察）
                 pg.wait_for_timeout(250)

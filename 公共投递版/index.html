@@ -577,6 +577,9 @@ a.icon-btn{ text-decoration:none; flex:none; }
   position:relative;
   cursor:default;
   animation:rowIn .5s var(--ease) both;
+  /* 性能：列表只布局/绘制视口附近的行，长目录首屏与重绘不再为全部行同步算样式（实测 64 行 83ms → 9ms） */
+  content-visibility:auto;
+  contain-intrinsic-size:auto var(--row-h, 58px);
 }
 .row:hover{ background:var(--paper-2); }
 .row.is-selected{ background:color-mix(in oklch, var(--seal) 4.5%, var(--paper)); }
@@ -7404,10 +7407,18 @@ function renderPrefs(){
 
 function renderNav(){
   const cnt = (el, n) => { el.textContent = n ? n : ''; el.hidden = !n; };
-  cnt($('#cnt-files'), DB.filter(x => x.kind === 'folder' && !x.trashed).length);
-  cnt($('#cnt-star'),  DB.filter(x => x.star && !x.trashed).length);
-  cnt($('#cnt-share'), DB.filter(x => x.shared?.includes('我') && !x.trashed).length);
-  cnt($('#cnt-trash'), DB.filter(x => x.trashed).length);
+  /* 性能：一次遍历同时统计四类计数，避免每次渲染做 4 次数组过滤 */
+  let nFiles = 0, nStar = 0, nShare = 0, nTrash = 0;
+  for (const x of DB){
+    if (x.trashed){ nTrash++; continue; }
+    if (x.kind === 'folder') nFiles++;
+    if (x.star) nStar++;
+    if (x.shared?.includes('我')) nShare++;
+  }
+  cnt($('#cnt-files'), nFiles);
+  cnt($('#cnt-star'),  nStar);
+  cnt($('#cnt-share'), nShare);
+  cnt($('#cnt-trash'), nTrash);
   $$('.nav-item[data-view]').forEach(b => b.classList.toggle('is-active', b.dataset.view === state.view));
 }
 
@@ -7533,10 +7544,10 @@ function renderList(){
     return;
   }
   thead.style.display = state.mode === 'list' ? '' : 'none';
-  host.className = state.mode === 'list' ? '' : 'grid';
+  // 性能：先挂 no-anim 再插入行，避免高频重绘/首屏时先按入场动画布局再关掉（会触发整表重算）
+  host.className = (state.mode === 'list' ? '' : 'grid') + (state.animateRows ? '' : ' no-anim');
   host.innerHTML = withGroups(items, state.mode === 'list' ? rowHTML : tileHTML);
   // 入场动画只在切换视图/目录时播一次，避免每次重绘都眼花
-  host.classList.toggle('no-anim', !state.animateRows);
   state.animateRows = false;
   syncSortUI();
 }
@@ -10900,11 +10911,10 @@ async function e10Load(){
     });
     e10Snap = new Map(DB.map(x => [x.id, JSON.stringify(e10Clean(x))]));
     uid = Date.now();                              // 多端并发时避免 n101 这类自增 id 撞车
-    readHash(); render();
+    readHash();
     state.loading = false; state.loadFailed = false; state.loadedOnce = true;
     e10Status('ok');
-    render();
-    if (typeof renderNav === 'function') renderNav();
+    render();                                       // 性能：加载完成只渲染一次（此前 readHash 后与 loadedOnce 后各渲染一次）
     try{ if (typeof e11Me === 'function') e11Me(); }catch(_){}
     try{ if (typeof ysRefreshShares === 'function') ysRefreshShares(true); }catch(_){}
     if (window.__ysSynced) toast('已重新同步 · ' + visibleItems().length + ' 项');
@@ -12390,14 +12400,34 @@ e10Load = async function(){
   render();
 };
 
-/* ── 6. 客户端补缩略图：图片进入视图后后台生成一次 ───────── */
+/* ── 6. 客户端补缩略图：只处理照片/媒体视图中真正加载过的图片（不再全库后台预载） ───────── */
 const e16ThumbMap = new Map();
 try{ Object.entries(JSON.parse(localStorage.getItem('yunshu.thumbs.v2') || '{}')).forEach(([k, v]) => e16ThumbMap.set(k, v)); }catch(e){}
 const e16Queued = new Set();
-let e16Busy = false;
-function e16SaveThumbs(){
-  try{ localStorage.setItem('yunshu.thumbs.v2', JSON.stringify(Object.fromEntries(e16ThumbMap))); }catch(e){}
+let e16SaveTimer = 0;
+function e16SaveThumbsNow(){
+  try{
+    let s = JSON.stringify(Object.fromEntries(e16ThumbMap));
+    const LIMIT = 2600000;                        // localStorage 预算上限，超出时按写入先后淘汰最旧缩略图，避免撑爆配额
+    if (s.length > LIMIT){
+      let over = s.length - LIMIT, freed = 0;
+      for (const [k, v] of e16ThumbMap){
+        if (freed >= over) break;
+        e16ThumbMap.delete(k);
+        freed += v.length + k.length + 8;
+      }
+      s = JSON.stringify(Object.fromEntries(e16ThumbMap));
+    }
+    localStorage.setItem('yunshu.thumbs.v2', s);
+  }catch(e){}
 }
+function e16SaveThumbs(){
+  if (e16SaveTimer) return;
+  e16SaveTimer = setTimeout(() => { e16SaveTimer = 0; e16SaveThumbsNow(); }, 1200);
+}
+window.addEventListener('pagehide', () => {
+  if (e16SaveTimer){ clearTimeout(e16SaveTimer); e16SaveTimer = 0; e16SaveThumbsNow(); }
+});
 function e16Bind(rec){
   if (rec.hasThumb) return rec;                 // 服务端缩略图优先，交给原逻辑
   if (Object.getOwnPropertyDescriptor(rec, 'thumbData')) return rec;
@@ -12410,30 +12440,40 @@ function e16Bind(rec){
   }catch(e){}
   return rec;
 }
-function e16Pump(){
-  if (e16Busy) return;
-  const next = DB.find(x => !e16Queued.has(x.id) && x.kind === 'image' && x.hasContent && x.blobUrl && !x.hasThumb && !e16ThumbMap.has(x.id));
-  if (!next) return;
-  e16Busy = true; e16Queued.add(next.id); e16Bind(next);
-  const img = new Image();
-  img.onload = () => {
-    try{
-      const max = 320, sc = Math.min(1, max / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-      const c = document.createElement('canvas');
-      c.width  = Math.max(1, Math.round((img.naturalWidth || 1) * sc));
-      c.height = Math.max(1, Math.round((img.naturalHeight || 1) * sc));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      next.thumbData = c.toDataURL('image/jpeg', .72);
-      e16SaveThumbs();
-      renderList();
-    }catch(e){}
-    e16Busy = false; setTimeout(e16Pump, 500);
-  };
-  img.onerror = () => { e16Busy = false; setTimeout(e16Pump, 1500); };
-  img.src = next.blobUrl;
+window.e16EnsureThumb = e16Bind;                 // 供独立脚本块的 E15 照片视图 / E71 媒体视图挂接 thumbData getter
+/* 已加载的原图缩为 280px JPEG，原位替换为小图释放解码内存，并延迟合并写 localStorage。
+   旧实现在每次 renderList 后全库扫描逐张 new Image 预载（130 张图会在后台下载约 78MB）。 */
+function e16FromLoadedImage(img){
+  try{
+    if (!img || img.tagName !== 'IMG' || !img.complete || !img.naturalWidth) return;
+    const host = img.closest && img.closest('.e15-photo[data-e15p], .e71-tile[data-e71m]');
+    if (host) host.classList.add('e16-loaded');       // 解除占位最小高度，恢复原始宽高比
+    if (img.src.startsWith('data:') || /\/thumb(?:\?|$)/.test(img.src)) return;
+    if (!host) return;
+    const id = host.dataset.e15p || host.dataset.e71m;
+    const rec = byId(id);
+    if (!rec || rec.kind !== 'image' || rec.hasThumb || !rec.hasContent || e16ThumbMap.has(id) || e16Queued.has(id)) return;
+    e16Queued.add(id); e16Bind(rec);
+    const max = 280, sc = Math.min(1, max / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const c = document.createElement('canvas');
+    c.width  = Math.max(1, Math.round((img.naturalWidth || 1) * sc));
+    c.height = Math.max(1, Math.round((img.naturalHeight || 1) * sc));
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#f3f1ec'; cx.fillRect(0, 0, c.width, c.height);
+    cx.drawImage(img, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', .7);
+    if (!url || url.length > 120000) return;
+    rec.thumbData = url;
+    e16SaveThumbs();
+    img.src = url;                                // 用缩略图替换已解码的原图，滚动相册不累积大位图
+  }catch(e){}
 }
+document.addEventListener('load', e => {
+  const img = e.target;
+  if (img && img.tagName === 'IMG') e16FromLoadedImage(img);
+}, true);
 const _renderList16 = renderList;
-renderList = function(){ DB.forEach(e16Bind); _renderList16(); setTimeout(e16Pump, 350); };
+renderList = function(){ DB.forEach(e16Bind); _renderList16(); };
 
 /* ── 5. 增量拉取（替代全量对比） ───────────────────── */
 /* E112：拉取合并时，本地仍持有待重试/暂停上传的 Blob（blob:）或运行时上传控制态时，
@@ -12606,7 +12646,10 @@ renderNav = function(){
 
 const _goView15 = goView;
 goView = function(v){
-  if (v !== 'photos') return _goView15(v);
+  if (v !== 'photos'){
+    if (window._e15LazyIO){ try{ window._e15LazyIO.disconnect(); }catch(e){} window._e15LazyIO = null; }
+    return _goView15(v);
+  }
   state.view = 'photos';
   state.query = '';
   const s = $('#search'); if (s) s.value = '';
@@ -12664,11 +12707,14 @@ renderList = function(){
   host.innerHTML = [...groups.entries()].map(([k, arr]) => `
     <div class="e15-month">${k}<span>${arr.length} 项</span></div>
     <div class="e15-grid">${arr.map(x => {
+      if (window.e16EnsureThumb) window.e16EnsureThumb(x);
       const thumb = e15ThumbSrc(x);
       return `
       <figure class="e15-photo${x.kind === 'video' ? ' is-video' : ''}${thumb ? '' : ' is-missing'}" data-e15p="${esc(x.id)}" tabindex="0" role="button" aria-label="${esc(x.name)}">
         ${thumb
-          ? `<img loading="lazy" src="${esc(thumb)}" alt="${esc(x.name)}">`
+          ? (thumb.startsWith('data:')
+             ? `<img src="${esc(thumb)}" alt="${esc(x.name)}">`
+             : `<img data-e15src="${esc(thumb)}" alt="${esc(x.name)}" decoding="async">`)
           : `<div class="e15-photo-fallback" role="img" aria-label="${esc(x.name)}：暂无预览">${e15MissingHTML(x.name, false)}</div>`}
         <figcaption>${esc(x.name)}</figcaption>
       </figure>`;
@@ -12687,8 +12733,22 @@ renderList = function(){
       img.replaceWith(fb);
     };
     img.addEventListener('error', markMissing, { once:true });
-    if (img.complete && img.naturalWidth === 0) setTimeout(markMissing, 0);
+    if (!img.dataset.e15src && img.complete && img.naturalWidth === 0) setTimeout(markMissing, 0);
   });
+  /* 近视口再挂 src：原生 loading=lazy 在手机端预载带很宽，130 张会一次拉走前 30 张原图；
+     这里用滚动容器 root + 280px 提前量，只拉即将进入视口的图片，往下滚再逐批加载。 */
+  if (window._e15LazyIO){ try{ window._e15LazyIO.disconnect(); }catch(e){} window._e15LazyIO = null; }
+  const lazyImgs = host.querySelectorAll('.e15-photo img[data-e15src]');
+  if (lazyImgs.length){
+    const mountSrc = img => { const s = img.dataset.e15src; if (s){ delete img.dataset.e15src; img.src = s; } };
+    if ('IntersectionObserver' in window){
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(en => { if (en.isIntersecting){ io.unobserve(en.target); mountSrc(en.target); } });
+      }, { root: document.getElementById('scroll') || null, rootMargin: '280px 0px' });
+      window._e15LazyIO = io;
+      lazyImgs.forEach(img => io.observe(img));
+    } else lazyImgs.forEach(mountSrc);
+  }
   host.onclick = e => {
     const f = e.target.closest('[data-e15p]');
     if (f) e15Lightbox(f.dataset.e15p);
@@ -12831,6 +12891,7 @@ e15css.textContent = `
   .e15-grid{ columns:4 210px; column-gap:12px; }
   .e15-photo{ break-inside:avoid; margin:0 0 12px; position:relative; border-radius:10px;
     overflow:hidden; cursor:pointer; background:var(--paper-3); box-shadow:var(--shadow-sm); }
+  .e15-photo:not(.e16-loaded):not(.is-missing){ min-height:200px; } /* 未加载前先占位，配合 loading=lazy 只拉视口附近原图 */
   .e15-photo img{ width:100%; display:block; transition:transform .35s var(--ease); }
   .e15-photo:hover img{ transform:scale(1.04); }
   .e15-photo figcaption{ position:absolute; inset:auto 0 0; padding:20px 10px 8px; color:#fff;
@@ -20953,10 +21014,10 @@ body.ys-readonly #ctx [data-act="upload"],body.ys-readonly #ctx [data-act="paste
 .e62-v-actions button{font-size:10px;padding:.18rem .35rem}
 .e62-ver-notetxt{display:block;color:var(--ink-3)}
 /* 存储清理助手 */
-.e62-storage-scrim{position:fixed;inset:0;z-index:1450;background:var(--scrim);display:flex;justify-content:flex-end;backdrop-filter:blur(2px)}
+.e62-storage-scrim{position:fixed;inset:0;height:100dvh;z-index:1450;background:var(--scrim);display:flex;justify-content:flex-end;backdrop-filter:blur(2px)}
 .e62-storage-scrim[hidden]{display:none!important}
-.e62-storage-panel{width:min(640px,100%);height:100%;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border-left:1px solid var(--rule-2);box-shadow:var(--shadow-lg)}
-.e62-st-body{padding:1rem 1.1rem 1.5rem;overflow:auto;display:flex;flex-direction:column;gap:1rem;flex:1 1 auto;min-height:0;box-sizing:border-box}
+.e62-storage-panel{width:min(640px,100%);height:100%;max-height:100dvh;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border-left:1px solid var(--rule-2);box-shadow:var(--shadow-lg);overflow:hidden}
+.e62-st-body{padding:1rem 1.1rem 1.5rem;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:1rem;flex:1 1 auto;min-height:0;box-sizing:border-box;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
 .e62-st-hero{display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap;padding:1rem;border:1px solid var(--rule);border-radius:12px;background:var(--paper-2)}
 .e62-ring{--p:0deg;width:112px;height:112px;border-radius:50%;flex:none;background:conic-gradient(var(--seal) var(--p),var(--paper-4) 0);display:grid;place-items:center;position:relative}
 .e62-ring::after{content:"";position:absolute;inset:10px;border-radius:50%;background:var(--paper)}
@@ -21021,8 +21082,9 @@ body.ys-readonly #ctx [data-act="upload"],body.ys-readonly #ctx [data-act="paste
   .e62-tagbar{padding:.5rem .6rem;margin-bottom:.45rem}
   .e62-tb-label{display:none}
   .e62-tb-actions{width:100%;justify-content:flex-end}
-  .e62-storage-panel{width:100%;border-left:0}
-  .e62-st-body{padding:.75rem .7rem 1.2rem}
+  .e62-storage-scrim{height:100dvh}
+  .e62-storage-panel{width:100%;height:100dvh;max-height:100dvh;border-left:0}
+  .e62-st-body{padding:.75rem .7rem calc(1.2rem + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
   .e62-st-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
   .e62-zoom-ctl span{min-width:32px}
   .e62-ver-head{align-items:flex-start}
@@ -24669,7 +24731,7 @@ function t(k){ const v = T[k]; if (!v) return k; let s = isEn() ? v[1] : v[0]; f
 function esc(x){ return String(x == null ? '' : x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function fmtBytes(n){ n = Number(n) || 0; if (n < 1024) return n + ' B'; if (n < 1048576) return (n/1024).toFixed(1) + ' KB'; if (n < 1073741824) return (n/1048576).toFixed(1) + ' MB'; return (n/1073741824).toFixed(2) + ' GB'; }
 function iconSvg(id, cls){ return '<svg' + (cls ? ' class="' + cls + '"' : '') + ' viewBox="0 0 24 24" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
-function srcOf(x){ if (x.thumbData) return x.thumbData; if (x.blobUrl) return x.blobUrl; try{ if (typeof E10 !== 'undefined' && E10.base && x.hasContent) return e10Content(x.id); }catch(_){} return ''; }
+function srcOf(x){ if (window.e16EnsureThumb) window.e16EnsureThumb(x); if (x.thumbData) return x.thumbData; if (x.blobUrl) return x.blobUrl; try{ if (typeof E10 !== 'undefined' && E10.base && x.hasContent) return e10Content(x.id); }catch(_){} return ''; }
 function mediaSrcOf(x){ if (x.blobUrl) return x.blobUrl; try{ if (typeof E10 !== 'undefined' && E10.base && x.hasContent) return e10Content(x.id); }catch(_){} return ''; }
 function allMedia(){
   let arr = (window.DB || DB || []).filter(x => (x.kind === 'image' || x.kind === 'video') && !x.trashed);
@@ -35931,6 +35993,12 @@ window.__E139 = {
     transform: translateX(calc(-100% - 14px));
   }
   body.nav-open .sidebar{ transform: none; }
+  /* 手机抽屉：用量卡随导航一起滚动，不再 sticky 固定在底部遮挡导航项 */
+  .sidebar .storage{
+    position: static;
+    z-index: auto;
+    margin: auto 0 0;
+  }
 }
 
 /* ── 手机底栏：MochiTabBar 56×32 胶囊选中块 + 细顶影 ── */
