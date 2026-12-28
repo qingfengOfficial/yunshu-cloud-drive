@@ -246,10 +246,11 @@ def main():
                 page.screenshot(path=str(SHOTS / 'desktop-main-motion.png'))
 
                 # 取消选择 + 回顶移除阴影
-                sel_pt = page.evaluate("""() => { const r=document.querySelector('#list .row.is-selected [data-check]'); if(!r) return null; const b=r.getBoundingClientRect(); return {x:b.left+b.width/2, y:b.top+b.height/2}; }""")
-                ok(sel_pt, 'selected row checkbox found')
-                page.mouse.click(sel_pt['x'], sel_pt['y'])
-                page.wait_for_function("() => document.getElementById('selectionBar').hidden", timeout=3000)
+                # 用定位器点击而非缓存坐标：选中态工具轨收起会改变行位置，CI 慢机下截图后旧坐标可能落到行外
+                sel_cb = page.locator('#list .row.is-selected [data-check]').first
+                ok(sel_cb.count() >= 1, 'selected row checkbox found')
+                sel_cb.click()
+                page.wait_for_function("() => document.getElementById('selectionBar').hidden", timeout=5000)
                 page.evaluate("() => { const s=document.getElementById('scroll'); s.scrollTop=0; s.dispatchEvent(new Event('scroll')); }")
                 page.wait_for_function("() => !document.querySelector('.main').classList.contains('e83-scrolled') && !window.__E83.state().scrollShadow", timeout=3000)
                 page.wait_for_timeout(330)
