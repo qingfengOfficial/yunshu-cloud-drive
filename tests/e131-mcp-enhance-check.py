@@ -115,10 +115,10 @@ def main():
             e80.eq(len(j.get('resourceTemplates') or []), 2, 'resourceTemplates')
             e80.ok(any(x.get('uriTemplate') == 'yunshu://folder/{id}' for x in j['resourceTemplates']), 'folder template')
             names = [x['name'] for x in j['tools']]
-            e80.eq(len(names), 33, f'tool count {len(names)}')
+            e80.eq(len(names), 34, f'tool count {len(names)}')
             for need in ['yunshu_list_external_resources', 'yunshu_read_external_resource', 'yunshu_list_external_prompts', 'yunshu_get_external_prompt']:
                 e80.ok(need in names, 'missing ' + need)
-        test('MCP /info：serverInfo=2.2.0、33 工具、资源模板与提示词计数', t_info)
+        test('MCP /info：serverInfo=2.2.0、34 工具、资源模板与提示词计数', t_info)
 
         def t_protocol():
             st, h, j = mcp_rpc(srv.base, srv.token, 'initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'e131-test', 'version': '1'}}, 1)

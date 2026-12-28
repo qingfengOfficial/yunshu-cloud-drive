@@ -94,26 +94,29 @@ node mcp.js --config /path/to/config.json
 - 更安全的做法是通过客户端的环境变量配置传入 `YUNSHU_TOKEN`，把令牌放在命令参数之外；共享机器上避免把令牌暴露在进程列表里。
 - 云枢部署在 NAS、Docker 或远端服务器时，客户端所在机器没有 `mcp.js` / Node 时，优先使用远程 HTTP 端点。
 
-### 3. 工具清单（33 个）
+### 3. 工具清单（34 个）
+
+找文件和管文件不必只靠字符串搜索或猜 ID：所有路径都以根目录 `/` 为基准（例如 `/项目/设计/方案.md`），带空格或中文的目录名同样适用。推荐流程是先用 `yunshu_list_files` 传 `path` 浏览目录，或用 `yunshu_tree` 一次看清层级结构；不确定位置时再用 `yunshu_search_files` 按目录范围、类型、扩展名、标签、通配符、修改时间、大小等结构化条件筛选。写入、建目录、移动、重命名、批量操作与创建分享都支持 `path` / `paths` / `parent_path`，不需要先记住文件 ID。
 
 | 分类 | 工具 | 说明 |
 |---|---|---|
-| 文件读取 | `yunshu_list_files` | 列出文件/文件夹，可按父目录（`root` 为根）、类型、收藏、回收站过滤与分页 |
-| | `yunshu_get_file` | 按 ID 或名称查看元数据 |
-| | `yunshu_search_files` | 搜索文件名、路径与已索引正文，支持 `type:` `tag:` `is:` 语法与分页 |
-| | `yunshu_read_file` | 按 ID 或名称读取内容；文本返回 UTF-8，二进制返回 base64，默认最多 256 KiB，上限 4 MiB |
-| | `yunshu_file_versions` | 查看历史版本 |
-| | `yunshu_restore_version` | 还原历史版本 |
+| 文件读取与发现 | `yunshu_list_files` | 按 `path`（如 `/`、`/项目/设计`）或 `folder_id` 浏览直接子项；返回 `folder`、`path`、`breadcrumbs`、每项完整 `path`、`childCount` 与分页 `hasMore`；支持 `kind` / `ext` / `name_contains` / 收藏 / 回收站 / 时间 / 大小过滤、`recursive` 递归（附 `relative_path`）与排序 |
+| | `yunshu_get_file` | 按 ID、`path` 或名称查看详情，返回完整路径、面包屑、父目录、文件夹子项计数与预览；同名项目返回 `candidates` 供消歧，不猜测 |
+| | `yunshu_search_files` | 搜索文件名、路径与已索引正文，支持 `type:` `tag:` `is:` `size:` 语法；也可按目录范围（`path` / `folder_id`）、`kind` / `ext` / `tag` / `glob` / 名称 / 路径 / 收藏 / 共享 / 修改时间 / 大小过滤并排序，`query` 可留空（如找“最近 7 天修改的图片”） |
+| | `yunshu_tree` | 查看目录树（文件夹优先），支持 `path`、`depth`（1–6，默认 3）、`max_nodes`、`include_files`，可按 `kind` / `ext` / `name_contains` / 收藏过滤文件（文件夹始终保留用于导航） |
+| | `yunshu_read_file` | 按 ID、`path` 或名称读取内容；文本返回 UTF-8，二进制返回 base64，默认最多 256 KiB，上限 4 MiB |
+| | `yunshu_file_versions` | 按 ID 或 `path` 查看历史版本 |
+| | `yunshu_restore_version` | 按 ID 或 `path` 还原历史版本 |
 | | `yunshu_storage_overview` | 查看当前空间用量、配额、宿主磁盘真实可用空间与项目统计 |
-| 文件写入 | `yunshu_create_folder` | 新建文件夹（`parent` 默认 `root`） |
-| | `yunshu_write_file` | 新建或覆盖写入文件（UTF-8 / base64，单次 ≤ 16 MiB）；不带 `id` 且同目录同名时会自动覆盖 |
-| | `yunshu_move_items` | 批量移动（1–200 项），冲突策略 `rename` / `skip` / `overwrite` |
-| | `yunshu_rename_item` | 重命名 |
-| | `yunshu_star_items` | 批量收藏 / 取消收藏 |
-| | `yunshu_trash_items` | 批量移入回收站（可还原） |
-| | `yunshu_restore_items` | 从回收站还原 |
-| | `yunshu_delete_items` | 永久删除，必须传 `confirm: true` |
-| 分享 | `yunshu_create_share` | 创建/更新分享（权限 `view`/`download`/`edit`/`drop`、提取码、有效期、访问上限、留言开关、投递上限等） |
+| 文件写入与管理 | `yunshu_create_folder` | 新建文件夹：支持 `name` + `parent`（默认 `root`）、`name` + `parent_path`，或直接传新目录的完整 `path`；`create_parents: true` 时自动补齐缺失的上级目录 |
+| | `yunshu_write_file` | 写入文件（UTF-8 / base64，单次 ≤ 16 MiB）：可按 `id` 覆盖、按完整 `path` 新建/覆盖（可配 `create_parents`），或 `name` + `parent` / `parent_path` 新建（同目录同名自动覆盖，同名文件夹会报冲突） |
+| | `yunshu_move_items` | 按 `ids` 或 `paths` 批量移动（1–200 项）到 `parent`（ID）或 `parent_path`（目录路径），冲突策略 `rename` / `skip` / `overwrite` |
+| | `yunshu_rename_item` | 按 `id`、`path` 或名称重命名（重名时必须用 `id` / `path`） |
+| | `yunshu_star_items` | 按 `ids` 或 `paths` 批量收藏 / 取消收藏 |
+| | `yunshu_trash_items` | 按 `ids` 或 `paths` 批量移入回收站（可还原） |
+| | `yunshu_restore_items` | 按 `ids` 或 `paths` 从回收站还原 |
+| | `yunshu_delete_items` | 按 `ids` 或 `paths` 永久删除，必须传 `confirm: true`；工具会先移入回收站再永久删除并检查失败项 |
+| 分享 | `yunshu_create_share` | 按 `ids` 或 `paths` 创建/更新分享（权限 `view`/`download`/`edit`/`drop`、提取码、有效期、访问上限、留言开关、投递上限等） |
 | | `yunshu_list_shares` | 列出当前空间的分享 |
 | | `yunshu_get_share` | 查看单个分享配置、统计与最近事件 |
 | | `yunshu_delete_share` | 撤销分享 |
@@ -158,7 +161,11 @@ node mcp.js --config /path/to/config.json
 ### 6. 限制与说明
 
 - 存储容量口径：`yunshu_storage_overview` 返回 `overview.used`（当前空间已用）、`overview.quota`（管理员配置的账户配额）与 `overview.disk`（数据目录所在文件系统实时读取的 `totalBytes` / `usedBytes` / `freeBytes`）。回答容量、剩余空间时以本次调用返回值为准；不要假定固定容量，也不要把文档示例值（如 2TB）当成真实容量。`quota` 决定上传上限，`disk` 反映宿主机真实余量。
-- 单次 `yunshu_write_file` 上限约 16 MiB；更大的文件请使用网页或 REST 分片上传。
+- 路径规则：`/`、`root`、`~` 都表示根目录；路径按 `/` 分段精确匹配，若大小写不敏感匹配到唯一项也会命中，同一路径出现多个同名目录时返回 `409` 与候选；文件名/目录名中的 `/` 由服务端禁止。
+- 类型筛选：`kind: "doc"` 是文档组，包含 `doc` / `pdf` / `sheet` / `slide` 以及在云枢中按 `code` 归类的 `md` / `txt`；`kind: "file"` 表示所有非文件夹；`kind: "other"` 为文档、图片、视频、音频之外的文件。
+- 结构化搜索：`yunshu_search_files` 带 `query` 时先调用云枢搜索接口并最多扫描前 1000 条命中再做本地范围/条件过滤，返回 `scanned` / `scan_total` / `scan_truncated` 说明是否截断；不带 `query` 时直接对当前空间全量元数据过滤。`glob` 含 `/` 时匹配完整路径（如 `/项目/**/*.md`），不含 `/` 时匹配文件名（如 `*.md`）；时间参数支持 ISO 日期与 `7d` / `24h` / `30m` / `2w`；大小参数支持 `10MB` / `1.5GB` / `500KB`。
+- 目录树：`yunshu_tree` 的 `depth` 最大 6、`max_nodes` 最大 2000；超出时 `truncated: true`，可缩小 `path` 或 `depth` 分段查看。
+- `yunshu_write_file` 单次上限约 16 MiB；更大的文件请使用网页或 REST 分片上传。
 - `yunshu_read_file` 默认读取前 256 KiB，可通过 `max_bytes` 调至 4 MiB；超出会标记 `truncated: true`。
 - 单次工具结果文本超过 48000 字符会截断并提示缩小查询范围。
 - HTTP 端点不提供独立 SSE 推送流（`GET /mcp` 返回 405），但接受并返回标准 JSON-RPC；只支持 Streamable HTTP（旧版 SSE 传输的 `/sse` + message URL 模式不支持）。

@@ -94,26 +94,29 @@ Desktop client example:
 - For better hygiene, pass the token through the client's environment (`YUNSHU_TOKEN`) instead of command arguments, which may be visible in process lists.
 - When Yunshu runs on a NAS, in Docker, or on a remote server and the client machine has neither Node nor `mcp.js`, use the remote HTTP endpoint.
 
-### 3. Tools (33)
+### 3. Tools (34)
+
+You no longer need string searches or guessed IDs to find and manage files: every path is rooted at `/` (for example `/Projects/Design/spec.md`), including folders with spaces or non-ASCII names. Start with `yunshu_list_files` passing `path`, or call `yunshu_tree` to see the hierarchy at a glance; when unsure where a file lives, use `yunshu_search_files` with structured filters (scope path, kind, extension, tag, glob, modified time, size, starred, shared) — `query` may be empty. Write, folder creation, move, rename, batch actions, and share creation accept `path` / `paths` / `parent_path`, so you do not have to look up file IDs first.
 
 | Group | Tools | Description |
 |---|---|---|
-| Read | `yunshu_list_files` | List files/folders; filter by parent (`root` for root), kind, starred, trash, and paginate |
-| | `yunshu_get_file` | Get metadata by ID or name |
-| | `yunshu_search_files` | Search names, paths, and indexed content with `type:` `tag:` `is:` syntax and pagination |
-| | `yunshu_read_file` | Read by ID or name; UTF-8 text or base64 binary, default 256 KiB, up to 4 MiB |
-| | `yunshu_file_versions` | List version history |
-| | `yunshu_restore_version` | Restore a version |
+| Discovery and read | `yunshu_list_files` | Browse direct children by `path` (such as `/` or `/Projects/Design`) or `folder_id`; returns `folder`, `path`, `breadcrumbs`, full item `path`, `childCount`, and pagination `hasMore`; supports `kind` / `ext` / `name_contains` / starred / trash / time / size filters, `recursive` (with `relative_path`), and sorting |
+| | `yunshu_get_file` | Get details by ID, `path`, or name, including full path, breadcrumbs, parent folder, folder child counts and preview; duplicate names return `candidates` instead of guessing |
+| | `yunshu_search_files` | Search names, paths, and indexed content with `type:` `tag:` `is:` `size:` syntax; also filter by scope (`path` / `folder_id`), `kind` / `ext` / `tag` / `glob` / name / path / starred / shared / modified time / size and sort results; `query` may be empty (for example, recent images) |
+| | `yunshu_tree` | Directory tree view (folders first) with `path`, `depth` (1–6, default 3), `max_nodes`, `include_files`, and file filters `kind` / `ext` / `name_contains` / starred (folders always remain for navigation) |
+| | `yunshu_read_file` | Read by ID, `path`, or name; UTF-8 text or base64 binary, default 256 KiB, up to 4 MiB |
+| | `yunshu_file_versions` | List version history by ID or `path` |
+| | `yunshu_restore_version` | Restore a version by ID or `path` |
 | | `yunshu_storage_overview` | Storage usage, quota, real host disk availability, and item stats |
-| Write | `yunshu_create_folder` | Create a folder (`parent` defaults to `root`) |
-| | `yunshu_write_file` | Create or overwrite a file (UTF-8/base64, ≤ 16 MiB per call); without `id`, a same-name file in the same folder is overwritten |
-| | `yunshu_move_items` | Move 1–200 items; conflict policy `rename` / `skip` / `overwrite` |
-| | `yunshu_rename_item` | Rename one item |
-| | `yunshu_star_items` | Star / unstar items |
-| | `yunshu_trash_items` | Move to trash (restorable) |
-| | `yunshu_restore_items` | Restore from trash |
-| | `yunshu_delete_items` | Permanently delete; requires `confirm: true` |
-| Shares | `yunshu_create_share` | Create/update a share (permission `view`/`download`/`edit`/`drop`, access code, expiry, access limit, comments, drop limits, etc.) |
+| Write and manage | `yunshu_create_folder` | Create a folder with `name` + `parent` (default `root`), `name` + `parent_path`, or a full `path`; `create_parents: true` creates missing ancestors |
+| | `yunshu_write_file` | Write a file (UTF-8/base64, ≤ 16 MiB per call): overwrite by `id`, create/overwrite by full `path` (with optional `create_parents`), or create by `name` + `parent` / `parent_path` (same-name file is overwritten; same-name folder returns a conflict) |
+| | `yunshu_move_items` | Move 1–200 items by `ids` or `paths` to `parent` (ID) or `parent_path` (folder path); conflict policy `rename` / `skip` / `overwrite` |
+| | `yunshu_rename_item` | Rename by `id`, `path`, or name (use `id` / `path` when names collide) |
+| | `yunshu_star_items` | Star / unstar items by `ids` or `paths` |
+| | `yunshu_trash_items` | Move items to trash by `ids` or `paths` (restorable) |
+| | `yunshu_restore_items` | Restore items from trash by `ids` or `paths` |
+| | `yunshu_delete_items` | Permanently delete by `ids` or `paths`; requires `confirm: true` (moves to trash, deletes, and checks for failed items) |
+| Shares | `yunshu_create_share` | Create/update a share by `ids` or `paths` (permission `view`/`download`/`edit`/`drop`, access code, expiry, access limit, comments, drop limits, etc.) |
 | | `yunshu_list_shares` | List shares in this space |
 | | `yunshu_get_share` | Share config, stats, and recent events |
 | | `yunshu_delete_share` | Revoke a share |
@@ -159,6 +162,10 @@ Other security conventions:
 
 - Storage capacity: `yunshu_storage_overview` returns `overview.used` (current space usage), `overview.quota` (the configured account quota), and `overview.disk` (live `totalBytes`, `usedBytes`, and `freeBytes` from the filesystem hosting the data directory). Report capacity or free space only from the live response; never assume a fixed capacity or reuse example values from the docs (such as 2TB). `quota` limits uploads; `disk` reflects real host headroom.
 - `yunshu_write_file`: up to ~16 MiB per call; use the web UI or chunked REST upload for larger files.
+- Path rules: `/`, `root`, and `~` all mean the root folder; paths match segment by segment (a unique case-insensitive match also resolves), duplicate same-name folders along a path return `409` with candidates, and `/` is forbidden in item names.
+- Kind filters: `kind: "doc"` covers `doc` / `pdf` / `sheet` / `slide` plus `md` / `txt` (which Yunshu classifies as `code`); `kind: "file"` means all non-folders; `kind: "other"` covers files outside documents, images, video, and audio.
+- Structured search: with `query`, `yunshu_search_files` pages through Yunshu `/search` (at most the first 1000 hits) and applies scope/filter checks locally, reporting `scanned` / `scan_total` / `scan_truncated`; without `query`, it filters full metadata directly. `glob` with `/` matches the full path (`/Projects/**/*.md`); without `/` it matches the file name (`*.md`). Time values accept ISO dates and `7d` / `24h` / `30m` / `2w`; sizes accept `10MB` / `1.5GB` / `500KB`.
+- Directory tree: `yunshu_tree` caps `depth` at 6 and `max_nodes` at 2000; when capped, `truncated: true` and you can narrow `path` or `depth`.
 - `yunshu_read_file`: default 256 KiB, adjustable up to 4 MiB; truncated reads set `truncated: true`.
 - Tool result text beyond 48000 characters is truncated with a hint to narrow the query.
 - `GET /mcp` does not provide a standalone SSE stream (returns 405); legacy SSE-only MCP transport (`/sse` + message URL) is not supported.

@@ -38,6 +38,6 @@
 
 ## 六、文档
 
-- [MCP 支持指南](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/MCP支持.md)（[English](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/en/MCP.md)）：HTTP / stdio 接入、33 个工具、资源与提示词、外部 MCP 白名单 / 调用历史 / 预设、权限边界与排障。
+- [MCP 支持指南](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/MCP支持.md)（[English](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/en/MCP.md)）：HTTP / stdio 接入、34 个工具、资源与提示词、外部 MCP 白名单 / 调用历史 / 预设、权限边界与排障。
 - [Agent 操作配置指南](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/Agent操作配置指南.md)（[English](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/en/Agent-Setup.md)）：接入方式选择、令牌与最小授权、常见客户端配置位置、复制即用模板、系统提示词模板、常用工具调用与典型流程。
 - 完整文档索引见 [docs/README.md](https://github.com/qingfengOfficial/yunshu-cloud-drive/blob/main/docs/README.md)。

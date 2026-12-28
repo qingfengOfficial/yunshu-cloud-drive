@@ -77,18 +77,18 @@ def main():
             ok(not codes, f'{rel} 不应堆叠内部阶段编号: {sorted(codes)}')
             for stale in ['window.__E130', 'v2.1.0', '已重新打包并推送', '已重新打包并推送 GitHub']:
                 ok(stale not in text, f'{rel} 仍含过时发版说明: {stale}')
-            for kw in ['yunshu-drive', '33', 'Authorization', 'Bearer']:
+            for kw in ['yunshu-drive', '34', 'Authorization', 'Bearer']:
                 ok(kw in text, f'{rel} 缺少关键说明: {kw}')
             ok('yml' not in text and '## ' in text, rel + ' 缺少章节标题')
 
     def t_mcp_doc():
         zh = read('docs/MCP支持.md')
         en = read('docs/en/MCP.md')
-        for kw in ['两种方向', '使用前检查', '流式 HTTP 接入', 'stdio 桥接', '工具清单（33 个）', '资源、提示词与参数补全', '接口（REST API）',
+        for kw in ['两种方向', '使用前检查', '流式 HTTP 接入', 'stdio 桥接', '工具清单（34 个）', '资源、提示词与参数补全', '接口（REST API）',
                    '权限与安全边界', '限制与说明', '云枢作为 MCP 客户端', '常见问题', '自测']:
             ok(kw in zh, 'MCP支持.md 缺少章节/关键词: ' + kw)
         ok('HTTP Streamable MCP' not in zh, '中文 MCP 指南不出现英文标题/整句')
-        for kw in ['Two directions', 'Before you start', 'HTTP Streamable MCP', 'stdio bridge', 'Tools (33)',
+        for kw in ['Two directions', 'Before you start', 'HTTP Streamable MCP', 'stdio bridge', 'Tools (34)',
                    'Resources, prompts, and completions', 'Permissions and security boundaries', 'Limits and notes',
                    'Yunshu as an MCP client', 'FAQ', 'Self-tests']:
             ok(kw in en, 'en/MCP.md 缺少章节/关键词: ' + kw)
@@ -152,7 +152,7 @@ def main():
         zh = read('docs/MCP支持.md')
         src = (ROOT / 'mcp.js').read_text(encoding='utf-8')
         names = set(re.findall(r"name: '(yunshu_[a-z_]+)'", src))
-        ok(len(names) == 33, f'mcp.js 工具数应为 33，实际 {len(names)}')
+        ok(len(names) == 34, f'mcp.js 工具数应为 34，实际 {len(names)}')
         missing = sorted(n for n in names if n not in zh)
         ok(not missing, 'MCP 支持指南漏写工具: ' + ', '.join(missing))
         en = read('docs/en/MCP.md')
@@ -163,7 +163,7 @@ def main():
     check('MCP 支持指南（中英）章节、协议边界、JSON 与链接', t_mcp_doc)
     check('Agent 操作配置指南（中英）章节、模板、提示词与链接', t_agent_doc)
     check('README / docs 索引收录新指南', t_indexes)
-    check('33 个工具全部在 MCP 指南中列出', t_tool_coverage)
+    check('34 个工具全部在 MCP 指南中列出', t_tool_coverage)
 
     print(f'\nMCP/Agent 文档检查结果：{passed}/{len(results)} 通过')
     return 0 if passed == len(results) else 1

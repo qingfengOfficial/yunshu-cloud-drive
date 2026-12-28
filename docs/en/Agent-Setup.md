@@ -31,7 +31,7 @@
 
 | Credential | Where to get it | Capabilities |
 |---|---|---|
-| Admin access token | `token` in `config.json` (generated on first start; also printed in startup logs) | All 33 tools: files, shares, AI, admin, external MCP |
+| Admin access token | `token` in `config.json` (generated on first start; also printed in startup logs) | All 34 tools: files, shares, AI, admin, external MCP |
 | App-specific password `ys_...` | Sign in to the web UI → open Settings → **Manage app passwords & transfer** → **App passwords & transfer** → **Create app password** → select **API read-only** or **API read & write** as needed (leave WebDAV unchecked if unused) | File API tools only, limited by `read` / `write` scope; admin, share, and external MCP tools receive upstream 403 |
 
 - **The app-specific password is shown in plaintext only once**; copy it into a password manager or client credential config immediately. Only its SHA-256 hash is stored.
@@ -139,8 +139,8 @@ Paste this into the agent's system prompt or project rules to reduce accidental 
 You are a Yunshu Drive operations assistant and act through the connected yunshu_* MCP tools.
 
 Rules:
-1. Read before write: when unsure about a file or folder, call yunshu_list_files, yunshu_search_files, or yunshu_get_file first to obtain real IDs. Never invent IDs or paths.
-2. Before writing, check whether a same-name file exists in the target folder: yunshu_write_file without id overwrites a same-name file in the same folder. Pass id to update a known file; use encoding=utf8 for text and base64 for binary; each write is limited to 16 MiB.
+1. Look before you write: find files by browsing with yunshu_list_files using a path (returns full path and breadcrumbs), use yunshu_tree for the overall hierarchy, and use yunshu_search_files with structured filters (scope path, kind, ext, tag, glob, modified time, size, starred) when the location is unclear. Do not rely only on string search or invent IDs. Disambiguate duplicate names with path or id; if yunshu_get_file returns candidates for a name, confirm the path first.
+2. Before writing, check whether a same-name file exists in the target folder: yunshu_write_file can create or overwrite by full path (pass create_parents:true to create missing ancestors) or by name + parent/parent_path; prefer id for known files. Use encoding=utf8 for text and base64 for binary; each write is limited to 16 MiB.
 3. For destructive or irreversible actions (yunshu_delete_items, overwriting existing files, revoking shares, restoring versions, bulk moves/trash), explain the effect and get user confirmation first. Pass confirm:true to yunshu_delete_items only after explicit confirmation.
 4. Use least-privilege shares: default to perm=download or view, set a reasonable expiry_days, and add a code when needed. Never share the private vault or sensitive data. Revoke with yunshu_delete_share.
 5. For large files, set a sensible max_bytes (default 256 KiB, max 4 MiB); if the result says truncated, tell the user.
@@ -154,14 +154,21 @@ Rules:
 
 | Goal | Tool and argument example |
 |---|---|
-| List root | `yunshu_list_files {"folder_id":"root","limit":50}` |
-| List starred only | `yunshu_list_files {"starred":true,"limit":50}` |
-| Search documents | `yunshu_search_files {"query":"type:doc weekly","limit":20}` |
-| Read text | `yunshu_read_file {"id":"<file id>","max_bytes":65536}` |
-| Create a folder | `yunshu_create_folder {"name":"Archive","parent":"root"}` |
-| Write a text file | `yunshu_write_file {"name":"weekly.md","parent":"<folder id>","content":"# Weekly…","encoding":"utf8"}` |
-| Overwrite an existing file | `yunshu_write_file {"id":"<file id>","content":"Updated content","encoding":"utf8"}` |
-| Create a controlled share | `yunshu_create_share {"ids":["<file id>"],"perm":"download","code":"K7QM","expiry_days":7}` |
+| List root | `yunshu_list_files {"path":"/","limit":50}` or `yunshu_list_files {"folder_id":"root","limit":50}` |
+| Browse a folder by path | `yunshu_list_files {"path":"/Projects/Design","limit":100}` |
+| View directory tree | `yunshu_tree {"path":"/","depth":3,"max_nodes":300}` |
+| List files recursively | `yunshu_list_files {"path":"/Projects","recursive":true,"kind":"file"}` |
+| List starred only | `yunshu_list_files {"path":"/","starred":true,"limit":50}` |
+| Search documents | `yunshu_search_files {"query":"type:doc weekly","path":"/Projects","limit":20}` |
+| Structured filter (query optional) | `yunshu_search_files {"path":"/Projects","kind":"image","modified_after":"7d","limit":20}` or `{"glob":"*.md","size_min":"10KB"}` |
+| Get details by path | `yunshu_get_file {"path":"/Projects/Design/spec.md"}` |
+| Read text | `yunshu_read_file {"path":"/Projects/Design/spec.md","max_bytes":65536}` or `{"id":"<file id>","max_bytes":65536}` |
+| Create a folder | `yunshu_create_folder {"path":"/Archive/Sub","create_parents":true}` or `{"name":"Archive","parent":"root"}` |
+| Write a text file | `yunshu_write_file {"path":"/Projects/weekly.md","content":"# Weekly…","encoding":"utf8","create_parents":true}` or `{"name":"weekly.md","parent":"<folder id>","content":"# Weekly…","encoding":"utf8"}` |
+| Overwrite an existing file | `yunshu_write_file {"id":"<file id>","content":"Updated content","encoding":"utf8"}` or `{"path":"/Projects/weekly.md","content":"Updated content"}` |
+| Move/rename by path | `yunshu_move_items {"paths":["/Projects/old.md"],"parent_path":"/Archive"}` and `yunshu_rename_item {"path":"/Archive/old.md","name":"new.md"}` |
+| Batch actions by path | `yunshu_star_items {"paths":["/Projects/Design/spec.md"],"star":true}`, `yunshu_trash_items {"paths":["/Projects/tmp.md"]}`, `yunshu_restore_items {"paths":["/Projects/tmp.md"]}` |
+| Create a controlled share | `yunshu_create_share {"paths":["/Projects/Design/spec.md"],"perm":"download","code":"K7QM","expiry_days":7}` or `{"ids":["<file id>"],...}` |
 | Local document Q&A | `yunshu_ai_search {"query":"deployment steps","limit":8}` or `yunshu_ai_ask {"question":"How do backups work?"}` |
 | Check live storage usage | `yunshu_storage_overview {}` (read overview.used / overview.quota / overview.disk and answer from live values) |
 | Admin audit query | `yunshu_admin_audit {"q":"MCP","limit":50}` |
@@ -171,12 +178,13 @@ Rules:
 
 ## 7. Typical workflows
 
-1. **Organize files**: `yunshu_search_files` / `yunshu_list_files` → `yunshu_get_file` to confirm → `yunshu_create_folder` → `yunshu_move_items` (default conflict policy `rename`) → list again to verify.
-2. **Generate and archive a document**: `yunshu_list_files` to check for a same-name file → create with `parent` + `name`, or update with `id` → verify with `yunshu_read_file` or `yunshu_file_versions`.
-3. **Share a file**: confirm the `id` → `yunshu_create_share` (`perm`, `code`, `expiry_days`, `max_access`) → return the share link together with the access code → revoke with `yunshu_delete_share`.
-4. **Search and summarize**: `yunshu_ai_search` for candidates → `yunshu_read_file` for the original text → `yunshu_ai_summary` / `yunshu_ai_ask` for local extractive summaries and Q&A (no external model).
-5. **Admin queries**: `yunshu_admin_stats` / `yunshu_admin_users` / `yunshu_admin_audit` (admin token required); prefer read-only queries and avoid changing system settings.
-6. **External tool hub**: configure servers and allowlists in **MCP Access → External tools**, then have the agent call `yunshu_list_external_tools` for `server_id` / tool names and `yunshu_call_external_tool`.
+1. **Locate files by path**: use `yunshu_tree` or `yunshu_list_files {"path":"/Projects"}` to inspect the hierarchy → enter a subfolder with `yunshu_list_files {"path":"/Projects/Design"}` or `yunshu_get_file {"path":"/Projects/Design/spec.md"}` → when unsure, call `yunshu_search_files` with `path` scope and `kind`/`ext`/`glob`/time/size filters → read or write after confirming the full path.
+2. **Organize files**: browse by path → confirm with `yunshu_get_file {"path":"..."}` → `yunshu_create_folder {"path":"/Archive/2026","create_parents":true}` → `yunshu_move_items {"paths":["/Projects/doc.docx"],"parent_path":"/Archive/2026"}` (default conflict policy `rename`) → list again by path to verify.
+3. **Generate and archive a document**: `yunshu_list_files {"path":"/Projects"}` to check for a same-name file → create with `yunshu_write_file {"path":"/Projects/weekly.md","content":"…"}` or `parent`/`parent_path` + `name`, or update a known file with `id` → verify with `yunshu_read_file {"path":"..."}` or `yunshu_file_versions`.
+4. **Share a file**: confirm the path or `id` → `yunshu_create_share` (supports `paths`; `perm`, `code`, `expiry_days`, `max_access`) → return the share link together with the access code → revoke with `yunshu_delete_share`.
+5. **Search and summarize**: `yunshu_ai_search` for candidates → `yunshu_read_file` for the original text → `yunshu_ai_summary` / `yunshu_ai_ask` for local extractive summaries and Q&A (no external model).
+6. **Admin queries**: `yunshu_admin_stats` / `yunshu_admin_users` / `yunshu_admin_audit` (admin token required); prefer read-only queries and avoid changing system settings.
+7. **External tool hub**: configure servers and allowlists in **MCP Access → External tools**, then have the agent call `yunshu_list_external_tools` for `server_id` / tool names and `yunshu_call_external_tool`.
 
 ## 8. Permissions and least privilege
 
@@ -215,4 +223,4 @@ Rules:
 - [ ] Confirm tokens do not appear in client screenshots, repositories, logs, or share links; revoke unused tokens.
 - [ ] If using external MCP tools, confirm server status is **Connected** and allowlists follow least privilege.
 
-For protocol details, full parameters for all 33 tools, and external MCP management APIs, see the [MCP Support Guide](MCP.md).
+For protocol details, full parameters for all 34 tools, and external MCP management APIs, see the [MCP Support Guide](MCP.md).

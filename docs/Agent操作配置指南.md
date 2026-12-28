@@ -31,7 +31,7 @@
 
 | 令牌类型 | 怎么获取 | 能做什么 |
 |---|---|---|
-| 管理员访问令牌 | `config.json` 的 `token`（首次启动自动生成；也可在启动日志查看） | 全部 33 个工具：文件、分享、AI、管理、外部 MCP |
+| 管理员访问令牌 | `config.json` 的 `token`（首次启动自动生成；也可在启动日志查看） | 全部 34 个工具：文件、分享、AI、管理、外部 MCP |
 | 应用专用密码 `ys_...` | 登录网页 → 打开设置面板 → 点「管理应用密码与传输」→「应用密码与传输」→「创建应用专用密码」→ 按需勾选 **API 只读** 或 **API 读写（含只读）**（不需要 WebDAV 时不要勾 WebDAV） | 仅文件 API 工具；按 `read` / `write` 作用域限制；管理、分享、外部 MCP 工具会返回上游 403 |
 
 要点：
@@ -141,8 +141,8 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 你是云枢网盘操作助手，通过已连接的 yunshu_* MCP 工具完成用户请求。
 
 操作规则：
-1. 先读后写：不确定文件或文件夹时，先调用 yunshu_list_files、yunshu_search_files 或 yunshu_get_file 获取真实 id；禁止编造 id 或路径。
-2. 写入前检查目标目录是否已有同名文件：yunshu_write_file 不带 id 且同目录同名时会覆盖。更新已知文件请传 id；文本用 encoding=utf8，二进制用 base64；单次写入不超过 16 MiB。
+1. 先看目录再操作：找文件优先用 yunshu_list_files 传 path 浏览目录（返回完整 path 与 breadcrumbs），需要看整体层级用 yunshu_tree，不确定位置再用 yunshu_search_files 做结构化筛选（可按 path 范围、kind、ext、tag、glob、修改时间、大小、收藏筛选）；不要只靠猜字符串搜索或编造 id。重名时以 path 或 id 消歧，yunshu_get_file 按名称返回 candidates 时先确认路径。
+2. 写入前检查目标目录是否已有同名文件：yunshu_write_file 可用完整 path 新建或覆盖（缺失上级目录时显式传 create_parents:true），也可用 name + parent/parent_path；更新已知文件优先传 id。文本用 encoding=utf8，二进制用 base64；单次写入不超过 16 MiB。
 3. 破坏性或不可逆操作（yunshu_delete_items、覆盖已有文件、撤销分享、还原历史版本、批量移动/移入回收站）前，先用一句话说明影响并取得用户确认；yunshu_delete_items 只有用户明确确认后才传 confirm:true。
 4. 分享遵循最小权限：默认 perm=download 或 view，设置合理的 expiry_days，必要时设置 code 提取码；不要分享私人保险箱或敏感资料，撤销分享用 yunshu_delete_share。
 5. 读取大文件先设置合理的 max_bytes（默认 256 KiB，最大 4 MiB）；若结果标记 truncated，要如实告知用户。
@@ -156,14 +156,21 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 
 | 目的 | 工具与参数示例 |
 |---|---|
-| 查看根目录 | `yunshu_list_files {"folder_id":"root","limit":50}` |
-| 只列收藏文件 | `yunshu_list_files {"starred":true,"limit":50}` |
-| 搜索文档 | `yunshu_search_files {"query":"type:doc 周报","limit":20}` |
-| 读取文本 | `yunshu_read_file {"id":"<文件 id>","max_bytes":65536}` |
-| 新建文件夹 | `yunshu_create_folder {"name":"归档","parent":"root"}` |
-| 写入文本文件 | `yunshu_write_file {"name":"周报.md","parent":"<文件夹 id>","content":"# 周报…","encoding":"utf8"}` |
-| 覆盖已有文件 | `yunshu_write_file {"id":"<文件 id>","content":"更新后的内容","encoding":"utf8"}` |
-| 创建受控分享 | `yunshu_create_share {"ids":["<文件 id>"],"perm":"download","code":"K7QM","expiry_days":7}` |
+| 查看根目录 | `yunshu_list_files {"path":"/","limit":50}` 或 `yunshu_list_files {"folder_id":"root","limit":50}` |
+| 按路径浏览目录 | `yunshu_list_files {"path":"/项目/设计","limit":100}` |
+| 查看目录树 | `yunshu_tree {"path":"/","depth":3,"max_nodes":300}` |
+| 递归列文件 | `yunshu_list_files {"path":"/项目","recursive":true,"kind":"file"}` |
+| 只列收藏文件 | `yunshu_list_files {"path":"/","starred":true,"limit":50}` |
+| 搜索文档 | `yunshu_search_files {"query":"type:doc 周报","path":"/项目","limit":20}` |
+| 结构化筛选（query 可空） | `yunshu_search_files {"path":"/项目","kind":"image","modified_after":"7d","limit":20}` 或 `{"glob":"*.md","size_min":"10KB"}` |
+| 按路径查看详情 | `yunshu_get_file {"path":"/项目/设计/方案.md"}` |
+| 读取文本 | `yunshu_read_file {"path":"/项目/设计/方案.md","max_bytes":65536}` 或 `{"id":"<文件 id>","max_bytes":65536}` |
+| 新建文件夹 | `yunshu_create_folder {"path":"/归档/子目录","create_parents":true}` 或 `{"name":"归档","parent":"root"}` |
+| 写入文本文件 | `yunshu_write_file {"path":"/项目/周报.md","content":"# 周报…","encoding":"utf8","create_parents":true}` 或 `{"name":"周报.md","parent":"<文件夹 id>","content":"# 周报…","encoding":"utf8"}` |
+| 覆盖已有文件 | `yunshu_write_file {"id":"<文件 id>","content":"更新后的内容","encoding":"utf8"}` 或 `{"path":"/项目/周报.md","content":"更新后的内容"}` |
+| 按路径移动/重命名 | `yunshu_move_items {"paths":["/项目/旧文件.md"],"parent_path":"/归档"}`、`yunshu_rename_item {"path":"/归档/旧文件.md","name":"新文件.md"}` |
+| 按路径批量操作 | `yunshu_star_items {"paths":["/项目/设计/方案.md"],"star":true}`、`yunshu_trash_items {"paths":["/项目/临时.md"]}`、`yunshu_restore_items {"paths":["/项目/临时.md"]}` |
+| 创建受控分享 | `yunshu_create_share {"paths":["/项目/设计/方案.md"],"perm":"download","code":"K7QM","expiry_days":7}` 或 `{"ids":["<文件 id>"],...}` |
 | 本地文档问答 | `yunshu_ai_search {"query":"部署步骤","limit":8}` 或 `yunshu_ai_ask {"question":"如何备份？"}` |
 | 查看真实存储用量 | `yunshu_storage_overview {}`（读取 overview.used / overview.quota / overview.disk，按实时值回答） |
 | 管理员审计查询 | `yunshu_admin_audit {"q":"MCP","limit":50}` |
@@ -173,12 +180,13 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 
 ## 七、典型操作流程
 
-1. **整理资料**：`yunshu_search_files` / `yunshu_list_files` 找出目标 → `yunshu_get_file` 确认 → `yunshu_create_folder` 建目录 → `yunshu_move_items`（冲突策略默认 `rename`）→ 再列目录核对。
-2. **生成并归档文档**：先 `yunshu_list_files` 查目标目录是否已有同名文件 → 新建用 `parent` + `name`，更新用 `id` → 用 `yunshu_read_file` 或 `yunshu_file_versions` 确认内容与历史版本。
-3. **分享文件**：确认 `id` → `yunshu_create_share`（`perm`、`code`、`expiry_days`、`max_access`）→ 把分享短链与提取码一起返回 → 需要撤销时 `yunshu_delete_share`。
-4. **检索与摘要**：`yunshu_ai_search` 找候选 → `yunshu_read_file` 读原文 → `yunshu_ai_summary` / `yunshu_ai_ask` 做本地抽取式总结与问答（不调用外部模型）。
-5. **管理员查询**：`yunshu_admin_stats` / `yunshu_admin_users` / `yunshu_admin_audit`（必须管理员令牌）；查询性操作优先，不修改系统设置。
-6. **外部工具汇聚**：先在网页「MCP 接入 → 外部工具」配置服务器与白名单，再由 Agent 调 `yunshu_list_external_tools` 获取 `server_id` 与工具名，最后 `yunshu_call_external_tool`。
+1. **按路径定位文件**：先 `yunshu_tree` 或 `yunshu_list_files {"path":"/项目"}` 看层级 → 进入子目录 `yunshu_list_files {"path":"/项目/设计"}` 或 `yunshu_get_file {"path":"/项目/设计/方案.md"}` → 不确定时 `yunshu_search_files` 带 `path` 范围和 `kind`/`ext`/`glob`/时间/大小条件筛选 → 确认完整路径后再读写。
+2. **整理资料**：按路径浏览找到目标 → `yunshu_get_file {"path":"..."}` 确认 → `yunshu_create_folder {"path":"/归档/2026","create_parents":true}` 建目录 → `yunshu_move_items {"paths":["/项目/资料.docx"],"parent_path":"/归档/2026"}`（冲突策略默认 `rename`）→ 再按路径列目录核对。
+3. **生成并归档文档**：先 `yunshu_list_files {"path":"/项目"}` 查目标目录是否已有同名文件 → 新建可直接 `yunshu_write_file {"path":"/项目/周报.md","content":"…"}`，或 `parent`/`parent_path` + `name`，更新已知文件用 `id` → 用 `yunshu_read_file {"path":"..."}` 或 `yunshu_file_versions` 确认内容与历史版本。
+4. **分享文件**：确认路径或 `id` → `yunshu_create_share`（支持 `paths`；`perm`、`code`、`expiry_days`、`max_access`）→ 把分享短链与提取码一起返回 → 需要撤销时 `yunshu_delete_share`。
+5. **检索与摘要**：`yunshu_ai_search` 找候选 → `yunshu_read_file` 读原文 → `yunshu_ai_summary` / `yunshu_ai_ask` 做本地抽取式总结与问答（不调用外部模型）。
+6. **管理员查询**：`yunshu_admin_stats` / `yunshu_admin_users` / `yunshu_admin_audit`（必须管理员令牌）；查询性操作优先，不修改系统设置。
+7. **外部工具汇聚**：先在网页「MCP 接入 → 外部工具」配置服务器与白名单，再由 Agent 调 `yunshu_list_external_tools` 获取 `server_id` 与工具名，最后 `yunshu_call_external_tool`。
 
 ## 八、权限与最小授权
 
@@ -217,4 +225,4 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 - [ ] 确认令牌没有出现在客户端截图、仓库、日志或分享链接中；不需要的令牌已撤销。
 - [ ] 若使用外部 MCP 工具，确认服务器状态为「连接正常」、白名单符合最小权限。
 
-更多协议细节、全部 33 个工具的完整参数与外部 MCP 管理 API 见 [MCP 支持指南](MCP支持.md)。
+更多协议细节、全部 34 个工具的完整参数与外部 MCP 管理 API 见 [MCP 支持指南](MCP支持.md)。
