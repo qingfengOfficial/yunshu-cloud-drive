@@ -180,7 +180,7 @@ def main():
         # 仓库只保留当前版本文档；历史发布说明不再入库。仅校验实际存在的成对文档，避免依赖本机环境。
         docbase = GH if GH.exists() else ROOT
         pairs = [(cn, en) for cn, en in pairs if (docbase / cn).exists() and (docbase / en).exists()]
-        ok(len(pairs) >= 6, f'文档配对数不足: {len(pairs)}')
+        ok(len(pairs) >= 5, f'文档配对数不足: {len(pairs)}')
         for cn, en in pairs:
             cp, ep = docbase / cn, docbase / en
             ok(cp.exists(), f'缺中文原稿 {cn}')

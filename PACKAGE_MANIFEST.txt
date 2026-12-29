@@ -6,7 +6,6 @@ d8c589a936ada46b08c69c986351d3c51544291fec94381b86f633d1b8d0e4ac       612  .git
 81d50fedb6839ad0d5ddc0fb597c4bc4f88dbba2be164fb2c7a606fcebf4cfd9      1551  .github/ISSUE_TEMPLATE/feature_request.yml
 4703421d6ffb5decbf23915eaaed0d006fc3c4d9265f87de8bed26293aca20e4      1087  .github/pull_request_template.md
 726b5a3ff294f07ec760a7aa58e8ce2b17e14149ca08fdc7e179c966a1e5cc0d      3487  .github/workflows/ci.yml
-890c07139efa391ff8f7ac8fc270276bd7eab8660437bebd33ee36a2527a22d0       702  .github/workflows/release-v1.yml
 570175f281427247194f7f4dfaea9da576fa9cd8bed94bd339ec2257ddc2444f       228  .gitignore
 72dc6f86dcb3ad006378cb953606ee2faa8fb52b02b9076b4593dd397bafde86      3638  CHANGELOG.en.md
 7c85580aaa8540f7f801c50aee33e03b4a4356371c199465d8082ca14ec84958      3149  CHANGELOG.md
@@ -153,7 +152,7 @@ efa9dc7d3ab72da192e084dc4589f5fe4e5b5cc4543792e5cbb91fa475073624     25200  test
 a425da8cd4351aaaebbc5014306d403d7a4f9f82f89bf2fb89ae770ee4687e52     32692  tests/e56-landing-check.py
 1bc920e52f63b92216062e09beb8eacab53318f15e34f93788c0fe16441d068a     25454  tests/e57-account-motion-check.py
 b5a58e11d66c904a1d04f8d1ce10617e6ba2b78ee7f811e96cd46a410772c8a2     18702  tests/e57-landing-motion-check.py
-72e4d965c2500c04b795418b018c6c8318cf83af612ca89c283d1cc2cfc69f07     26949  tests/e60-i18n-check.py
+57477bca8e50e2bc48afaa7b0c6b3427d5df763596d9771ac7f41f4abe133841     26949  tests/e60-i18n-check.py
 16fe3bcd682e16d21de6ea1222a5c63a1a2b953b3c2244a7e6ec6272b9d639f9     38763  tests/e61-upgrades-check.py
 59c92a3bbca93826234eb2af6e931b9b09549ae975056cf5a7019470d6dd8ab8     57369  tests/e62-all-upgrades-check.py
 f353251b89ec9caecb8f32b2d07f6a19da241cd4ba7ef3c8f700aff390aec554     41194  tests/e63-account-center-check.py
