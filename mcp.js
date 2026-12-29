@@ -9,7 +9,7 @@ const crypto = require('crypto');
 
 const SERVER_NAME = 'yunshu-drive';
 const SERVER_TITLE = '云枢网盘 Yunshu Drive';
-const SERVER_VERSION = process.env.YUNSHU_MCP_VERSION || '2.2.0';
+const SERVER_VERSION = process.env.YUNSHU_MCP_VERSION || '2.3.0';
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const DEFAULT_PROTOCOL = PROTOCOL_VERSIONS[0];
 const MAX_TEXT_RESULT = 48000;
@@ -1464,10 +1464,22 @@ async function handleHttpRequest(req, res, { api, ownerId, principal }) {
     res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end();
   }
-  const bodyObj = Buffer.from(JSON.stringify(out), 'utf8');
-  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': bodyObj.length };
+  // 兼容只接受 SSE 的 MCP 客户端（Accept: text/event-stream 且未同时声明 application/json / */*）
+  const accept = String(req.headers.accept || '');
+  const wantsSse = /text\/event-stream/i.test(accept) && !/application\/json|\*\/\*/i.test(accept);
   const list = Array.isArray(payload) ? payload : [payload];
+  const headers = { 'Cache-Control': 'no-store', 'Vary': 'Accept' };
   if (list.some(m => m && m.method === 'initialize')) headers['Mcp-Session-Id'] = crypto.randomBytes(12).toString('hex');
+  if (wantsSse){
+    const bodyObj = Buffer.from('event: message\ndata: ' + JSON.stringify(out) + '\n\n', 'utf8');
+    headers['Content-Type'] = 'text/event-stream; charset=utf-8';
+    headers['Content-Length'] = bodyObj.length;
+    res.writeHead(200, headers);
+    return res.end(bodyObj);
+  }
+  const bodyObj = Buffer.from(JSON.stringify(out), 'utf8');
+  headers['Content-Type'] = 'application/json; charset=utf-8';
+  headers['Content-Length'] = bodyObj.length;
   res.writeHead(200, headers);
   res.end(bodyObj);
 }

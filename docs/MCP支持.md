@@ -1,6 +1,6 @@
 # 云枢网盘 MCP 支持指南
 
-> 适用版本：v2.2.0 主题工坊版。MCP（模型上下文协议）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。想让 AI Agent 按步骤接入并开始操作文件，请同时阅读 [Agent 操作配置指南](Agent操作配置指南.md)。
+> 适用版本：v2.3.0 触感版。MCP（模型上下文协议）让外部 AI 客户端读写云枢文件，也能让云枢接入外部 MCP 工具、资源与提示词。实现位于根目录 `mcp.js` 与 `mcp-client.js`，**零新增依赖**，只需要 Node.js ≥ 18。想让 AI Agent 按步骤接入并开始操作文件，请同时阅读 [Agent 操作配置指南](Agent操作配置指南.md)。
 
 ## 一、两种方向
 
@@ -14,7 +14,7 @@
 ## 二、使用前检查
 
 1. 服务地址：本地默认 `http://127.0.0.1:8088`，公网使用你的 HTTPS 域名（例如 `https://drive.example.com`）。
-2. 访问令牌：`config.json` 中的 `token`（管理员总令牌，可调用全部工具），或在「设置 → 传输与互联 → 管理应用密码与传输」创建的应用专用密码 `ys_...`（仅文件 API，按 `read` / `write` 作用域受限，明文只显示一次）。
+2. 访问令牌：`config.json` 中的 `token`（管理员总令牌，可调用全部工具），或在「设置 → 传输与互联 → 管理应用密码与传输」创建的应用专用密码 `ys_...`（覆盖文件、分享、AI 检索与存储概览工具，按 `read` / `write` 作用域受限，明文只显示一次）。
 3. 基础连通性：
 
 ```bash
@@ -32,11 +32,11 @@ curl -s -H "Authorization: Bearer <访问令牌>" http://127.0.0.1:8088/mcp/info
 端点：`https://你的云枢域名/mcp`（本地 `http://127.0.0.1:8088/mcp`）。
 
 - 协议：JSON-RPC 2.0，支持 `initialize`、`notifications/initialized`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/templates/list`、`resources/read`、`prompts/list`、`prompts/get`、`completion/complete`、`logging/setLevel`。
-- 鉴权：请求头 `Authorization: Bearer <访问令牌>`。**只支持填一个地址的 AI 客户端**可直接使用带令牌的直连地址 `https://你的云枢域名/mcp?token=<访问令牌>`（`POST` 同样有效，也接受 `?key=<访问令牌>`）；在网盘「MCP 接入」面板登录管理员账号后点击「复制直连地址（含令牌）」即可一键生成，无需手工拼接。也支持应用专用密码（仅文件 API，受其 `read` / `write` 作用域限制）和同源登录会话（Cookie 写操作需同源 `Origin` / `Referer` 校验，防 CSRF）。
-- URL 令牌会把令牌带入地址栏、代理或客户端日志；请只在 HTTPS 或可信内网使用，优先给只读/文件类用途创建受作用域限制的应用专用密码，泄露后立即在「应用密码」中撤销。`/mcp` 未带令牌时返回 `401` 并附带 `?token=` 使用提示；同一来源的失败尝试上限放宽到 120 次/分钟，避免 AI 客户端自动重试被过早限流。
+- 鉴权：请求头 `Authorization: Bearer <访问令牌>`（`Bearer` 大小写不敏感、容忍多余空格）；也接受 `X-API-Key: <访问令牌>`、`X-Yunshu-Token: <访问令牌>` 或裸令牌 `Authorization: <访问令牌>`。**只支持填一个地址的 AI 客户端**可直接使用带令牌的直连地址 `https://你的云枢域名/mcp?token=<访问令牌>`（`POST` 同样有效，也接受 `?key=<访问令牌>`）；在网盘「MCP 接入」面板登录管理员账号后点击「复制直连地址（含令牌）」即可一键生成，无需手工拼接。也支持应用专用密码（覆盖文件、分享、AI 检索与存储概览工具，受其 `read` / `write` 作用域限制；管理后台、外部 MCP 与令牌管理仍需管理员令牌/会话）和同源登录会话（Cookie 写操作需同源 `Origin` / `Referer` 校验，防 CSRF）。
+- URL 令牌会把令牌带入地址栏、代理或客户端日志；请只在 HTTPS 或可信内网使用，优先给只读/文件类用途创建受作用域限制的应用专用密码，泄露后立即在「应用密码」中撤销。`/mcp` 未认证时返回 `401` 并附带兼容鉴权方式提示；未认证 `/mcp` 使用独立限流桶，同一来源上限放宽到 600 次/分钟，且不会消耗登录/WebDAV 的失败额度（其它接口仍为 8 次/分钟）。
 - 协议版本协商：支持 `2025-06-18`、`2025-03-26`、`2024-11-05`；未指定或不在列表内时回退到 `2025-06-18`。
-- 请求格式：`POST /mcp`，`Content-Type: application/json`，`Accept: application/json, text/event-stream`；单次请求体上限 24 MiB。
-- `initialize` 响应会带 `Mcp-Session-Id`，客户端可在后续请求原样回传；通知消息返回 `202`；`GET /mcp` 返回 `405`（不提供独立 SSE 推送流），`DELETE /mcp` 返回 `204`。
+- 请求格式：`POST /mcp`，推荐 `Content-Type: application/json`（缺失或 `text/plain` 也按 JSON 解析，不再返回 415），`Accept: application/json, text/event-stream`；若客户端只声明 `Accept: text/event-stream`，服务端会返回 `text/event-stream` 响应（`event: message` + `data: <JSON-RPC 结果>`）；同时声明 JSON 时仍返回 JSON。单次请求体上限 24 MiB。
+- `initialize` 响应会带 `Mcp-Session-Id`，客户端可在后续请求原样回传；通知消息返回 `202`；`GET /mcp` 返回 `405`（不提供独立长连接 SSE 推送流；单次 POST 的 SSE 响应见上），`DELETE /mcp` 返回 `204`。
 
 最小连通性验证（列出工具）：
 
@@ -150,7 +150,7 @@ node mcp.js --config /path/to/config.json
 | 调用身份 | 可做的事 |
 |---|---|
 | 管理员访问令牌（`config.json` 的 `token`）或管理员登录会话 | 全部工具（文件、分享、AI、管理、外部 MCP） |
-| 应用专用密码（`ys_...`） | 通过 `/mcp` 调用文件 API 相关工具；管理 / 分享 / 外部 MCP 工具会收到上游 403；只读作用域不能写入 |
+| 应用专用密码（`ys_...`） | 文件、分享、AI 检索与问答、存储概览工具可用；管理工具、外部 MCP 工具与令牌管理仍返回上游 403；只读作用域不能写入或创建分享 |
 | 普通成员 / 只读成员会话 | 可以调用读取工具；写工具由原有角色权限拒绝（`viewer` 只读） |
 | 未登录 | `401 unauthorized` |
 
@@ -250,7 +250,7 @@ node mcp.js --config /path/to/config.json
 - **调用预设保存失败**：检查名称是否为空 / 超过 60 字符 / 与已有预设同名（不区分大小写）、参数是否为合法 JSON 对象且不超过 64 KiB、工具是否在「允许调用的工具」白名单内、该服务器预设是否已达 30 个上限；错误会内联显示在保存框下方。
 - **调用预设会保存 / 导出到哪里**：预设保存在 `data/db.json` 对应服务器记录的 `toolPresets` 中（参数可能含令牌 / 路径等敏感值，请保护备份）；「导出配置」只导出 `mcpServers` 连接配置，不含预设，导入新服务器也不会带入预设。删除服务器会一并移除其预设。
 - **调用按钮没有反应并出现参数校验提示**：面板会在本地先按工具的 `inputSchema` 校验必填、类型、枚举与范围 / 长度，请按提示修正；「填入模板」可以恢复由 Schema 生成的示例。校验仅在前端辅助，不会改变服务端转发给外部 MCP 的参数。
-- **管理工具调用返回 403**：使用了应用专用密码或普通成员会话；改用管理员访问令牌或管理员会话。
+- **管理 / 外部 MCP 工具调用返回 403**：应用专用密码可覆盖文件、分享、AI 检索与存储概览，但管理后台、外部 MCP 与令牌管理只允许管理员访问令牌或管理员会话。
 - **写入超限**：单次写入 ≤ 16 MiB；大文件使用网页 / REST 分片上传。
 
 ## 六、自测
@@ -261,6 +261,8 @@ MCP 相关的项目自测脚本位于 `tests/`，覆盖协议握手与工具读�
 node --check server.js && node --check mcp.js && node --check mcp-client.js
 python3 tests/e130-mcp-check.py
 python3 tests/e130-mcp-ui-check.py
+python3 tests/mcp-url-token-check.py
+python3 tests/mcp-relax-check.py
 ```
 
 - 以上均为**项目自测**，不是第三方安全审计或生产认证；外部 MCP 服务器的兼容性取决于对方实现（仅覆盖 Streamable HTTP 与按行 JSON-RPC 的 stdio）。

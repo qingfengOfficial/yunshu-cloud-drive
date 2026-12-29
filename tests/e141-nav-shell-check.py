@@ -106,7 +106,7 @@ def main():
                 nospace = css.replace(' ', '')
                 e80.ok('transition:all' not in nospace and 'will-change' not in css, 'E141 css has no transition:all / will-change')
                 e80.ok('@keyframes' not in css, 'E141 css uses transitions only (no keyframes)')
-                for tok in ['ui-moments', 'MochiSidebar', 'MochiTabBar', 'MochiSearchBar', 'MochiTitleBar', '--e141-tonal', '--e141-selected', 'grid-template-areas', '"menu crumbs nf nd up avatar"', '"search search lang notif theme picker"', 'min-height: 44px', 'border-radius: 999px', 'width: 48px; height: 28px', 'border-radius: 24px', 'inset: 8px auto 8px 8px', '@media (max-width: 940px)', '@media (max-width: 760px)', '@media (max-width: 350px)', 'prefers-reduced-motion', ':root[data-anim="off"]', '.nav-item.is-active::before{ content: none; }', '.tabbar button::before', '.storage']:
+                for tok in ['ui-moments', 'MochiSidebar', 'MochiTabBar', 'MochiSearchBar', 'MochiTitleBar', '--e141-tonal', '--e141-selected', 'grid-template-areas', '"menu crumbs nf nd up avatar"', '"search search search lang notif picker"', 'min-height: 44px', 'border-radius: 999px', 'width: 48px; height: 28px', 'border-radius: 24px', 'inset: 8px auto 8px 8px', '@media (max-width: 940px)', '@media (max-width: 760px)', '@media (max-width: 350px)', 'prefers-reduced-motion', ':root[data-anim="off"]', '.nav-item.is-active::before{ content: none; }', '.tabbar button::before', '.storage']:
                     e80.ok(tok in css, 'missing E141 css token: ' + tok)
                 e80.ok('.storage' in css and 'position: sticky' in css, 'storage card is sticky bottom')
                 e80.eq(html.count('<script'), 59, 'inline script count 59')
@@ -214,30 +214,31 @@ def main():
             def t_mobile_390():
                 S = page.evaluate(SHELL_JS)
                 e80.eq(S['docSW'], 390, 'mobile 390 no doc overflow')
-                e80.ok(S['topbar']['h'] <= 100, f"mobile 390 topbar compact ≤100px (got {S['topbar']['h']})")
-                e80.ok(S['topbar']['h'] < 110, 'mobile topbar shorter than E140 (110px)')
+                e80.ok(S['topbar']['h'] <= 114, f"mobile 390 topbar compact ≤114px (got {S['topbar']['h']})")
+                e80.ok(S['topbar']['h'] < 120, 'mobile topbar shorter than 120px')
                 e80.eq(S['topbar']['display'], 'grid', 'mobile topbar grid')
-                e80.eq(S['topbar']['rows'], '38px 38px', 'mobile topbar two 38px rows')
+                e80.eq(S['topbar']['rows'], '44px 44px', 'mobile topbar two 44px rows')
                 e80.eq(S['topbar']['sw'], S['topbar']['cw'], 'mobile topbar no h-overflow')
                 e80.ok(S['overlaps'] == [] and S['outOfBounds'] == [], f"mobile topbar no overlap/oob ({S['overlaps']}/{S['outOfBounds']})")
                 # 两行对齐
                 kids = {k['id']: k for k in S['kids']}
                 row1 = [kids[x] for x in ['menuBtn', 'crumbs', 'newFolderBtn', 'newDocBtn', 'uploadBtn', 'avatar'] if x in kids]
-                row2 = [kids[x] for x in ['search', 'langBtn', 'e66NotifBtn', 'themeBtn', 'themePickerBtn'] if x in kids]
-                e80.eq(len(row1), 6, 'row1 has 6 visible items')
-                e80.eq(len(row2), 5, 'row2 has 5 visible items')
+                row2 = [kids[x] for x in ['search', 'langBtn', 'e66NotifBtn', 'themePickerBtn'] if x in kids]
+                e80.ok(len(row1) == 6, 'row1 has 6 visible items')
+                e80.eq(len(row2), 4, 'row2 has 4 visible items (theme picker replaces legacy theme toggle)')
+                e80.ok(not S['btns']['themeBtn']['vis'], 'legacy themeBtn hidden on mobile (theme picker is primary)')
                 e80.ok(max(k['centerY'] for k in row1) - min(k['centerY'] for k in row1) <= 3, f"row1 vertically aligned ({[k['centerY'] for k in row1]})")
                 e80.ok(max(k['centerY'] for k in row2) - min(k['centerY'] for k in row2) <= 3, f"row2 vertically aligned ({[k['centerY'] for k in row2]})")
                 e80.ok(min(k['r']['y'] for k in row1) + row1[0]['r']['h'] < min(k['r']['y'] for k in row2), 'row2 sits below row1')
                 for x in ['newFolderBtn', 'newDocBtn', 'uploadBtn']:
                     b = S['btns'][x]
-                    e80.ok(b['vis'] and b['w'] >= 36 and b['h'] >= 36 and b['radius'] == '999px', f'mobile {x} ≥36px circle ({b["w"]}x{b["h"]})')
-                for x in ['langBtn', 'themeBtn', 'themePickerBtn', 'e66NotifBtn']:
+                    e80.ok(b['vis'] and b['w'] == 44 and b['h'] == 44 and b['radius'] == '999px', f'mobile {x} 44px circle ({b["w"]}x{b["h"]})')
+                for x in ['langBtn', 'themePickerBtn', 'e66NotifBtn']:
                     b = S['btns'][x]
-                    e80.ok(b['vis'] and b['w'] == 38 and b['h'] == 38 and b['radius'] == '999px', f'mobile {x} 38px circle ({b["w"]}x{b["h"]})')
+                    e80.ok(b['vis'] and b['w'] == 44 and b['h'] == 44 and b['radius'] == '999px', f'mobile {x} 44px circle ({b["w"]}x{b["h"]})')
                     e80.ok(0.03 < b['alpha'] < 0.12, f'mobile {x} tonal circle ({b["alpha"]})')
-                e80.eq(S['btns']['avatar']['w'], 36, 'mobile avatar 36px')
-                e80.ok(S['search']['r']['w'] >= 120 and S['search']['h'] == '38px' and S['search']['radius'] == '999px', f"mobile search pill ≥120px ({S['search']['r']['w']}x{S['search']['h']})")
+                e80.eq(S['btns']['avatar']['w'], 44, 'mobile avatar 44px')
+                e80.ok(S['search']['r']['w'] >= 120 and S['search']['h'] == '44px' and S['search']['radius'] == '999px', f"mobile search pill ≥120px ({S['search']['r']['w']}x{S['search']['h']})")
                 e80.eq(S['search']['inputBorder'], '0px', 'mobile search input borderless')
                 e80.ok(S['crumbs']['before'] == 'none', 'mobile eyebrow none')
                 e80.ok(S['crumbs']['cur']['sw'] <= S['crumbs']['cur']['cw'] + 1 and S['crumbs']['cur']['w'] >= 40, 'mobile title fully visible ≥40px')
@@ -245,7 +246,7 @@ def main():
                 ty = page.evaluate("() => Math.round(document.querySelector('#toolbar').getBoundingClientRect().top)")
                 e80.ok(ty >= S['topbar']['r']['bottom'] - 1, f'content starts below topbar ({ty} >= {S["topbar"]["r"]["bottom"]})')
                 page.screenshot(path=str(SHOTS / 'e141-mobile-390.png'))
-            check('手机 390：两行 38px 网格顶栏、总高 ≤100px、六项/五项逐行对齐、38px 圆钮全 tonal、搜索胶囊、无重叠溢出、标题完整', t_mobile_390)
+            check('手机 390：两行 44px 网格顶栏、总高 ≤114px、六项/四项逐行对齐、44px 圆钮、搜索胶囊、无重叠溢出、标题完整', t_mobile_390)
 
             # ── 6. 手机 390 英文：My files 不裁切 ──────────────────────
             def t_mobile_en():
@@ -270,16 +271,16 @@ def main():
                 def t_mobile_w(w=w):
                     S = page.evaluate(SHELL_JS)
                     e80.eq(S['docSW'], w, f'{w} no doc overflow')
-                    e80.ok(S['topbar']['h'] <= 100, f'{w} topbar ≤100px ({S["topbar"]["h"]})')
-                    e80.eq(S['topbar']['rows'], '38px 38px', f'{w} two 38px rows')
+                    e80.ok(S['topbar']['h'] <= 116, f'{w} topbar ≤116px ({S["topbar"]["h"]})')
+                    e80.eq(S['topbar']['rows'], '44px 44px', f'{w} two 44px rows')
                     e80.eq(S['topbar']['sw'], S['topbar']['cw'], f'{w} topbar fits')
                     e80.ok(S['overlaps'] == [] and S['outOfBounds'] == [], f"{w} no overlap/oob ({S['overlaps']}/{S['outOfBounds']})")
-                    e80.ok(S['btns']['newFolderBtn']['vis'] and S['btns']['newFolderBtn']['w'] == 38, f'{w} newFolderBtn visible 38px')
+                    e80.ok(S['btns']['newFolderBtn']['vis'] and S['btns']['newFolderBtn']['w'] == 44, f'{w} newFolderBtn visible 44px')
                     e80.ok(S['search']['r']['w'] >= 120, f'{w} search ≥120px ({S["search"]["r"]["w"]})')
                     e80.ok(S['crumbs']['cur']['sw'] <= S['crumbs']['cur']['cw'] + 1 and S['crumbs']['cur']['w'] >= 40, f'{w} title not clipped')
                     e80.ok(S['btns']['avatar']['r']['right'] <= w - 8, f'{w} avatar inside safe right')
                     if w == 320: page.screenshot(path=str(SHOTS / 'e141-mobile-320.png'))
-                check(f'手机 {w}：两行 38px 顶栏 ≤100px、新建/文档/上传/头像 38px 齐全、搜索 ≥120px、无重叠溢出', t_mobile_w)
+                check(f'手机 {w}：两行 44px 顶栏 ≤116px、新建/文档/上传/头像 44px 齐全、搜索 ≥120px、无重叠溢出', t_mobile_w)
                 ctx.close()
 
             # ── 8. 手机抽屉：悬浮圆角抽屉 + 胶囊导航 ───────────────────

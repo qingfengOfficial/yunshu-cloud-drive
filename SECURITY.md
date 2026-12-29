@@ -2,7 +2,7 @@
 
 ## 支持范围
 
-- **当前主线：** GitHub `main` 分支（当前 v2.2.0 主题工坊版），是唯一接受安全修复的源码版本。
+- **当前主线：** GitHub `main` 分支（当前 v2.3.0 触感版），是唯一接受安全修复的源码版本。
 - **发布包：** 最新 GitHub Release 与 `main` 同步；旧版本请先升级到最新版本再复测问题。
 - **部署形态：** 单机自托管（Node.js ≥ 18、JSON/磁盘数据目录）；不包含集群/多租户高可用方案。
 
@@ -24,6 +24,7 @@
 
 - 认证：管理员访问令牌、账户密码（scrypt 哈希）、会话语 Cookie、API/WebDAV 应用专用密码（只存哈希、可限作用域/过期/撤销）、Passkey（WebAuthn）、TOTP。
 - 防护：同源 CSRF 校验、登录/分享/WebDAV 失败限流、上传路径净化、WebDAV Destination 同源与 `/dav` 作用域限制、远程下载私网/环回/元数据地址拦截与重定向逐跳校验、请求阶段固定 DNS 解析结果（E98，关闭重绑定窗口）、配置 WebAuthn 来源白名单时只信白名单（E98）；TOTP 登录验证码防重放与已用时间步持久化、邮箱换绑/禁用 TOTP 密码复核限速、保险箱改主密码复用尝试限流、API 响应默认 `Cache-Control: no-store`、文件元数据同步不可改写隔离状态/服务端只读字段/已有内容文件大小、WebDAV 新建文件 ID 使用密码学随机数（E99）；写操作不再接受 URL `?token=`（仅只读方法允许查询串令牌，写操作需 Authorization/Basic 请求头）、隔离文件拒绝在线编辑/上传/dedup/complete/WebDAV 覆盖、公共投递版账户模块不再请求审批/回收站接口（E100）；整库导入导出补齐全部顶层业务元数据与保险箱密文（仅密文）、导入前校验保险箱结构与密文一一对应并支持失败回滚、修复客户端中途断开时审计回调读取空 `req.socket` 导致的进程崩溃，以及邮箱型成员账户备份校验（E103）；后台整库导入增加浏览器端不可撤销二次确认、取消不发请求，并端到端验证恢复后 API 令牌作用域、DAV、TOTP 恢复码与成员/只读令牌导出导入 403（E104）；整库导入按 `hashIndex` 校验暂存 blob 的 SHA-256，拒绝同大小篡改与伪造索引的备份，伪造跨空间前缀哈希条目被丢弃（E105）；导出备份新增 `backup-manifest.json` 记录每个归档文件大小与 SHA-256，导入校验清单并拒绝缺失/多余/大小或哈希不一致（旧备份无清单保持兼容；清单用于完整性检查，不是数字签名）（E106）。
+- **MCP 接入兼容与放宽边界（2026-12-30）**：`/mcp` 与其它 API 支持 `Authorization: Bearer`（大小写不敏感、多空格容忍）、裸令牌 `Authorization`、`X-API-Key`、`X-Yunshu-Token` 与只读方法 `?token=`；`POST /mcp` 缺失或 `text/plain` 的 `Content-Type` 仍按 JSON 解析，仅声明 `Accept: text/event-stream` 时返回单次 SSE 事件；未认证 `/mcp` 使用独立限流桶 600 次/分钟，不占用登录 / WebDAV 的 8 次/分钟失败额度。应用专用密码作用域覆盖文件、分享、AI 检索 / 问答与存储概览，只读作用域允许 `POST /ai/search`、`POST /ai/ask` 但不能写入或创建分享；管理后台、外部 MCP 工具、令牌管理与整库导入导出仍仅管理员令牌 / 会话可用。上述均为可用性放宽，不改变 `tests/e100-security-check.py` 等既有隔离与越权边界。
 - **不是安全保证：** 仓库内 `tests/` 与 GitHub Actions 只是项目自测（含 `tests/e98-security-check.py`、`tests/e99-security-check.py`、`tests/e100-security-check.py`、`tests/e101-real-data-audit.py`、`tests/e102-all-panels-check.py`、`tests/e103-backup-restore-concurrency-check.py`），**不是第三方审计、渗透测试报告或生产级安全认证**。
 - 部署方责任：公网部署必须置于 HTTPS 反向代理之后；关闭 `injectToken`（公开部署）；妥善保护 `config.json` 与 `data/`；为账号启用强密码/2FA/Passkey；按需设置 `origin`、`trustedOrigins`（反向代理改写 Host 时显式列出公网来源）、`webauthnRpId`、`webauthnOrigins`；定期备份并做恢复演练。
 - 不在范围内（仅举例）：反向代理/操作系统/Node.js 本身的漏洞、管理员将明文端口直接暴露公网、`injectToken: true` 导致令牌下发到页面的风险、第三方邮件/人机校验服务（Resend/Turnstile）的漏洞、社会工程、物理访问、未授权压力测试/拒绝服务、以及已明确标注为轻量/stub 实现的协同编辑（非 CRDT/OT）或未配置的第三方集成。

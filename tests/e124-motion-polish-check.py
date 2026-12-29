@@ -207,7 +207,7 @@ def main():
                 page.keyboard.press('Escape'); page.wait_for_function("() => document.getElementById('ctx').hidden", timeout=3000)
 
                 # 双击进入文件夹：方向类 + View Transition 动画；面包屑返回反向
-                folder = page.locator('#list .row.is-folder').first; fb = folder.bounding_box(); ok(fb, 'folder row exists')
+                folder = page.locator('#list .row.is-folder').first; folder.scroll_into_view_if_needed(); page.wait_for_timeout(180); fb = folder.bounding_box(); ok(fb, 'folder row exists')
                 page.mouse.dblclick(fb['x'] + 180, fb['y'] + fb['height']/2)
                 # 等 View Transition 伪元素动画真正启动（startViewTransition 的旧快照捕获在负载下可能 >30ms），再断言
                 page.wait_for_function("() => (document.getAnimations ? document.getAnimations() : []).some(a => (a.animationName || '') === 'e124VtInFwd')", timeout=2500)
@@ -294,7 +294,7 @@ def main():
                 eq(page.evaluate("() => getComputedStyle(document.getElementById('newFolderBtn')).scale"), '1', 'reduced press no scale')
                 eq(page.evaluate("() => getComputedStyle(document.getElementById('newFolderBtn')).transform"), 'none', 'reduced hover no lift')
                 page.mouse.move(5, 5); page.mouse.up()
-                folder = page.locator('#list .row.is-folder').first; fb = folder.bounding_box(); ok(fb, 'reduced folder')
+                folder = page.locator('#list .row.is-folder').first; folder.scroll_into_view_if_needed(); page.wait_for_timeout(180); fb = folder.bounding_box(); ok(fb, 'reduced folder')
                 page.mouse.dblclick(fb['x']+160, fb['y']+fb['height']/2); page.wait_for_timeout(40)
                 eq(page.evaluate("() => window.__E124.state().navDir"), '', 'reduced no nav direction class')
                 page.wait_for_function("() => document.querySelectorAll('#list .row').length === 1", timeout=8000)

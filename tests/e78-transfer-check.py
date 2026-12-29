@@ -180,9 +180,11 @@ def main():
             # 只读令牌：POST 被 403
             st, j, _ = japi(srv, 'POST', '/files', {'id':'fdeadbeef01','name':'x.txt','kind':'text','size':0,'parent':'root'}, tok=secret)
             eq(st, 403, 'read token cannot write'); eq(j.get('code'), 'TOKEN_SCOPE_READ_ONLY', 'read code')
-            # 管理端点与令牌管理端点一律禁止
-            for path in ('/admin/stats', '/tokens', '/shares', '/activity'):
+            # 管理端点与令牌管理端点一律禁止；分享列表、存储概览对只读令牌开放（AI 检索/问答 POST 同属只读计算）
+            for path in ('/admin/stats', '/tokens', '/export', '/activity', '/mcp-servers'):
                 st, j, _ = japi(srv, 'GET', path, tok=secret); eq(st, 403, f'token blocked {path}'); eq(j.get('code'), 'TOKEN_SCOPE_FORBIDDEN', f'forbidden code {path}')
+            for path in ('/shares', '/storage/overview'):
+                st, j, _ = japi(srv, 'GET', path, tok=secret); eq(st, 200, f'read token allowed {path}: {st} {j}')
             # 写令牌：可创建、上传、读取、修改、删除
             wsecret, wrec = create_token(srv, 'api 读写', ['write'], 0, cookie=admin_cookie); STATE['write_tok'] = wsecret
             content = b'hello from E78 API token\n'

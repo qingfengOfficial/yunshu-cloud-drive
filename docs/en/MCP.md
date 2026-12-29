@@ -1,6 +1,6 @@
 # Yunshu Drive MCP Support
 
-> Applies to v2.2.0 Theme Studio Edition. MCP (Model Context Protocol) lets external AI clients read and write Yunshu files, and lets Yunshu consume external MCP tools, resources, and prompts. The implementation lives in `mcp.js` and `mcp-client.js` with **zero new dependencies** — only Node.js ≥ 18 is required. For a step-by-step client setup walkthrough, see the [Agent Operations & Setup Guide](Agent-Setup.md).
+> Applies to v2.3.0 Tactile Edition. MCP (Model Context Protocol) lets external AI clients read and write Yunshu files, and lets Yunshu consume external MCP tools, resources, and prompts. The implementation lives in `mcp.js` and `mcp-client.js` with **zero new dependencies** — only Node.js ≥ 18 is required. For a step-by-step client setup walkthrough, see the [Agent Operations & Setup Guide](Agent-Setup.md).
 
 ## Two directions
 
@@ -14,7 +14,7 @@
 ## Before you start
 
 1. Service URL: local default `http://127.0.0.1:8088`; use your HTTPS domain in production (for example `https://drive.example.com`).
-2. Credentials: the `token` in `config.json` (admin master token, all tools), or an app-specific password `ys_...` created under **Settings → Transfer & connectivity → Manage app passwords & transfer → App passwords & transfer** (file APIs only, limited by `read` / `write` scopes, shown once).
+2. Credentials: the `token` in `config.json` (admin master token, all tools), or an app-specific password `ys_...` created under **Settings → Transfer & connectivity → Manage app passwords & transfer → App passwords & transfer** (covers files, sharing, AI search and storage overview tools; limited by `read` / `write` scopes; shown once).
 3. Basic connectivity check:
 
 ```bash
@@ -32,11 +32,11 @@ curl -s -H "Authorization: Bearer <ACCESS_TOKEN>" http://127.0.0.1:8088/mcp/info
 Endpoint: `https://your-host/mcp` (local `http://127.0.0.1:8088/mcp`).
 
 - Protocol: JSON-RPC 2.0. Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`, `completion/complete`, `logging/setLevel`.
-- Auth: `Authorization: Bearer <access token>`. **AI clients that accept only a single URL** can use `https://your-host/mcp?token=<access token>` (works for `POST`; `?key=<access token>` is also accepted). After signing in as an administrator, click **Copy direct URL (with token)** in the **MCP Access** panel to generate it automatically. App-specific passwords work for file APIs within their `read` / `write` scopes; same-origin login cookies work with Origin / Referer CSRF validation for writes.
-- A token in the URL can appear in browser history, proxy logs, or client logs; use it only over HTTPS or a trusted LAN, prefer a scoped app password for read/file-only use, and revoke it in **App passwords** if leaked. Unauthenticated `/mcp` requests return `401` with a `?token=` hint; the per-source failed-attempt limit is raised to 120/minute so AI clients that retry are not rate-limited too early.
+- Auth: `Authorization: Bearer <access token>` (`Bearer` is case-insensitive and extra spaces are tolerated). `X-API-Key: <access token>`, `X-Yunshu-Token: <access token>` or a bare `Authorization: <access token>` also work. **AI clients that accept only a single URL** can use `https://your-host/mcp?token=<access token>` (works for `POST`; `?key=<access token>` is also accepted). After signing in as an administrator, click **Copy direct URL (with token)** in the **MCP Access** panel to generate it automatically. App-specific passwords cover files, sharing, AI search and storage overview tools within their `read` / `write` scopes (admin console, external MCP and token management still require the admin token or an admin session); same-origin login cookies work with Origin / Referer CSRF validation for writes.
+- A token in the URL can appear in browser history, proxy logs, or client logs; use it only over HTTPS or a trusted LAN, prefer a scoped app password for read/file-only use, and revoke it in **App passwords** if leaked. Unauthenticated `/mcp` requests return `401` with a hint listing the supported auth methods; unauthenticated `/mcp` has its own rate-limit bucket of 600 requests/minute per source and no longer consumes login/WebDAV failure quota (other endpoints remain at 8/minute).
 - Protocol version negotiation: `2025-06-18`, `2025-03-26`, `2024-11-05`; unknown or missing values fall back to `2025-06-18`.
-- Request format: `POST /mcp`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`; request body limit 24 MiB.
-- `initialize` responses include `Mcp-Session-Id`, which clients may send on later requests. Notifications return `202`; `GET /mcp` returns `405` (no standalone SSE stream); `DELETE /mcp` returns `204`.
+- Request format: `POST /mcp`; `Content-Type: application/json` is recommended (missing or `text/plain` is also parsed as JSON instead of returning 415), `Accept: application/json, text/event-stream`. If a client declares only `Accept: text/event-stream`, the server replies with `text/event-stream` (`event: message` + `data: <JSON-RPC result>`); when JSON is also accepted, the reply stays JSON. Request body limit is 24 MiB.
+- `initialize` responses include `Mcp-Session-Id`, which clients may send on later requests. Notifications return `202`; `GET /mcp` returns `405` (no standalone SSE stream; per-request SSE on POST is described above); `DELETE /mcp` returns `204`.
 
 Minimal connectivity check (list tools):
 
@@ -150,7 +150,7 @@ All tools carry MCP annotations (`readOnlyHint` / `destructiveHint` / `openWorld
 | Caller | Allowed |
 |---|---|
 | Admin access token (`token` in `config.json`) or admin session | All tools (files, shares, AI, admin, external MCP) |
-| App-specific password (`ys_...`) | File API tools over `/mcp`; admin/share/external MCP tools receive upstream 403; read-only scope cannot write |
+| App-specific password (`ys_...`) | File, sharing, AI search/ask and storage overview tools work; admin tools, external MCP tools and token management still receive upstream 403; read-only scope cannot write or create shares |
 | Regular / read-only member session | Read tools work; write tools follow existing role permissions (`viewer` is read-only) |
 | Unauthenticated | `401 unauthorized` |
 
@@ -250,7 +250,7 @@ Entry: **MCP Access** in the left sidebar → **External tools** (or **Connect e
 - **Preset save fails**: check name is non-empty, ≤ 60 chars, and unique (case-insensitive); args are a valid JSON object ≤ 64 KiB; tool is within allowed tools; fewer than 30 presets exist. Errors appear inline under the save field.
 - **Where are presets stored / exported**: in `data/db.json` under the server's `toolPresets` (arguments may contain secrets — protect backups). Export config only exports `mcpServers` connection settings, without presets; importing a new server brings no presets. Deleting a server removes its presets.
 - **Call button does nothing / parameter validation hint**: the panel validates required fields, types, enums, ranges/lengths from `inputSchema` locally; fix the hint or use **Fill template**. Validation is front-end assistance only and does not change what the server forwards.
-- **Admin tools return 403**: you are using an app-specific password or a non-admin session; switch to the admin access token or admin session.
+- **Admin or external MCP tools return 403**: app-specific passwords cover files, sharing, AI search and storage overview, but the admin console, external MCP and token management require the admin access token or an admin session.
 - **Write exceeds limit**: ≤ 16 MiB per call; use the web UI or chunked REST upload for larger files.
 
 ## Self-tests

@@ -39,7 +39,15 @@ def main():
     # 复用生产 db.json 的 206 条元数据 / 根目录 64 项做真实规模列表基准（不复制 711MB 内容块）
     tmp_data = srv.tmp / 'data'; tmp_data.mkdir(parents=True, exist_ok=True)
     prod_db = ROOT / 'data' / 'db.json'
+    use_prod = False
     if prod_db.exists() and not os.environ.get('E152_FORCE_SYNTH'):
+        try:
+            _items = json.loads(prod_db.read_text(encoding='utf-8')).get('items', {})
+            # 生产数据经文件夹归类后根目录可能不足 50 项；此时改用同规模合成元数据，保持基准自洽
+            use_prod = sum(1 for it in _items.values() if it.get('parent') == 'root') >= 50
+        except Exception:
+            use_prod = False
+    if use_prod:
         shutil.copyfile(prod_db, tmp_data / 'db.json')
     else:
         # CI 环境不带生产 db.json：合成同规模元数据（206 条 / 根目录 64 项）保证测试自洽
@@ -134,14 +142,14 @@ def main():
                 mp.wait_for_function("() => matchMedia('(max-width: 760px)').matches && document.getElementById('siteSwitchBtn') && getComputedStyle(document.getElementById('siteSwitchBtn')).display === 'none'", timeout=15000)
                 mp.wait_for_timeout(250)
                 msw = mp.locator('#siteSwitchBtn')
-                ok(msw.is_hidden(), '移动端顶栏不显示官网入口，保持两行网格顶栏 ≤100px')
+                ok(msw.is_hidden(), '移动端顶栏不显示官网入口，保持两行触控网格顶栏 ≤114px')
                 mp.locator('#menuBtn').tap()
                 mp.wait_for_timeout(450)
                 mlink = mp.locator('#e56SiteLink')
                 mlink.scroll_into_view_if_needed()
                 ok(mlink.is_visible() and mlink.get_attribute('href') == '/landing.html', '移动端侧栏抽屉内官网宣传页入口可见且指向 /landing.html')
                 tb = mp.locator('.topbar').bounding_box()
-                ok(tb and tb['height'] <= 100, f"移动端两行顶栏高度 {tb['height']:.0f}px ≤ 100px")
+                ok(tb and tb['height'] <= 114, f"移动端两行 44px 触控顶栏高度 {tb['height']:.0f}px ≤ 114px")
                 mp.screenshot(path=str(SHOTS / 'mobile-drawer-site.png'))
                 mob.close(); ctx.close(); browser.close()
         test('界面与性能：官网双向入口（桌面/移动）、存储刷新合并、远程持久化瘦身', t_ui)

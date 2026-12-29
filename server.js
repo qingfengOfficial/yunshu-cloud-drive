@@ -40,7 +40,7 @@ const net = require('net');
 const { AsyncLocalStorage } = require('async_hooks');
 const mcpCore = require('./mcp.js');
 const mcpClient = require('./mcp-client.js');
-const RELEASE = Object.freeze({ name:'Yunshu Drive', edition:'Final', version:'2.2.0', baseline:'E145', codename:'主题工坊', releasedAt:'2026-12-27' });
+const RELEASE = Object.freeze({ name:'Yunshu Drive', edition:'Final', version:'2.3.0', baseline:'E156', codename:'触感', releasedAt:'2026-12-30' });
 
 /* ── 配置 ─────────────────────────────────────────────── */
 const CONFIG_FILE = process.env.YUNSHU_CONFIG || path.join(__dirname, 'config.json');
@@ -1279,6 +1279,7 @@ const pub = it => {
   return r;
 };
 const fails = new Map();                                   // ip → 近 60 秒内的失败时间戳
+const mcpFails = new Map();                                // ip → 近 60 秒内 /mcp 失败时间戳（独立桶，放宽到 600 次/分钟）
 const shareFails = new Map();                              // 分享 slug → 近 10 分钟提取码失败时间戳
 const shareCommentHits = new Map();                        // ip → 近 60 秒留言时间戳（限速）
 const shareEditHits = new Map();                           // E117：ip → 近 60 秒分享在线编辑时间戳（限速）
@@ -2126,7 +2127,7 @@ function davAuth(req, u){
     }catch (e){ return false; }
   }
   const davReadOnly = ['GET','HEAD','OPTIONS','PROPFIND'].includes(String(req.method || 'GET').toUpperCase());
-  const bearer = h.replace(/^Bearer /i, '') || (davReadOnly ? (u.searchParams.get('token') || '') : '');
+  const bearer = (h.replace(/^Bearer\s+/i, '').trim()) || (davReadOnly ? (u.searchParams.get('token') || '') : '');
   if (bearer && same(bearer, TOKEN)) return { ownerId:'admin', role:'admin', username:ADMIN_USER, via:'token' };
   const appTok = apiTokenFindBySecret(bearer);
   if (appTok && appTok.rec.scopes.includes('dav')){
@@ -2295,7 +2296,7 @@ async function davHandle(req, res, u, rawSegs){
     const parentRaw = db.items[r.parent]; const parent = r.parent === 'root' ? { id:'root' } : (itemOwnedBy(parentRaw, davOwnerId) ? parentRaw : null);
     if (!parent || (parent.id !== 'root' && parent.kind !== 'folder')) return send(res, 409, { error: 'parent missing' });
     const id = davNewId();
-    db.items[id] = { id, ownerId:davOwnerId, name: r.name, kind: 'folder', parent: r.parent, modified: new Date().toISOString().slice(0, 16), owner: '我', _rev: bumpRevision(davOwnerId) };
+    db.items[id] = { id, ownerId:davOwnerId, name: r.name, kind: 'folder', parent: r.parent, modified: new Date().toISOString(), owner: '我', _rev: bumpRevision(davOwnerId) };
     save();
     return send(res, 201);
   }
@@ -2341,7 +2342,7 @@ async function davHandle(req, res, u, rawSegs){
       mime: req.headers['content-type'] && req.headers['content-type'] !== 'application/x-www-form-urlencoded'
         ? String(req.headers['content-type']).split(';')[0] : (rec.mime || mimeOf(r.name)),
       kind: rec.kind || kindOf(r.name),
-      hasContent: true, modified: new Date().toISOString().slice(0, 16), _rev: bumpRevision(davOwnerId),
+      hasContent: true, modified: new Date().toISOString(), _rev: bumpRevision(davOwnerId),
     };
     save();
     setImmediate(() => indexHash(id));
@@ -2392,7 +2393,7 @@ async function davHandle(req, res, u, rawSegs){
       const it = r.item;
       it.name = d.name || it.name;
       it.parent = d.parent;
-      it.modified = new Date().toISOString().slice(0, 16);
+      it.modified = new Date().toISOString();
       it._rev = bumpRevision(davOwnerId);
       davMoveLocks(sourceKey, destinationKey, davOwnerId);
       save();
@@ -2422,7 +2423,7 @@ async function davHandle(req, res, u, rawSegs){
       if (!src || !itemOwnedBy(src, davOwnerId)) throw new Error('cross-space copy rejected');
       const nid2 = davNewId();
       createdIds.push(nid2);
-      db.items[nid2] = { ...src, id: nid2, name, parent: destParent, versions:[], modified: new Date().toISOString().slice(0, 16), _rev: bumpRevision(davOwnerId) };
+      db.items[nid2] = { ...src, id: nid2, name, parent: destParent, versions:[], modified: new Date().toISOString(), _rev: bumpRevision(davOwnerId) };
       if (src.kind !== 'folder'){
         const sAbs = path.join(BLOBS, safe(srcId)), dAbs = path.join(BLOBS, safe(nid2));
         if (src.hasContent){
@@ -2503,7 +2504,7 @@ async function davHandle(req, res, u, rawSegs){
     if ([...byKey.values()].length > 128 || [...byKey.values()].reduce((n,p)=>n + Buffer.byteLength(String(p.value || ''),'utf8'),0) > 32 * 1024) return send(res, 507, { error:'dead property storage limit exceeded' });
     if (okProps.length){
       r.item.davProps = [...byKey.values()];
-      r.item.modified = new Date().toISOString().slice(0, 16);
+      r.item.modified = new Date().toISOString();
       r.item._rev = bumpRevision(davOwnerId);
       save();
     }
@@ -5293,7 +5294,11 @@ async function handleRequest(req, res) {
   const authReadOnly = ['GET','HEAD','OPTIONS'].includes(String(req.method || 'GET').toUpperCase());
   // 只填一个地址的 AI 客户端无法设置 Authorization 头：/mcp 支持 ?token=<令牌>（也接受 ?key=）
   const mcpQueryAuth = (p[0] === 'mcp' && p.length === 1) ? (u.searchParams.get('token') || u.searchParams.get('key') || '').trim() : '';
-  const auth = (req.headers.authorization || '').replace(/^Bearer /, '') || (authReadOnly ? (u.searchParams.get('token') || '') : '') || mcpQueryAuth;
+  // 常见 AI 客户端兼容：Bearer 大小写/多空格、裸令牌 Authorization、X-API-Key / X-Yunshu-Token
+  const rawAuthHeader = String(req.headers.authorization || '').trim();
+  const headerAuth = rawAuthHeader ? rawAuthHeader.replace(/^bearer\s+/i, '').trim() : '';
+  const altHeaderAuth = String(req.headers['x-api-key'] || req.headers['x-yunshu-token'] || '').trim();
+  const auth = headerAuth || altHeaderAuth || (authReadOnly ? (u.searchParams.get('token') || '') : '') || mcpQueryAuth;
 
   /* 公开端点：健康检查 / 分享 / 静态首页 */
   if (p[0] === 'health' && req.method === 'GET') return send(res, 200, {
@@ -6148,14 +6153,19 @@ async function handleRequest(req, res) {
   const effSess = useAppToken ? null : sess;
   const authed = PUBLIC_MODE || tokenOk || !!effSess || useAppToken;
   if (!authed){
-    const mcpLimit = (p[0] === 'mcp' && p.length === 1) ? 120 : 8;
-    if (recent.length >= mcpLimit) return send(res, 429, { error: 'too many attempts', code: 'AUTH_RATE_LIMITED' });
+    if (p[0] === 'mcp' && p.length === 1){
+      const mlist = (mcpFails.get(ip) || []).filter(t => now - t < 60000);
+      if (mlist.length >= 600) return send(res, 429, { error: 'too many attempts', code: 'AUTH_RATE_LIMITED' });
+      mlist.push(now); mcpFails.set(ip, mlist);
+      return send(res, 401, { error: 'unauthorized', hint: '支持 Authorization: Bearer <访问令牌>、X-API-Key: <访问令牌>，或在地址后追加 ?token=<访问令牌>；也可在网盘「MCP 接入」面板点击「复制直连地址（含令牌）」' });
+    }
+    if (recent.length >= 8) return send(res, 429, { error: 'too many attempts', code: 'AUTH_RATE_LIMITED' });
     recent.push(now); fails.set(ip, recent);
-    return send(res, 401, { error: 'unauthorized', ...((p[0] === 'mcp' && p.length === 1) ? { hint: '在地址后追加 ?token=<访问令牌>，或在网盘「MCP 接入」面板点击「复制直连地址（含令牌）」' } : {}) });
+    return send(res, 401, { error: 'unauthorized' });
   }
-  if (p[0] === 'mcp' && p.length === 1 && mcpQueryAuth && !req.headers.authorization){
-    // 让 MCP 工具执行时的内部 loopback 请求也能带上同一令牌（否则写文件/搜索等会 401）
-    req.headers.authorization = 'Bearer ' + mcpQueryAuth;
+  if (p[0] === 'mcp' && p.length === 1 && auth && !rawAuthHeader){
+    // 让 MCP 工具执行时的内部 loopback 请求也能带上同一令牌（query / X-API-Key / X-Yunshu-Token 均归一为 Bearer）
+    req.headers.authorization = 'Bearer ' + auth;
   }
   if (useAppToken) touchApiToken(appToken.rec.id);
   req._session = effSess || null;
@@ -6168,14 +6178,16 @@ async function handleRequest(req, res) {
   req._ownerId = ownerOf(req._principal);
   const ownerId = req._ownerId;
   if (useAppToken){
-    const tokenApiRoots = new Set(['me','files','uploads','downloads','zip','search','tags','mcp']);
+    const tokenApiRoots = new Set(['me','files','uploads','downloads','zip','search','tags','storage','shares','ai','mcp']);
     const isMcpPost0 = String(req.method || '').toUpperCase() === 'POST' && p[0] === 'mcp' && p.length === 1;
     const m0 = String(req.method || 'GET').toUpperCase();
     const isRead = m0 === 'GET' || m0 === 'HEAD';
+    // AI 检索/问答是只读计算接口，只读令牌也可调用（不产生写入）
+    const isReadOnlyAiPost = m0 === 'POST' && p[0] === 'ai' && (p[1] === 'search' || p[1] === 'ask');
     const scopes = appToken.rec.scopes;
-    if (!tokenApiRoots.has(p[0])) return send(res, 403, { error:'应用密码仅允许访问文件 API，不能访问该端点', code:'TOKEN_SCOPE_FORBIDDEN' });
+    if (!tokenApiRoots.has(p[0])) return send(res, 403, { error:'应用密码可用于文件、分享、AI 与存储概览 API；系统管理与外部 MCP 端点需要管理员令牌', code:'TOKEN_SCOPE_FORBIDDEN' });
     if (!(scopes.includes('read') || scopes.includes('write'))) return send(res, 403, { error:'此应用密码没有 API 访问权限', code:'TOKEN_SCOPE_READ_ONLY' });
-    if (!isRead && !isMcpPost0 && !scopes.includes('write')) return send(res, 403, { error:'此应用密码为 API 只读权限，不能执行写入', code:'TOKEN_SCOPE_READ_ONLY' });
+    if (!isRead && !isMcpPost0 && !isReadOnlyAiPost && !scopes.includes('write')) return send(res, 403, { error:'此应用密码为 API 只读权限，不能执行写入', code:'TOKEN_SCOPE_READ_ONLY' });
   }
   const isWriteRequest = ['POST','PUT','PATCH','DELETE','MKCOL','MOVE','COPY','PROPPATCH','LOCK','UNLOCK'].includes(req.method);
   // ZIP job creation only prepares a read-only download of existing workspace entries; viewers may use it.
@@ -6198,7 +6210,7 @@ async function handleRequest(req, res) {
   const wantsJson = ((req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') && p[0] === 'transfer') || ((req.method === 'POST' || req.method === 'PATCH') &&
     (p[0] === 'files' || p[0] === 'tags' || p[0] === 'tokens' || p[0] === 'shares' || p[0] === 'zip' || p[0] === 'groups' || p[0] === 'libraries' || p[0] === 'ai' || p[0] === 'security' || p[0] === 'remote' || p[0] === 'approvals' || p[0] === 'trash' ||
      (p[0] === 'vault' && p[1] !== 'items') ||
-     (p[0] === 'uploads' && (p[1] === 'check' || p[2] === 'complete')) || p[0] === 'downloads' || p[0] === 'notifications' || p[0] === 'mcp' || p[0] === 'mcp-servers'));
+     (p[0] === 'uploads' && (p[1] === 'check' || p[2] === 'complete')) || p[0] === 'downloads' || p[0] === 'notifications' || p[0] === 'mcp-servers'));
   if (wantsJson && !/application\/json/i.test(String(req.headers['content-type'] || ''))){
     return send(res, 415, { error: 'expecting application/json' });
   }
@@ -6214,7 +6226,7 @@ async function handleRequest(req, res) {
           toolCount: mcpCore.TOOL_DEFS.length, tools: mcpCore.listToolDescriptors(),
           resourceTemplates: mcpCore.RESOURCE_TEMPLATES || [], promptCount: mcpCore.PROMPTS.length, prompts: mcpCore.PROMPTS,
           stdio: { command: 'node mcp.js', argsHint: '--url <云枢地址> --token <访问令牌>', configFile: 'config.json' },
-          auth: '支持 Authorization: Bearer <访问令牌>、URL 查询参数 ?token=<访问令牌>（适合只能填一个地址的 AI 客户端）、应用专用密码（受其作用域限制）和同源登录会话',
+          auth: '支持 Authorization: Bearer <访问令牌>（大小写不敏感）、X-API-Key / X-Yunshu-Token 请求头、URL 查询参数 ?token=<令牌>（适合只能填一个地址的 AI 客户端）、应用专用密码（文件 / 分享 / AI / 存储概览，受 read/write 作用域限制）和同源登录会话',
           ...((!req._appToken && req._principal && req._principal.role === 'admin') ? { accessToken: TOKEN } : {}),
         });
       }

@@ -1,6 +1,6 @@
 # Yunshu Drive · Agent Operations & Setup Guide
 
-> Applies to v2.2.0 Theme Studio Edition (Node.js ≥ 18, zero new dependencies). This guide explains how to connect an external AI agent to Yunshu Drive (MCP server) and how to safely use Yunshu to reach external MCP servers. For protocol details, the complete tool table, and REST APIs, see the [MCP Support Guide](MCP.md).
+> Applies to v2.3.0 Tactile Edition (Node.js ≥ 18, zero new dependencies). This guide explains how to connect an external AI agent to Yunshu Drive (MCP server) and how to safely use Yunshu to reach external MCP servers. For protocol details, the complete tool table, and REST APIs, see the [MCP Support Guide](MCP.md).
 
 ## 1. Choose an integration path
 
@@ -32,12 +32,12 @@
 | Credential | Where to get it | Capabilities |
 |---|---|---|
 | Admin access token | `token` in `config.json` (generated on first start; also printed in startup logs) | All 34 tools: files, shares, AI, admin, external MCP |
-| App-specific password `ys_...` | Sign in to the web UI → open Settings → **Manage app passwords & transfer** → **App passwords & transfer** → **Create app password** → select **API read-only** or **API read & write** as needed (leave WebDAV unchecked if unused) | File API tools only, limited by `read` / `write` scope; admin, share, and external MCP tools receive upstream 403 |
+| App-specific password `ys_...` | Sign in to the web UI → open Settings → **Manage app passwords & transfer** → **App passwords & transfer** → **Create app password** → select **API read-only** or **API read & write** as needed (leave WebDAV unchecked if unused) | Files, sharing, AI search/ask and storage overview tools; limited by `read` / `write` scope; admin console, external MCP and token management receive upstream 403 |
 
 - **The app-specific password is shown in plaintext only once**; copy it into a password manager or client credential config immediately. Only its SHA-256 hash is stored.
 - Revoke unused passwords in the same panel; revocation takes effect immediately.
 - All credentials are account-level. Do not use the login password instead, and never send tokens to untrusted agents or third-party prompt platforms.
-- For read-only retrieval, create an app password with **API read-only**; add **API read & write** only when the agent must write files. Admin tools (user management, audit, external MCP, etc.) require the admin access token.
+- For read-only retrieval, create an app password with **API read-only** (it can read files and share lists, view storage overview, and call AI search/ask); add **API read & write** only when the agent must write files or create shares. Admin tools (user management, audit, external MCP, etc.) require the admin access token.
 
 ### 2.3 Verify connectivity
 
@@ -221,7 +221,7 @@ Rules:
 | Client fails to connect / shows 0 tools | Test `/mcp/info` with `curl`; verify the URL ends with `/mcp` and the Authorization header; for remote hosts do not use `127.0.0.1`; ensure the proxy allows POST and a 24 MiB body |
 | stdio fails / command not found | Replace `command` with the absolute `which node` path; confirm the absolute `mcp.js` path; run `node mcp.js --help` in a terminal; check JSON escaping |
 | `401 unauthorized` | Token is wrong, revoked, or rotated; check the current `token` in `config.json` or create a new app-specific password |
-| File writes / admin tools return 403 | You used a read-only app password or a non-admin session; create an API app password with the `write` scope, or use the admin credential; admin, share, and external MCP tools require the admin token |
+| File writes / admin tools return 403 | You used a read-only app password or a non-admin session; create an API app password with the `write` scope, or use the admin credential; the admin console, external MCP and token management require the admin token |
 | HTTP 405 / SSE errors | `GET /mcp` returning 405 is expected (no standalone SSE stream); the client must use Streamable HTTP POST |
 | `MCP_TOOL_NOT_ALLOWED` / `MCP_SERVER_DISABLED` | These are Yunshu's external MCP allowlist and disabled-server blocks; edit the allowlist or enable the server and retry |
 | A same-name file was overwritten | `yunshu_write_file` without `id` auto-overwrites a same-name file in the same folder; instruct the agent to check first and update with `id` |

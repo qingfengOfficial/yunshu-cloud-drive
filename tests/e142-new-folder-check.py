@@ -345,7 +345,7 @@ def main():
 
             def t_mobile_sheet():
                 info = pm.evaluate("""() => { const b = document.querySelector('#newFolderBtn'); const r = b.getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height), vis: getComputedStyle(b).display !== 'none' && r.width > 0, use: b.querySelector('use').getAttribute('href')}; }""")
-                e80.ok(info['vis'] and info['w'] == 38 and info['h'] == 38 and info['use'] == '#e142-i-folder-plus', f"mobile topbar folder-plus button 38x38 ({info})")
+                e80.ok(info['vis'] and info['w'] == 44 and info['h'] == 44 and info['use'] == '#e142-i-folder-plus', f"mobile topbar folder-plus button 44x44 ({info})")
                 open_dlg(pm)
                 S = pm.evaluate("""() => { const d = document.querySelector('#e142FolderDlg'); const c = d.querySelector('.e142-card'); const g = d.querySelector('.e142-grip'); const r = c.getBoundingClientRect(); const i = document.querySelector('#e142Name');
                   return {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom), vw: innerWidth, vh: innerHeight,
@@ -357,7 +357,7 @@ def main():
                 e80.eq(S['fs'], '16px', 'input 16px (no iOS zoom)'); e80.ok(all(b >= 44 for b in S['btns']), f"buttons >= 44px touch target ({S['btns']})")
                 e80.eq(S['sw'], 390, 'no horizontal overflow'); e80.ok(not S['overlap'], 'buttons not overlapping')
                 pm.screenshot(path=str(SHOTS / 'e142-mobile-dialog.png'))
-            check('手机 390：文件夹加号 38×38、底部抽屉贴底全宽/24px 上圆角/把手、输入 16px、按钮 ≥44px、无横向溢出', t_mobile_sheet)
+            check('手机 390：文件夹加号 44×44、底部抽屉贴底全宽/24px 上圆角/把手、输入 16px、按钮 ≥44px、无横向溢出', t_mobile_sheet)
 
             def t_mobile_drag():
                 card = pm.locator('.e142-card'); grip = pm.locator('.e142-grip')
@@ -409,7 +409,7 @@ def main():
                 ctx3 = new_ctx(320, 568, mobile=True); p3 = ctx3.new_page(); wire(p3, 'mobile320')
                 p3.goto(srv.base + '/', wait_until='domcontentloaded'); wait_app(p3)
                 b = p3.evaluate("() => { const b = document.querySelector('#newFolderBtn'), r = b.getBoundingClientRect(); return {vis: getComputedStyle(b).display !== 'none' && r.width > 0, w: Math.round(r.width), h: Math.round(r.height)}; }")
-                e80.ok(b['vis'] and b['w'] == 38, f"320 newFolderBtn visible ({b})")
+                e80.ok(b['vis'] and b['w'] == 44, f"320 newFolderBtn visible ({b})")
                 open_dlg(p3)
                 S = p3.evaluate("""() => { const d = document.querySelector('#e142FolderDlg'), c = d.querySelector('.e142-card'), r = c.getBoundingClientRect(); return {x: Math.round(r.x), w: Math.round(r.width), bottom: Math.round(r.bottom), vh: innerHeight, top: Math.round(r.top), sw: document.documentElement.scrollWidth, vw: innerWidth, btns: [...d.querySelectorAll('.e142-btn')].map(b => Math.round(b.getBoundingClientRect().height))}; }""")
                 e80.ok(S['x'] == 0 and S['w'] == 320 and abs(S['bottom'] - S['vh']) <= 1 and S['top'] >= 40 and S['sw'] == S['vw'], f"320 sheet fits & no overflow ({S})")
