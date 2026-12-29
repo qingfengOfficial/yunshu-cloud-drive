@@ -1,3 +1,5 @@
+[简体中文](CHANGELOG.md) | **English**
+
 # Changelog
 
 > This repository keeps only the current-version summary instead of historical phase logs; see Git history for earlier commits.
