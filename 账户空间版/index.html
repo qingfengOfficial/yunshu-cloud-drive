@@ -9255,7 +9255,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape'){
     if (!$('#lightbox').hidden){ closeLightbox(); return; }
     if (!$('#ctx').hidden) hideCtx();
-    else if (state.detail) closeDetail();
+    else if (state.detail || state.drawerMode !== 'detail') closeDetail();
     else if (state.selection.size){ state.selection.clear(); render(); }
     document.body.classList.remove('nav-open');
     return;
@@ -36846,6 +36846,14 @@ window.__E139 = {
         }
       });
     }
+    // 英文等长标签在 2 列网格里会被省略号截断，补 title 提示完整名称
+    var syncGridTitles = function(){
+      $$('#sidebar .ys-nav-grid .nav-item').forEach(function(el){
+        var label = (el.textContent || '').trim().replace(/\s+/g, ' ');
+        if (label) el.title = label;
+      });
+    };
+    syncGridTitles();
     // 可滚动导航：底部渐隐提示还有内容，滚到底自动收起渐隐，避免「标签」标题被生硬裁半
     var syncFade = function(){
       var overflow = scroll.scrollHeight > scroll.clientHeight + 2;
@@ -36864,7 +36872,15 @@ window.__E139 = {
     syncAria();
     watch();
     window.addEventListener('load', buildSidebarLayout);
-    window.addEventListener('ys:langchange', function(){ setTimeout(syncAria, 30); });
+    window.addEventListener('ys:langchange', function(){
+      setTimeout(syncAria, 30);
+      setTimeout(function(){
+        $$('#sidebar .ys-nav-grid .nav-item').forEach(function(el){
+          var label = (el.textContent || '').trim().replace(/\s+/g, ' ');
+          if (label) el.title = label;
+        });
+      }, 90);
+    });
     window.__E141 = {
       version: 'E141',
       syncAria: syncAria,
@@ -38765,6 +38781,87 @@ function applyPreviewOnly(kind, value){
 }
 
 })();
+
+/* ============================================================
+   演示模式 · 网络错误降级（只作用于 html[data-yunshu-demo="1"]）
+   — 演示模式拦截 fetch 后，协作/云端面板会把内部报错原样显示为
+     「操作失败：演示模式已隔离网络请求」或「账本暂时打不开」。
+   — 这里只改呈现：红色错误条 → 中性说明；流转账 → 干净的演示空态。
+   ============================================================ */
+(function initDemoNetworkNotice(){
+  if (!window.__YUNSHU_DEMO__) return;
+  var RAW = '演示模式已隔离网络请求';
+  var FRIENDLY = '演示模式 · 未连接服务器，当前仅展示空状态';
+  function fix(el){
+    if (!el || el.dataset.ysDemoFixed === '1') return;
+    if (el.closest && el.closest('#e49Error')) return; // 流转账由 fixLedger 切换成空态
+    var txt = (el.textContent || '').trim();
+    if (!txt || txt.length > 120 || txt.indexOf(RAW) < 0) return;
+    for (var i = 0; i < el.children.length; i++){
+      if ((el.children[i].textContent || '').indexOf(RAW) >= 0) return;
+    }
+    var stBody = el.closest && el.closest('#e62StBody');
+    if (stBody){
+      stBody.dataset.ysDemoFixed = '1';
+      stBody.innerHTML = '<div class="ys-demo-empty"><b>演示模式未连接存储服务</b><p>存储清理助手需要读取账户空间的真实占用；演示数据只保存在本机浏览器，不会发起请求。</p></div>';
+      return;
+    }
+    el.dataset.ysDemoFixed = '1';
+    if (el.closest('.toast')){ el.textContent = '演示模式 · 未连接服务器，此操作不会保存'; return; }
+    el.classList.add('ys-demo-raw');
+    if (el.closest('.e72-overview, .e84-meta-row')) el.classList.add('is-plain');
+    el.setAttribute('role', 'status');
+    el.textContent = FRIENDLY;
+  }
+  function fixLedger(){
+    var err = document.getElementById('e49Error');
+    if (!err || err.hidden || (err.textContent || '').indexOf(RAW) < 0) return;
+    var empty = document.getElementById('e49Empty');
+    if (!empty) return;
+    err.hidden = true;
+    var t = document.getElementById('e49EmptyTitle');
+    var d = document.getElementById('e49EmptyDesc');
+    var a = document.getElementById('e49EmptyAction');
+    if (t) t.textContent = '演示模式不记录流转账';
+    if (d) d.textContent = '演示模式里的操作只保存在本机浏览器，不会写入服务端流水；连接账户空间后可查看完整记录。';
+    if (a) a.hidden = true;
+    empty.hidden = false;
+    var list = document.getElementById('e49List'); if (list) list.hidden = true;
+    var more = document.getElementById('e49More'); if (more) more.hidden = true;
+  }
+  function scan(root){
+    fixLedger();
+    if (!root || root.nodeType !== 1) return;
+    if ((root.textContent || '').indexOf(RAW) < 0) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var parents = [];
+    var n;
+    while ((n = walker.nextNode())){
+      if (n.nodeValue && n.nodeValue.indexOf(RAW) >= 0 && n.parentElement) parents.push(n.parentElement);
+    }
+    for (var i = 0; i < parents.length; i++) fix(parents[i]);
+  }
+  function schedule(){ setTimeout(function(){ scan(document.body); }, 80); }
+  scan(document.body);
+  new MutationObserver(function(muts){
+    for (var i = 0; i < muts.length; i++){
+      var m = muts[i];
+      if (m.type === 'childList'){
+        for (var j = 0; j < m.addedNodes.length; j++){
+          if (m.addedNodes[j].nodeType === 1) scan(m.addedNodes[j]);
+        }
+        if (m.target && m.target.nodeType === 1 && m.target !== document.body) scan(m.target);
+      } else if (m.type === 'characterData'){
+        if (m.target && m.target.parentElement) scan(m.target.parentElement);
+      } else if (m.type === 'attributes' && m.target && m.target.id === 'e49Error'){
+        fixLedger();
+      }
+    }
+  }).observe(document.body, { childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['hidden'] });
+  document.addEventListener('click', schedule, true);
+  document.addEventListener('change', schedule, true);
+  window.addEventListener('ys:langchange', schedule);
+})();
 </script>
 <style id="design-polish-20261229">
 /* ============================================================
@@ -39124,10 +39221,10 @@ html[data-yunshu-record="1"] #syncDot{ display:none !important; }
 #sidebar .ys-side-quick #e56SiteLink,
 #sidebar .ys-side-quick .e55-side-cmd{
   display:flex; align-items:center; gap:12px;
-  width:100%; height:44px; min-height:44px; margin:0; padding:0 14px;
+  width:100%; height:auto; min-height:44px; margin:0; padding:8px 14px;
   border:0; border-radius:999px; background:transparent; box-shadow:none;
   color:var(--ink-2); font-family:var(--font-sans); font-size:.9rem; font-weight:500;
-  text-align:left; text-decoration:none;
+  line-height:1.25; text-align:left; text-decoration:none;
   transition:background-color .18s var(--ease), color .18s var(--ease), scale .1s var(--ease);
 }
 #sidebar .ys-side-quick #e56SiteLink svg,
@@ -39455,6 +39552,78 @@ html[data-yunshu-record="1"] #syncDot{ display:none !important; }
     background:var(--e141-tonal, var(--paper-3)) !important;
   }
 }
+
+/* ============================================================
+   跨皮肤收口 + 交互清爽度（2026-12-31 第二轮）
+   — 分组侧栏的几何约束要压过各皮肤的 #sidebar .nav-item 规则，
+     否则拂晓/液态玻璃/印刷粗野会把两列标签挤成竖排；
+   — 悬停只做轻量底色，不再与「已选中」争夺朱砂红线与红字；
+   — 演示模式下的服务端错误降级为中性说明（见脚本 ys-demo-raw）。
+   ============================================================ */
+
+/* ── 分组侧栏：所有皮肤 / 屏幕统一不换行，隐藏空的计数占位 ── */
+#sidebar .ys-nav-grid .nav-item .count:empty{ display:none !important; }
+:root[data-skin] #sidebar .ys-nav-grid .nav-item{
+  box-sizing:border-box; min-width:0;
+  white-space:nowrap; overflow:hidden;
+}
+:root[data-skin] #sidebar .ys-nav-grid .nav-item > span{
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+@media (min-width:941px){
+  :root[data-skin] #sidebar .ys-nav-grid .nav-item{
+    width:100% !important; margin:0 !important;
+    height:36px !important; min-height:36px !important;
+    padding:0 8px !important; gap:7px !important;
+    font-size:.78rem !important; line-height:1 !important; letter-spacing:0;
+  }
+  :root[data-skin] #sidebar .ys-nav-grid .nav-item svg{ width:16px !important; height:16px !important; }
+  :root[data-skin] #sidebar .ys-nav-grid .nav-item.is-active{ transform:none !important; }
+  :root[data-skin] #sidebar .ys-nav-grid .nav-item:active{ transform:none !important; }
+}
+@media (max-width:940px){
+  :root[data-skin] #sidebar .ys-nav-grid .nav-item{
+    width:100% !important; margin:0 !important;
+    min-height:44px !important; height:44px !important;
+    padding:0 10px !important; gap:8px !important;
+    font-size:.82rem !important; line-height:1 !important;
+  }
+  :root[data-skin] #sidebar .ys-nav-grid .nav-item.is-active,
+  :root[data-skin] #sidebar .ys-nav-grid .nav-item:active{ transform:none !important; }
+}
+
+/* ── 列表行：悬停=轻量底色；已选中=朱砂边条 + 红字 + 淡朱砂底 ── */
+@media (hover:hover) and (pointer:fine){
+  :root[data-skin] #list .row:hover:not(.is-selected){
+    background:color-mix(in oklab, var(--ink) 4%, var(--paper));
+  }
+  :root[data-skin] #list .row:hover:not(.is-selected)::before{ opacity:0 !important; }
+  :root[data-skin] #list .row:hover:not(.is-selected) .fname{ color:var(--ink); }
+}
+#list .row.is-selected .fname{ color:var(--seal-deep); font-weight:600; }
+
+/* ── 演示模式：把「已隔离网络请求」的红色报错改成中性说明 ── */
+.ys-demo-raw{
+  margin:0 0 10px !important; padding:7px 11px !important;
+  border:1px solid color-mix(in oklab, var(--ink) 11%, var(--rule)) !important;
+  border-radius:10px !important;
+  background:color-mix(in oklab, var(--ink) 3.4%, var(--paper)) !important;
+  color:var(--ink-2) !important;
+  font-size:12px !important; line-height:1.5 !important; font-weight:400 !important;
+  max-width:100%;
+}
+.ys-demo-raw:not(.is-plain){ display:block !important; }
+.ys-demo-raw.is-plain{
+  display:inline-block !important;
+  margin:0 !important; padding:0 !important; border:0 !important;
+  background:transparent !important; color:var(--ink-3) !important;
+}
+.ys-demo-empty{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:8px; min-height:46vh; padding:48px 24px; text-align:center; color:var(--ink-3);
+}
+.ys-demo-empty b{ font-size:.95rem; font-weight:600; color:var(--ink); letter-spacing:-.01em; }
+.ys-demo-empty p{ margin:0; max-width:300px; font-size:.78rem; line-height:1.65; color:var(--ink-3); }
 </style>
 </body>
 </html>
