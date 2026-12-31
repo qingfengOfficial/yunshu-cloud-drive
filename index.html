@@ -36739,7 +36739,19 @@ window.__E139 = {
 
   function buildSidebarLayout(){
     var side = $('#sidebar');
-    if (!side || side.getAttribute('data-ys-layout')) return;
+    if (!side) return;
+    // 把官网入口与调阅台收进同一个快捷区，统一成导航胶囊样式
+    var brand = side.querySelector(':scope > .brand');
+    var siteLink = side.querySelector('#e56SiteLink');
+    var sideCmd = side.querySelector('#e55SideCmd');
+    if (brand && (siteLink || sideCmd) && !side.querySelector(':scope > .ys-side-quick')) {
+      var quick = document.createElement('div');
+      quick.className = 'ys-side-quick';
+      side.insertBefore(quick, brand.nextSibling);
+      if (siteLink) quick.appendChild(siteLink);
+      if (sideCmd) quick.appendChild(sideCmd);
+    }
+    if (side.getAttribute('data-ys-layout')) return;
     var nav = side.querySelector(':scope > nav.nav-group');
     var storage = side.querySelector(':scope > .storage');
     if (!nav || !storage) return;
@@ -39041,6 +39053,24 @@ html[data-yunshu-record="1"] #syncDot{ display:none !important; }
 #sidebar{ display:flex; flex-direction:column; }
 #sidebar .ys-nav-scroll{ min-height:0; }
 #sidebar .storage{ flex:0 0 auto; }
+/* 官网入口 + 调阅台：收进同一快捷区，沿用侧栏 44px 胶囊语言，去掉孤立描边盒子 */
+#sidebar .ys-side-quick{ display:flex; flex-direction:column; gap:2px; padding:0 10px 4px; }
+#sidebar .ys-side-quick #e56SiteLink,
+#sidebar .ys-side-quick .e55-side-cmd{
+  display:flex; align-items:center; gap:12px;
+  width:100%; height:44px; min-height:44px; margin:0; padding:0 14px;
+  border:0; border-radius:999px; background:transparent; box-shadow:none;
+  color:var(--ink-2); font-family:var(--font-sans); font-size:.9rem; font-weight:500;
+  text-align:left; text-decoration:none;
+  transition:background-color .18s var(--ease), color .18s var(--ease), scale .1s var(--ease);
+}
+#sidebar .ys-side-quick #e56SiteLink svg,
+#sidebar .ys-side-quick .e55-side-cmd svg{ width:19px; height:19px; flex:none; color:var(--ink-2); opacity:.72; }
+#sidebar .ys-side-quick #e56SiteLink .arr{ margin-left:auto; opacity:.45; font-size:.78rem; }
+#sidebar .ys-side-quick #e56SiteLink:hover,
+#sidebar .ys-side-quick .e55-side-cmd:hover{ background:var(--e141-tonal); border:0; color:var(--ink); }
+#sidebar .ys-side-quick #e56SiteLink:active,
+#sidebar .ys-side-quick .e55-side-cmd:active{ transform:none; scale:.985; }
 @media (min-width:941px){
   #sidebar{ overflow:hidden; }
   #sidebar .storage{ box-shadow:0 -16px 26px -24px oklch(25% .02 70 / .45); }
