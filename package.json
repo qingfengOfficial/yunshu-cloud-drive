@@ -1,0 +1,14 @@
+{
+  "name": "yunshu-drive",
+  "version": "2.5.0",
+  "private": true,
+  "description": "云枢网盘 · 零依赖自托管双版本文件空间（账户空间版 / 公共投递版）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "Apache-2.0"
+}

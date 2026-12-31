@@ -1,0 +1,14 @@
+{
+  "name": "yunshu-drive-public",
+  "version": "2.5.0",
+  "private": true,
+  "description": "云枢网盘 · 公共投递版（Node.js ≥ 18，零 npm 依赖）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "Apache-2.0"
+}

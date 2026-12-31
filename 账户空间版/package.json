@@ -1,0 +1,14 @@
+{
+  "name": "yunshu-drive-account",
+  "version": "2.5.0",
+  "private": true,
+  "description": "云枢网盘 · 账户空间版（Node.js ≥ 18，零 npm 依赖）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "Apache-2.0"
+}

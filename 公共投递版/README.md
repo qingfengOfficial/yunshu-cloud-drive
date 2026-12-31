@@ -1,20 +1,23 @@
-# 云枢 · 公共投递版（v2.0.0 最终版 / E88）
+# 云枢 · 公共投递版（v2.5.0 编排版 / E159）
 
 无需账号，打开即可上传、下载和整理公共空间。
 
 ## 启动
 
 ```bash
-bash start.sh
+bash start.sh        # 等价于 node server.js，读取本目录 config.json
+# 或 npm start（本目录 package.json 的 start 脚本）
 ```
 
 默认端口 8089，数据目录 `./data-public`，不会读取账户版 `./data`。
 
-## v2.0.0 最终版同步内容
+## v2.5.0 编排版同步内容
 
-- 同步 E78–E88 的单文件前端与零依赖后端：传输中心 3.0（本机策略 + 上传任务）、访客分享与投递收集 2.0、回收站 2.0、通知中心 2.0、调阅台 2.0、离线 PWA、中英文切换与纸本档案官网。
+- 同步根目录的 v2.5.0 编排版单文件前端与零依赖后端（E159）：排版重构、侧栏分组与编辑式列表、Toast 滑动关闭与撤销、四套设计语言与演示模式降级修复。
+- 延续能力：传输中心 3.0（本机策略 + 上传任务）、访客分享与投递收集 2.0、回收站 2.0、通知中心 2.0、调阅台 2.0、离线 PWA、中英文切换与官网宣传页。
 - 公共版不开放 `/transfer/*`、远程下载、下载队列、后台、账户模块、导出、审批、审计与 WebDAV。
-- 用 `curl -s http://127.0.0.1:8089/health` 核对 `release.version=2.0.0`、`baseline=E88` 与 `transferPolicy=false`。
+- 用 `curl -s http://127.0.0.1:8089/health` 核对 `release.version=2.5.0`、`baseline=E159` 与 `transferPolicy=false`。
+- 托管平台部署请选择 Node 运行时（本目录含 `package.json`，`npm start` 启动 `node server.js`），不要选静态站点。
 
 ## 安全提醒
 

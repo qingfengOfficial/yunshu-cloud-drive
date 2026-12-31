@@ -4,6 +4,7 @@
 |---|---|
 | [配置指南](配置指南.md) | 配置项总表、配置文件位置、双版本推荐配置、环境变量覆盖、反向代理 / Passkey / 邮件注意事项 |
 | [部署指南](部署指南.md) | 源码包目录速览、本机启动、systemd / supervisor、Nginx HTTPS、备份与排障 |
+| [源码包文件与配置说明](源码包文件与配置说明.md)（[英文版](en/PACKAGE-FILES-AND-CONFIG.md)） | 源码包目录与文件清单、运行必需/可选文件、`package.json` 与启动方式、`config.json` 全部字段、双版本配置、托管平台（含 WorkBuddy）Node 运行要求与排错 |
 | [MCP 支持指南](MCP支持.md)（[英文版](en/MCP.md)） | 云枢作为 MCP 服务端（HTTP `/mcp`、stdio 桥接、34 个工具、资源 / 提示词）与 MCP 客户端（外部服务器、白名单、调用历史与预设）的配置、权限边界与排障 |
 | [Agent 操作配置指南](Agent操作配置指南.md)（[英文版](en/Agent-Setup.md)） | 把外部 AI Agent 接入云枢：接入方式选择、令牌与最小授权、常见客户端配置位置、复制即用模板、系统提示词模板、常用工具调用、典型流程与排障清单 |
 | [配置指南（英文版）](en/CONFIGURATION.md) | 英文版配置参考 |

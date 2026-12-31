@@ -24346,9 +24346,11 @@ html[data-ys-lang="en"] #e69OfflineBar .e69-en{ display:inline; }
 (function(){
 'use strict';
 if (window.__E69) return;
-const S = { registered:false, swReady:false, controller:false, offline:!navigator.onLine, networkDown:false, shown:false, online:navigator.onLine, lastError:'' };
+const S = { registered:false, swReady:false, controller:false, offline:!navigator.onLine, networkDown:false, shown:false, online:navigator.onLine, lastError:'', probing:false, attempts:0 };
 const isOffline = () => !navigator.onLine || S.networkDown;
-let bar = null, liveTimer = 0, hideTimer = 0;
+const E69_PROBE_TIMEOUT = 10000;              // 首次加载公网慢时给 /health 留足时间，避免 1.8s 误判离线
+const E69_RETRY_DELAYS = [1500, 3000, 5000, 8000, 12000];
+let bar = null, liveTimer = 0, hideTimer = 0, retryTimer = 0, probeTimer = 0, probeAbort = null, probeSeq = 0;
 function isEn(){ return document.documentElement.getAttribute('data-ys-lang') === 'en'; }
 function ensureBar(){
   if (bar && document.body.contains(bar)) return bar;
@@ -24356,7 +24358,7 @@ function ensureBar(){
   bar.id = 'e69OfflineBar'; bar.setAttribute('role','status'); bar.setAttribute('aria-live','polite');
   bar.innerHTML = '<span class="e69-dot" aria-hidden="true"></span><span class="e69-msg"><span class="e69-zh">当前离线 · 已缓存的页面仍可浏览</span><span class="e69-en">You\'re offline · cached pages remain available</span></span><button type="button" id="e69Retry"><span class="e69-zh">重新连接</span><span class="e69-en">Retry</span></button>';
   document.body.appendChild(bar);
-  bar.querySelector('#e69Retry').addEventListener('click', () => { location.reload(); });
+  bar.querySelector('#e69Retry').addEventListener('click', () => { S.attempts = 0; probe(); });
   return bar;
 }
 function render(){
@@ -24380,8 +24382,21 @@ function render(){
   }
   b.classList.remove('is-on','is-live');
 }
-window.addEventListener('offline', () => { S.networkDown = true; S.offline = true; S.online = false; S.shown = true; render(); });
-window.addEventListener('online', () => { S.networkDown = false; S.offline = false; S.online = true; S.shown = true; render(); });
+function clearRetryTimer(){ clearTimeout(retryTimer); retryTimer = 0; }
+function scheduleRetry(){
+  if (!navigator.onLine) return;
+  if (retryTimer) return;
+  const delay = E69_RETRY_DELAYS[Math.min(Math.max(S.attempts - 1, 0), E69_RETRY_DELAYS.length - 1)];
+  retryTimer = setTimeout(() => { retryTimer = 0; probe(); }, delay);
+}
+function cancelProbe(){
+  probeSeq++;
+  S.probing = false;
+  clearTimeout(probeTimer); probeTimer = 0;
+  if (probeAbort){ try{ probeAbort.abort(); }catch(_){ } probeAbort = null; }
+}
+window.addEventListener('offline', () => { cancelProbe(); clearRetryTimer(); S.networkDown = true; S.offline = true; S.online = false; S.shown = true; render(); });
+window.addEventListener('online', () => { S.attempts = 0; clearRetryTimer(); probe(); });
 /* 监听语言切换，保证中英文状态条同步 */
 const langMo = new MutationObserver(() => { if (bar && bar.classList.contains('is-on') && navigator.onLine){ /* 由 CSS 切换，无需重绘 */ } });
 try{ langMo.observe(document.documentElement, { attributes:true, attributeFilter:['data-ys-lang'] }); }catch(_){}
@@ -24405,18 +24420,51 @@ function register(){
   navigator.serviceWorker.addEventListener('controllerchange', () => { S.controller = !!navigator.serviceWorker.controller; S.swReady = true; });
   navigator.serviceWorker.addEventListener('message', e => {
     const t = e.data && e.data.type;
-    if (t === 'e69-offline'){ S.networkDown = true; S.offline = true; S.online = false; S.shown = true; render(); }
-    else if (t === 'e69-online'){ if (S.networkDown || S.shown){ S.networkDown = false; S.offline = false; S.online = true; render(); } }
+    if (t === 'e69-offline'){
+      S.networkDown = true; S.offline = true; S.online = false; S.shown = true; render(); scheduleRetry();
+    }else if (t === 'e69-online'){
+      if (S.networkDown || S.shown){
+        S.attempts = 0; S.networkDown = false; S.offline = false; S.online = true; clearRetryTimer(); render();
+      }
+    }
   });
 }
 function probe(){
   if (window.__YUNSHU_DEMO__) return;
   if (!/^https?:$/.test(location.protocol)) return;
-  let done = false;
-  const timer = setTimeout(() => { if (!done){ done = true; S.networkDown = true; S.offline = true; S.online = false; S.shown = true; render(); } }, 1800);
+  clearRetryTimer();
+  cancelProbe();
+  const seq = ++probeSeq;
+  S.probing = true;
+  let ctl = null;
+  try{ ctl = new AbortController(); probeAbort = ctl; }catch(_){}
+  const timer = setTimeout(() => { if (seq === probeSeq && ctl){ try{ ctl.abort(); }catch(_){ } } }, E69_PROBE_TIMEOUT);
+  probeTimer = timer;
+  const finish = ok => {
+    if (seq !== probeSeq) return;
+    clearTimeout(timer); if (probeTimer === timer) probeTimer = 0;
+    if (probeAbort === ctl) probeAbort = null;
+    S.probing = false;
+    if (ok){
+      const wasDown = S.networkDown || S.shown || S.offline;
+      S.attempts = 0; S.lastError = '';
+      S.networkDown = false; S.offline = false; S.online = true;
+      clearRetryTimer();
+      if (wasDown) render(); else if (bar) bar.classList.remove('is-on','is-live');
+      return;
+    }
+    S.attempts++;
+    /* 首次失败只安排自动重试，连续两次失败（或浏览器明确离线）才显示离线条，避免慢网瞬时误判 */
+    if (S.attempts >= 2 || navigator.onLine === false){
+      S.networkDown = true; S.offline = true; S.online = false; S.shown = true; render();
+    }
+    scheduleRetry();
+  };
   try{
-    fetch('/health', { method:'GET', cache:'no-store' }).then(r => { if (done) return; done = true; clearTimeout(timer); if (r && r.ok){ if (S.networkDown || S.shown){ S.networkDown = false; S.offline = false; S.online = true; render(); } } else { S.networkDown = true; S.offline = true; S.online = false; S.shown = true; render(); } }).catch(() => { if (done) return; done = true; clearTimeout(timer); S.networkDown = true; S.offline = true; S.online = false; S.shown = true; render(); });
-  }catch(_){ clearTimeout(timer); }
+    fetch('/health', { method:'GET', cache:'no-store', signal: ctl ? ctl.signal : undefined })
+      .then(r => finish(!!(r && r.ok)))
+      .catch(err => { if (seq !== probeSeq) return; S.lastError = String((err && err.message) || err); finish(false); });
+  }catch(e){ S.lastError = String((e && e.message) || e); finish(false); }
 }
 register();
 render();
@@ -24425,8 +24473,9 @@ probe();
 window.__E69 = {
   version:'E69',
   register,
+  probe,
   state: () => Object.assign({}, S, { offline: isOffline(), hasBar: !!(bar && document.body.contains(bar)), barOn: !!(bar && bar.classList.contains('is-on')), text: bar ? bar.textContent.trim() : '', cacheSupported: 'caches' in window }),
-  retry: () => { location.reload(); },
+  retry: () => { S.attempts = 0; probe(); },
 };
 })();
 </script>

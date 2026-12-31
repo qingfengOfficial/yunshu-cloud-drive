@@ -44,6 +44,14 @@ def main():
             for f in ['README.md', 'README.en.md', 'CHANGELOG.md', 'CHANGELOG.en.md']:
                 t = (ROOT / f).read_text(encoding='utf-8')
                 ok('E159' in t and '2.5.0' in t, f + ' 未同步 E159/v2.5.0')
+            ver = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+            for pj in ['package.json', '账户空间版/package.json', '公共投递版/package.json']:
+                pkg = json.loads((ROOT / pj).read_text(encoding='utf-8'))
+                eq(pkg.get('version'), ver, pj + ' version 与 VERSION 不一致')
+                eq((pkg.get('scripts') or {}).get('start'), 'node server.js', pj + ' 缺少 start 脚本')
+                ok('18' in str((pkg.get('engines') or {}).get('node', '')), pj + ' 未声明 Node >= 18')
+            for docf in ['docs/源码包文件与配置说明.md', 'docs/en/PACKAGE-FILES-AND-CONFIG.md']:
+                ok((ROOT / docf).exists(), '缺少文档: ' + docf)
             zh = (ROOT / 'README.md').read_text(encoding='utf-8')
             ok('docs/云枢网盘-v2.0.0-最终版发布说明.pdf' in zh, 'README 未链接最终版 PDF')
             ok((ROOT / 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf').exists(), '最终版 PDF 不存在')
@@ -75,7 +83,7 @@ def main():
                 ok(zp.stat().st_size > 200000 and zp.stat().st_size < 25 * 1024 * 1024, '源码包体积异常')
                 with zipfile.ZipFile(zp) as z:
                     names = set(z.namelist())
-                    for req in ['server.js', 'mcp.js', 'mcp-client.js', 'index.html', 'landing.html', 'sw.js', 'README.md', 'README.en.md', 'CHANGELOG.md', 'CHANGELOG.en.md', 'LICENSE', 'NOTICE', 'RELEASE_NOTES.md', 'manifest.json', 'SHA256SUMS.txt', 'config.example.account.json', 'config.example.public.json', 'tools/e42-data-guard.js', 'tests/e88-final-release-check.py', 'tests/e130-mcp-check.py', 'tests/e130-mcp-ui-check.py', 'tests/e159-layout-polish-check.py', 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf', 'docs/MCP支持.md', 'docs/en/MCP.md', 'docs/RELEASE_v2.5.0.md', 'docs/assets/showcase-transfer.png', 'start-account.sh', 'start-public.sh', 'start-both.sh', 'ensure-up.sh', '账户空间版/mcp.js', '公共投递版/mcp-client.js']:
+                    for req in ['package.json', '账户空间版/package.json', '公共投递版/package.json', 'server.js', 'mcp.js', 'mcp-client.js', 'index.html', 'landing.html', 'sw.js', 'README.md', 'README.en.md', 'CHANGELOG.md', 'CHANGELOG.en.md', 'LICENSE', 'NOTICE', 'RELEASE_NOTES.md', 'manifest.json', 'SHA256SUMS.txt', 'config.example.account.json', 'config.example.public.json', 'tools/e42-data-guard.js', 'tests/e88-final-release-check.py', 'tests/e130-mcp-check.py', 'tests/e130-mcp-ui-check.py', 'tests/e159-layout-polish-check.py', 'tests/e160-offline-probe-recovery-check.py', 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf', 'docs/MCP支持.md', 'docs/en/MCP.md', 'docs/RELEASE_v2.5.0.md', 'docs/源码包文件与配置说明.md', 'docs/en/PACKAGE-FILES-AND-CONFIG.md', 'docs/assets/showcase-transfer.png', 'start-account.sh', 'start-public.sh', 'start-both.sh', 'ensure-up.sh', '账户空间版/mcp.js', '公共投递版/mcp-client.js']:
                         ok(req in names, '源码包缺少: ' + req)
                     for bad in ['config.json', 'config.account.json', 'config.public.json', 'data/', 'data-public/', 'logs/', 'e42-backups/', 'deploy/', '.tasks/', '__pycache__', '.tmp', 'docs/releases/']:
                         bad_hits = [n for n in names if n == bad or n.startswith(bad)]

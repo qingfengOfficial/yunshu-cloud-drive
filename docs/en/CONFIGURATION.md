@@ -1,6 +1,6 @@
 # Yunshu Drive · Configuration Guide
 
-Applies to the current v2.0.0 Final source (maintenance baseline E126; Node.js ≥ 18, zero npm dependencies). Configuration files are JSON; restart the process after editing. Environment variables override JSON for the current process only and are never written back to disk.
+Applies to the current v2.5.0 Editorial Edition source (feature baseline E159; Node.js ≥ 18, zero npm dependencies). Configuration files are JSON; restart the process after editing. Environment variables override JSON for the current process only and are never written back to disk.
 
 ## 1. Config files and minimal startup
 
@@ -13,7 +13,7 @@ Applies to the current v2.0.0 Final source (maintenance baseline E126; Node.js �
 First run from the source package — copy the sanitized examples to the filenames used by the scripts (the repository root already ships sanitized files with these names, so you may skip this):
 
 ```bash
-cd yunshu-drive-v2.0.0-final-*
+cd yunshu-drive-v2.5.0-*
 cp config.example.account.json config.json
 cp config.example.public.json config.public.json
 bash start-account.sh     # or start-public.sh / start-both.sh
@@ -23,6 +23,7 @@ bash start-account.sh     # or start-public.sh / start-both.sh
 - Running `node server.js` without a config generates `config.json` with a random token but defaults to port **8787** and `./data`; copy the examples first when you need 8088/8089.
 - The startup log prints the URL, access token, config path, and data directory. An empty `token` is generated on first run and written back; the administrator login is `admin` (or `adminEmail`) with that token as password.
 - Never commit real credentials (`token`, `emailApiKey`, `turnstileSecretKey`) to a public repository.
+- Hosted platforms/containers: the entry directory ships `package.json` (`npm start` → `node server.js`, Node ≥ 18); platform-injected `PORT` / `HOST` / `DATA_DIR` / `YUNSHU_TOKEN` override JSON. The platform must run it as a Node web service, not a static site (otherwise `/health` returns 404); see [`PACKAGE-FILES-AND-CONFIG.md`](PACKAGE-FILES-AND-CONFIG.md).
 
 ## 2. Configuration reference
 

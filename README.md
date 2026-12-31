@@ -87,7 +87,7 @@
 
 ### 从仓库根目录直接运行（当前源码推荐）
 
-> 从源码包首次运行时，先把 `config.example.account.json` 复制为 `config.json`、`config.example.public.json` 复制为 `config.public.json`（仓库根目录已带脱敏后的同名配置，可跳过）。完整字段见 [配置指南](docs/配置指南.md)，systemd/supervisor/Nginx 示例见 [部署指南](docs/部署指南.md)。
+> 从源码包首次运行时，先把 `config.example.account.json` 复制为 `config.json`、`config.example.public.json` 复制为 `config.public.json`（仓库根目录已带脱敏后的同名配置，可跳过）。完整字段见 [配置指南](docs/配置指南.md)，systemd/supervisor/Nginx 示例见 [部署指南](docs/部署指南.md)。托管平台请选择 Node 运行时，启动命令填 `npm start`（或 `node server.js`），不要选静态站点；详见 [源码包文件与配置说明](docs/源码包文件与配置说明.md)。
 
 ```bash
 # 账户空间版（默认 8088，配置文件 config.json，数据目录 ./data）
@@ -142,6 +142,7 @@ bash ensure-up.sh
 
 - [配置指南](docs/配置指南.md)
 - [部署指南](docs/部署指南.md)
+- [源码包文件与配置说明](docs/源码包文件与配置说明.md)
 - [MCP 支持指南](docs/MCP支持.md)
 - [Agent 操作配置指南](docs/Agent操作配置指南.md)
 - [文档索引](docs/README.md)
