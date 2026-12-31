@@ -110,7 +110,7 @@ def main():
         def t_info():
             st, j, h = e80.japi(srv, 'GET', '/mcp/info', tok=srv.token)
             e80.eq(st, 200, f'/mcp/info {st} {j}')
-            e80.eq(j['serverInfo']['version'], '2.4.0', f"serverInfo version {j['serverInfo']}")
+            e80.eq(j['serverInfo']['version'], '2.5.0', f"serverInfo version {j['serverInfo']}")
             e80.eq(j.get('promptCount'), 3, 'promptCount')
             e80.eq(len(j.get('resourceTemplates') or []), 2, 'resourceTemplates')
             e80.ok(any(x.get('uriTemplate') == 'yunshu://folder/{id}' for x in j['resourceTemplates']), 'folder template')
@@ -118,12 +118,12 @@ def main():
             e80.eq(len(names), 34, f'tool count {len(names)}')
             for need in ['yunshu_list_external_resources', 'yunshu_read_external_resource', 'yunshu_list_external_prompts', 'yunshu_get_external_prompt']:
                 e80.ok(need in names, 'missing ' + need)
-        test('MCP /info：serverInfo=2.4.0、34 工具、资源模板与提示词计数', t_info)
+        test('MCP /info：serverInfo=2.5.0、34 工具、资源模板与提示词计数', t_info)
 
         def t_protocol():
             st, h, j = mcp_rpc(srv.base, srv.token, 'initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'e131-test', 'version': '1'}}, 1)
             e80.eq(st, 200); r = j['result']
-            e80.eq(r['serverInfo']['version'], '2.4.0', 'initialize server version')
+            e80.eq(r['serverInfo']['version'], '2.5.0', 'initialize server version')
             e80.ok('completions' in r['capabilities'], 'completions capability')
             st, h, j = mcp_rpc(srv.base, srv.token, 'resources/templates/list', {}, 2)
             e80.eq(st, 200); ts = j['result']['resourceTemplates']; e80.eq(len(ts), 2)

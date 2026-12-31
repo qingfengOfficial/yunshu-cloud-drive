@@ -35,14 +35,14 @@ def main():
     chen = read('CHANGELOG.en.md')
 
     def t_version_narrative():
-        for kw in ['v2.4.0 演示版', 'E158', '四套独立设计语言', '纸本档案', '液态玻璃', '印刷粗野']:
+        for kw in ['v2.5.0 编排版', 'E159', '四套独立设计语言', '纸本档案', '液态玻璃', '印刷粗野']:
             ok(kw in zh, 'README.md 当前版本叙事含: ' + kw)
-        for kw in ['v2.4.0 Demo Edition', 'E158', 'four independent design languages', 'Paper Ledger', 'Liquid Glass', 'Print Brutal']:
+        for kw in ['v2.5.0 Editorial Edition', 'E159', 'four independent design languages', 'Paper Ledger', 'Liquid Glass', 'Print Brutal']:
             ok(kw.lower() in en.lower(), 'README.en.md current-version narrative contains: ' + kw)
         # 仓库只保留当前版本摘要，不再堆放 E 阶段更新日志
         for raw, name in [(zh, 'README.md'), (en, 'README.en.md'), (ch, 'CHANGELOG.md'), (chen, 'CHANGELOG.en.md')]:
             ecodes = set(re.findall(r'\bE\d{2,3}\b', raw))
-            ok(ecodes <= {'E88', 'E158'}, f'{name} 只保留当前版本基线编号，不堆叠历史 E 记录: {sorted(ecodes)}')
+            ok(ecodes <= {'E88', 'E159'}, f'{name} 只保留当前版本基线编号，不堆叠历史 E 记录: {sorted(ecodes)}')
         for raw, name in [(zh, 'README.md'), (en, 'README.en.md')]:
             ok(len(raw.splitlines()) < 260, f'{name} 保持精简: {len(raw.splitlines())} 行')
 
@@ -88,14 +88,14 @@ def main():
         ok('docs/云枢网盘-v2.0.0-最终版发布说明.pdf' in zh and 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf' in en, '中英文 README 保留历史最终版 PDF 链接')
 
     def t_changelog():
-        for kw in ['v2.4.0 演示版', 'E158', '四套独立设计语言', '项目自测', '非第三方审计', '兼容与边界']:
+        for kw in ['v2.5.0 编排版', 'E159', '四套独立设计语言', '项目自测', '非第三方审计', '兼容与边界']:
             ok(kw in ch, 'CHANGELOG.md 含: ' + kw)
-        for kw in ['v2.4.0 Demo Edition', 'E158', 'four independent design languages', 'author-run self-tests', 'Compatibility and boundaries']:
+        for kw in ['v2.5.0 Editorial Edition', 'E159', 'four independent design languages', 'author-run self-tests', 'Compatibility and boundaries']:
             ok(kw.lower() in chen.lower(), 'CHANGELOG.en.md contains: ' + kw)
         ok(len(ch.splitlines()) < 80 and len(chen.splitlines()) < 80, 'CHANGELOG 中英文保持当前版本摘要（不堆历史 E 记录）')
         ok('E146' not in ch and 'E148' not in ch and 'E146' not in chen and 'E148' not in chen, 'CHANGELOG 不再列 E146–E148 逐阶段更新')
 
-    test('README 中英文当前版本叙事：v2.4.0 演示 + 精简仓库文档', t_version_narrative)
+    test('README 中英文当前版本叙事：v2.5.0 编排 + 精简仓库文档', t_version_narrative)
     test('README 中英文自测标题与免责声明', t_selftest_labels)
     test('README 中英文能力成熟度边界且无虚假第三方结论', t_capability_boundaries)
     test('搜索关键词保留且补充非等价声明，本地链接全部可达', t_keywords_and_links)
