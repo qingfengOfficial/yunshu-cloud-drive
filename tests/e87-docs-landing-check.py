@@ -66,9 +66,9 @@ def main():
                     ok((ROOT / tgt).exists(), f'{d} 本地链接/图片不可达: {tgt}')
             zh = (ROOT / 'README.md').read_text(encoding='utf-8')
             en = (ROOT / 'README.en.md').read_text(encoding='utf-8')
-            for kw in ['v2.3.0', 'E156', '四套独立设计语言', '传输中心 3.0', '调阅台 2.0', '通知中心 2.0', '文件审批', 'Passkey', 'TOTP', '私人保险箱', '离线 PWA', '回收站 2.0', '审计中心', 'WebDAV 2.0', '远程下载 2.0', '团队空间']:
+            for kw in ['v2.4.0', 'E158', '四套独立设计语言', '传输中心 3.0', '调阅台 2.0', '通知中心 2.0', '文件审批', 'Passkey', 'TOTP', '私人保险箱', '离线 PWA', '回收站 2.0', '审计中心', 'WebDAV 2.0', '远程下载 2.0', '团队空间']:
                 ok(kw in zh, 'README.md 缺少能力关键词: ' + kw)
-            for kw in ['v2.3.0', 'E156', 'four independent design languages', 'Transfer Center 3.0', 'Review Desk 2.0', 'Notification Center 2.0', 'File Approvals', 'Passkey', 'TOTP', 'private vault', 'Offline PWA', 'Trash 2.0', 'Audit Center', 'WebDAV 2.0', 'Remote Downloads 2.0', 'Team Spaces']:
+            for kw in ['v2.4.0', 'E158', 'four independent design languages', 'Transfer Center 3.0', 'Review Desk 2.0', 'Notification Center 2.0', 'File Approvals', 'Passkey', 'TOTP', 'private vault', 'Offline PWA', 'Trash 2.0', 'Audit Center', 'WebDAV 2.0', 'Remote Downloads 2.0', 'Team Spaces']:
                 ok(kw.lower() in en.lower(), 'README.en.md 缺少能力关键词: ' + kw)
             for stale in ['功能基线为 E57', 'the feature baseline is the E57 final acceptance']:
                 ok(stale not in zh and stale not in en, 'README 仍保留过时基线: ' + stale)

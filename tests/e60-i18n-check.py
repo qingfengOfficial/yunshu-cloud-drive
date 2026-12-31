@@ -208,7 +208,7 @@ def main():
         for name in ['README.en.md', 'CHANGELOG.en.md', 'README-双版本.en.md', '双版本说明.en.md', '邮件验证码配置.en.md']:
             ok((ROOT / name).exists(), f'生产目录缺 {name}')
         ch_en = (ROOT / 'CHANGELOG.en.md').read_text(encoding='utf-8')
-        ok(len(ch_en) > 400 and '## v2.3.0 Tactile Edition' in ch_en, 'CHANGELOG.en.md 应为当前版本摘要')
+        ok(len(ch_en) > 400 and '## v2.4.0 Demo Edition' in ch_en, 'CHANGELOG.en.md 应为当前版本摘要')
 
     test('GitHub 文档双语镜像齐全、可点击互链解析正确、英文译文结构完整', t_docs_pairs)
 

@@ -4,33 +4,26 @@
 
 > This repository keeps only the current-version summary instead of historical phase logs; see Git history for earlier commits.
 
-## v2.3.0 Tactile Edition (E156, 2026-12-30)
+## v2.4.0 Demo Edition (E158, 2026-12-31)
 
-Building on the four independent design languages and eight Paper tones of v2.2.0 Theme Studio, this release adds the tactile interaction layer, relaxes MCP / AI access, and finishes a layout and legibility pass.
+Building on the four independent design languages, tactile interactions and MCP access of v2.3.0 Tactile Edition, this release adds a demo mode and a recording mode, and completes download-entry and mobile-interaction fixes.
 
-### Tactile interactions and motion
-- Magnetic pull on the top-bar Upload button, the empty-state Upload button and the landing primary / nav CTAs (max travel 8px / 10px), springing back on leave and disabled on touch devices and reduced-motion / `data-anim=off`.
-- Keyboard focus halo (`body.kbd`): a skin-tinted glow outside the 2px outline; Print Brutal uses a hard offset shadow.
-- Empty-state folio tilts ±6° with pointer spotlight in the skin accent; grid tile spotlights use each skin's `--seal` tint; file rows, sidebar storage card and gauge top get spotlight / glint / press-and-release feedback.
-- Segmented controls, pill groups and help tabs use a FLIP active-fill glider (240ms) with interruptible motion and position hand-off after panel repaint; fallbacks remove the glider and restore the native active fill.
-- Motion uses only compositor-friendly properties such as `transform` / `opacity`, respects `prefers-reduced-motion` and `data-anim=off`, and keeps 59 inline scripts.
+### Demo mode and recording mode
+- `?demo=1`: opens an isolated demo dataset without signing in, shows a demo banner at the top, and supports one-click reset, switching to recording mode, or exiting to the landing page. Demo mode never reads real account or public-space data, sends no same-origin backend requests, and never overwrites real local data or API settings.
+- `?record=1` (or `?demo=1&record=1`): recording mode hides the demo banner, offline notice, sync dot and toasts, and keeps the page title as "云枢 · 网盘". Every load starts from the initial 12 root sample items; creating folders and other actions do not write to browser storage, so a reload restores the clean state.
+- Demo entry points are available on the landing hero, FAQ, footer and account login gate; demo scripts are merged into the main script, keeping 59 inline scripts.
 
-### MCP and AI access
-- Case-insensitive `Bearer` with extra spaces tolerated; bare-token `Authorization`, `X-API-Key` and `X-Yunshu-Token` supported; `?token=` / `?key=` kept.
-- `POST /mcp` accepts missing Content-Type or `text/plain`; an `Accept: text/event-stream`-only client receives a single SSE event, while JSON-accepting clients still receive JSON.
-- Unauthenticated `/mcp` has its own 600 requests/minute bucket; app passwords cover files, sharing, AI search / ask and storage overview; the admin console, external MCP servers, token management and whole-site import/export remain admin-only.
-- Bilingual panel notes, the MCP guide and the Agent setup guide are synchronised.
+### Download and mobile interaction fixes
+- Downloads from desktop file rows, detail drawer, fullscreen preview and multi-select bar now trigger the original file URL directly, and multi-select downloads skip folders automatically; mobile downloads from the detail drawer start directly.
+- On mobile, all 15 sidebar entry points now auto-close the sidebar; the detail drawer uses a modal scrim and leaves no residual selection bar after closing; clearing search restores the bottom navigation; the batch action bar clears the bottom navigation.
 
-### Experience, contrast and dual editions
-- New-folder and WebDAV timestamps use full UTC ISO strings; relative dates are decided by calendar day, removing mismatches between "Today / Yesterday" and "This week".
-- Mobile touch targets are 44px, the toolbar is compressed to two rows, 320px titles no longer clip, and the tag strip fades; mobile storage stats use three columns; secondary text contrast in light themes is raised.
-- Internal phase codes are no longer exposed in the UI or landing page; the mobile landing stamp no longer covers the subtitle and header buttons are 44px.
-- Account Workspace, Public Delivery and the single-file site stay in sync; Public Delivery continues to disable admin, export, WebDAV, account modules and MCP.
+### Dual editions and docs
+- Root, Account Space and Public Delivery editions keep the same `index.html` and `landing.html`; Chinese/English README, CHANGELOG, landing FAQ and release notes are synchronised to v2.4.0.
 
 ### Author-run self-tests, not a third-party audit
-- Covered locally: four tactile suites (magnetic 4/4, depth 4/4, finish 4/4, glide 6/6), MCP access relaxation 7/7, security regressions, theme and motion regressions, dual-edition and release-package parity.
-- All numbers are author-run local automated test results, **not a third-party audit, penetration test or production load test**; see "Self-tests and verification boundaries" in the README for scope and limits.
+- Local checks cover: demo/recording isolation 10/10, download entry points 5/5, mobile interactions 12/12, plus the existing Theme Studio, tactile, MCP, motion, security and release-package regressions.
+- All numbers are author-run local automated results, **not a third-party audit, penetration test or production load test**; scope and limits are described in README "Self-tests and verification boundaries".
 
 ### Compatibility and boundaries
-- Data format, database schema and storage layout are unchanged; upgrade from v2.2.0 / v2.1.0 / v2.0.0 by replacing program files.
-- MCP stays Streamable HTTP (`/mcp`) plus the stdio bridge; external MCP and public deployments need HTTPS reverse-proxy configuration, backups and your own validation.
+- Data format, database schema and storage layout are unchanged; upgrade from v2.3.0 / v2.2.0 / v2.1.0 / v2.0.0 by replacing program files.
+- Demo and recording modes use frontend sample data only and do not connect to the backend; production deployments still follow the dual-edition guide, use an HTTPS reverse proxy and tighten access boundaries.

@@ -34,16 +34,16 @@ def main():
 
         def t_static():
             s = (ROOT / 'server.js').read_text(encoding='utf-8')
-            for kw in ["edition:'Final'", "version:'2.3.0'", "baseline:'E156'", "codename:'触感'", "releasedAt:'2026-12-30'", 'ok: true, name: \'yunshu\', version: 8, release: RELEASE']:
+            for kw in ["edition:'Final'", "version:'2.4.0'", "baseline:'E158'", "codename:'演示'", "releasedAt:'2026-12-31'", 'ok: true, name: \'yunshu\', version: 8, release: RELEASE']:
                 ok(kw in s, 'server.js 缺少: ' + kw)
             land = (ROOT / 'landing.html').read_text(encoding='utf-8')
-            for kw in ['纸本档案美学的自托管网盘 · v2.3 触感版', '<span>v2.3 触感版</span>', 'v2.3 触感版包含哪些内容？', 'v2.3.0 触感版在主题工坊', 'v2.3.0 Tactile Edition', 'v2.3 Tactile Edition', 'What is included in v2.3 Tactile Edition?', '四套独立设计语言', 'MCP']:
+            for kw in ['纸本档案美学的自托管网盘 · v2.4 演示版', '<span>v2.4 演示版</span>', 'v2.4 演示版包含哪些内容？', 'v2.4.0 演示版在 v2.3 触感版的主题工坊', 'v2.4.0 Demo Edition', 'v2.4 Demo Edition', 'What is included in v2.4 Demo Edition?', '四套独立设计语言', 'MCP']:
                 ok(kw in land, 'landing.html 缺少: ' + kw)
-            ok('E156' not in land and 'E88' not in land, '面向用户的 landing.html 不应暴露内部 E 编号')
+            ok('E158' not in land and 'E88' not in land, '面向用户的 landing.html 不应暴露内部 E 编号')
             ok(not re.search(r'https?://', land), 'landing.html 含外部 URL')
             for f in ['README.md', 'README.en.md', 'CHANGELOG.md', 'CHANGELOG.en.md']:
                 t = (ROOT / f).read_text(encoding='utf-8')
-                ok('E156' in t and '2.3.0' in t, f + ' 未同步 E156/v2.3.0')
+                ok('E158' in t and '2.4.0' in t, f + ' 未同步 E158/v2.4.0')
             zh = (ROOT / 'README.md').read_text(encoding='utf-8')
             ok('docs/云枢网盘-v2.0.0-最终版发布说明.pdf' in zh, 'README 未链接最终版 PDF')
             ok((ROOT / 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf').exists(), '最终版 PDF 不存在')
@@ -59,15 +59,15 @@ def main():
             for kw in ['云枢网盘', 'v2.0.0 最终版发布说明', 'E88', '传输中心 3.0', '市场对标', '夸克网盘', '阿里云盘', 'Nextcloud', 'Cloudreve', '验证、交付与升级', '公开资料与引用链接', '边界与已知限制']:
                 ok(kw in txt, 'PDF 缺少: ' + kw)
             ok('http' not in land, 'landing 不应出现 http')
-            sums = list((ROOT / 'docs' / 'releases').glob('yunshu-drive-v2.3.0-*.zip.sha256'))
-            zips = list((ROOT / 'docs' / 'releases').glob('yunshu-drive-v2.3.0-*.zip'))
+            sums = list((ROOT / 'docs' / 'releases').glob('yunshu-drive-v2.4.0-*.zip.sha256'))
+            zips = list((ROOT / 'docs' / 'releases').glob('yunshu-drive-v2.4.0-*.zip'))
             # 仓库检出（如 CI）不含发布 zip/sha 资产，此时跳过外部源码包核对；本地有包时仍逐文件哈希对版。
             if sums or zips:
                 # 外部 SHA256SUMS + zip
                 rel = ROOT / 'docs' / 'releases'
-                sums = list(rel.glob('yunshu-drive-v2.3.0-*.zip.sha256'))
+                sums = list(rel.glob('yunshu-drive-v2.4.0-*.zip.sha256'))
                 ok(len(sums) == 1, f'源码包 sha256 文件数量: {len(sums)}')
-                zips = list(rel.glob('yunshu-drive-v2.3.0-*.zip'))
+                zips = list(rel.glob('yunshu-drive-v2.4.0-*.zip'))
                 ok(len(zips) == 1, f'源码包数量: {len(zips)}')
                 zp = zips[0]; ok(sums[0].stem == zp.name, 'sha256 文件名与 zip 不一致')
                 recorded = sums[0].read_text().strip().split()[0]
@@ -75,7 +75,7 @@ def main():
                 ok(zp.stat().st_size > 200000 and zp.stat().st_size < 25 * 1024 * 1024, '源码包体积异常')
                 with zipfile.ZipFile(zp) as z:
                     names = set(z.namelist())
-                    for req in ['server.js', 'mcp.js', 'mcp-client.js', 'index.html', 'landing.html', 'sw.js', 'README.md', 'README.en.md', 'CHANGELOG.md', 'CHANGELOG.en.md', 'LICENSE', 'NOTICE', 'RELEASE_NOTES.md', 'manifest.json', 'SHA256SUMS.txt', 'config.example.account.json', 'config.example.public.json', 'tools/e42-data-guard.js', 'tests/e88-final-release-check.py', 'tests/e130-mcp-check.py', 'tests/e130-mcp-ui-check.py', 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf', 'docs/MCP支持.md', 'docs/en/MCP.md', 'docs/RELEASE_v2.3.0.md', 'docs/assets/showcase-transfer.png', 'start-account.sh', 'start-public.sh', 'start-both.sh', 'ensure-up.sh', '账户空间版/mcp.js', '公共投递版/mcp-client.js']:
+                    for req in ['server.js', 'mcp.js', 'mcp-client.js', 'index.html', 'landing.html', 'sw.js', 'README.md', 'README.en.md', 'CHANGELOG.md', 'CHANGELOG.en.md', 'LICENSE', 'NOTICE', 'RELEASE_NOTES.md', 'manifest.json', 'SHA256SUMS.txt', 'config.example.account.json', 'config.example.public.json', 'tools/e42-data-guard.js', 'tests/e88-final-release-check.py', 'tests/e130-mcp-check.py', 'tests/e130-mcp-ui-check.py', 'docs/云枢网盘-v2.0.0-最终版发布说明.pdf', 'docs/MCP支持.md', 'docs/en/MCP.md', 'docs/RELEASE_v2.4.0.md', 'docs/assets/showcase-transfer.png', 'start-account.sh', 'start-public.sh', 'start-both.sh', 'ensure-up.sh', '账户空间版/mcp.js', '公共投递版/mcp-client.js']:
                         ok(req in names, '源码包缺少: ' + req)
                     for bad in ['config.json', 'config.account.json', 'config.public.json', 'data/', 'data-public/', 'logs/', 'e42-backups/', 'deploy/', '.tasks/', '__pycache__', '.tmp', 'docs/releases/']:
                         bad_hits = [n for n in names if n == bad or n.startswith(bad)]
@@ -86,11 +86,11 @@ def main():
                         for k in ['token', 'emailApiKey', 'turnstileSecretKey', 'adminEmail', 'turnstileSiteKey']:
                             ok(not c.get(k), f'{cf} 敏感字段 {k} 未清空')
                     manifest = json.loads(z.read('manifest.json'))
-                    eq(manifest['version'], '2.3.0', 'manifest version'); eq(manifest['baseline'], 'E156', 'manifest baseline')
+                    eq(manifest['version'], '2.4.0', 'manifest version'); eq(manifest['baseline'], 'E158', 'manifest baseline')
                     eq(manifest['edition'], 'Final', 'manifest edition')
-                    ok('yunshu-drive-v2.3.0' in manifest['package'], 'manifest package')
+                    ok('yunshu-drive-v2.4.0' in manifest['package'], 'manifest package')
                     notes = z.read('RELEASE_NOTES.md').decode('utf-8')
-                    for kw in ['v2.3.0 触感版', 'E156', '四套独立设计语言', '边界']:
+                    for kw in ['v2.4.0 演示版', 'E158', '四套独立设计语言', '边界']:
                         ok(kw in notes, '包内 RELEASE_NOTES 缺少: ' + kw)
                     # 逐文件哈希对版：包内 SHA256SUMS 每一项 == zip 条目 == 工作副本
                     inner = {}
@@ -122,10 +122,10 @@ def main():
                 rel = d.get('release') or {}
                 eq(rel.get('name'), 'Yunshu Drive', mode + ' release.name')
                 eq(rel.get('edition'), 'Final', mode + ' release.edition')
-                eq(rel.get('version'), '2.3.0', mode + ' release.version')
-                eq(rel.get('baseline'), 'E156', mode + ' release.baseline')
-                eq(rel.get('codename'), '触感', mode + ' release.codename')
-                eq(rel.get('releasedAt'), '2026-12-30', mode + ' release.releasedAt')
+                eq(rel.get('version'), '2.4.0', mode + ' release.version')
+                eq(rel.get('baseline'), 'E158', mode + ' release.baseline')
+                eq(rel.get('codename'), '演示', mode + ' release.codename')
+                eq(rel.get('releasedAt'), '2026-12-31', mode + ' release.releasedAt')
                 eq(d['features'].get('transferCenter'), True, mode + ' transferCenter')
                 eq(d['features'].get('transferPolicy'), mode == 'account', mode + ' transferPolicy')
                 for path in ['/landing.html', '/landing', '/site']:
@@ -133,7 +133,7 @@ def main():
                         body = r.read()
                     eq(r.status, 200, mode + ' ' + path)
                     eq(sha(body), sha((ROOT / 'landing.html').read_bytes()), mode + ' ' + path + ' 内容与本地不一致')
-        test('E88-B 两版服务：/health 返回相同 release(v2.3.0 Tactile Edition/E156) 且 schema version=8，features 边界不变，三个官网路由 200 且与本地哈希一致', t_health)
+        test('E88-B 两版服务：/health 返回相同 release(v2.4.0 Demo Edition/E158) 且 schema version=8，features 边界不变，三个官网路由 200 且与本地哈希一致', t_health)
 
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path='/usr/local/bin/chromium', headless=True, args=['--no-sandbox'])
@@ -157,40 +157,40 @@ def main():
             def t_desktop():
                 ctx = make_ctx('desktop'); pg = ctx.new_page(); open_l(pg, srv.base)
                 no_overflow(pg, 'desktop')
-                label = pg.locator('.hero-label').inner_text(); ok('v2.3 触感版' in label, '首屏未标触感版: ' + label)
-                facts = pg.locator('.hero-facts').inner_text(); ok('v2.3 触感版' in facts and 'E156' not in facts, '首屏事实版本文案异常: ' + facts)
+                label = pg.locator('.hero-label').inner_text(); ok('v2.4 演示版' in label, '首屏未标演示版: ' + label)
+                facts = pg.locator('.hero-facts').inner_text(); ok('v2.4 演示版' in facts and 'E158' not in facts, '首屏事实版本文案异常: ' + facts)
                 items = pg.locator('.faq-item'); eq(items.count(), 7, 'FAQ 数量')
                 q7 = items.nth(6)
-                ok('v2.3 触感版包含哪些内容' in q7.inner_text(), 'FAQ7 标题异常')
+                ok('v2.4 演示版包含哪些内容' in q7.inner_text(), 'FAQ7 标题异常')
                 pg.screenshot(path=str(SHOTS / 'final-desktop-hero.png'))
                 q7.scroll_into_view_if_needed(); pg.wait_for_timeout(500)
                 q7.locator('.faq-q').click(); pg.wait_for_timeout(650)
                 ok(q7.evaluate("el => el.classList.contains('is-open')"), 'FAQ7 未展开')
                 ok(q7.locator('.faq-a').evaluate("el => el.getBoundingClientRect().height > 20"), 'FAQ7 答案高度为 0')
-                ans = q7.inner_text(); ok('四套独立设计语言' in ans and 'MCP' in ans and '原生同步客户端' in ans and 'E156' not in ans and 'E88' not in ans, 'FAQ7 答案缺交付/边界说明或暴露内部 E 编号')
+                ans = q7.inner_text(); ok('四套独立设计语言' in ans and 'MCP' in ans and '原生同步客户端' in ans and 'E158' not in ans and 'E88' not in ans, 'FAQ7 答案缺交付/边界说明或暴露内部 E 编号')
                 pg.screenshot(path=str(SHOTS / 'final-desktop-faq.png'))
                 # 英文切换
                 pg.evaluate("window.scrollTo(0,0)"); pg.wait_for_timeout(250)
                 pg.locator('#langToggle').click(); pg.wait_for_timeout(700)
                 eq(pg.evaluate("document.documentElement.lang"), 'en', 'EN lang')
-                ok('v2.3 Tactile Edition' in pg.locator('.hero-label').inner_text(), '英文首屏标签未切: ' + pg.locator('.hero-label').inner_text())
-                ok('v2.3 Tactile Edition' in pg.locator('.hero-facts').inner_text() and 'E156' not in pg.locator('.hero-facts').inner_text(), '英文首屏事实未切')
+                ok('v2.4 Demo Edition' in pg.locator('.hero-label').inner_text(), '英文首屏标签未切: ' + pg.locator('.hero-label').inner_text())
+                ok('v2.4 Demo Edition' in pg.locator('.hero-facts').inner_text() and 'E158' not in pg.locator('.hero-facts').inner_text(), '英文首屏事实未切')
                 faq7 = pg.locator('.faq-item').nth(6).inner_text()
-                ok('v2.3.0 Tactile Edition' in faq7 and 'four independent design languages' in faq7 and 'MCP' in faq7 and 'native sync client' in faq7, '英文 FAQ7 异常: ' + faq7[:160])
+                ok('v2.4.0 Demo Edition' in faq7 and 'four independent design languages' in faq7 and 'MCP' in faq7 and 'native sync client' in faq7, '英文 FAQ7 异常: ' + faq7[:160])
                 ok(not re.search(r'[\u4e00-\u9fff]', faq7), '英文 FAQ7 有中文残留: ' + faq7[:120])
                 vfoot = pg.locator('.versions-foot').inner_text()
-                ok('v2.3 Tactile Edition' in vfoot and 'Both editions can run' in vfoot, '英文双版本脚注未切: ' + vfoot)
+                ok('v2.4 Demo Edition' in vfoot and 'Both editions can run' in vfoot, '英文双版本脚注未切: ' + vfoot)
                 pg.screenshot(path=str(SHOTS / 'final-desktop-en.png'))
                 pg.locator('#langToggle').click(); pg.wait_for_timeout(650)
-                ok('v2.3 触感版' in pg.locator('.hero-label').inner_text(), '切回中文标签未恢复')
-                ok('v2.3 触感版' in pg.locator('.versions-foot').inner_text(), '切回中文脚注未恢复')
+                ok('v2.4 演示版' in pg.locator('.hero-label').inner_text(), '切回中文标签未恢复')
+                ok('v2.4 演示版' in pg.locator('.versions-foot').inner_text(), '切回中文脚注未恢复')
                 ctx.close()
-            test('E88-C 官网桌面：首屏/脚注标明 v2.3 触感版 · E156，FAQ7 展开展示交付与边界，中英文切换完整', t_desktop)
+            test('E88-C 官网桌面：首屏/脚注标明 v2.4 演示版 · E158，FAQ7 展开展示交付与边界，中英文切换完整', t_desktop)
 
             def t_mobile_public():
                 ctx = make_ctx('mobile', viewport={'width': 390, 'height': 844}); pg = ctx.new_page(); open_l(pg, srv.base)
                 no_overflow(pg, 'mobile')
-                ok('v2.3 触感版' in pg.locator('.hero-label').inner_text(), '手机首屏未标触感版')
+                ok('v2.4 演示版' in pg.locator('.hero-label').inner_text(), '手机首屏未标演示版')
                 pg.screenshot(path=str(SHOTS / 'final-mobile-hero.png'))
                 q7 = pg.locator('.faq-item').nth(6); q7.scroll_into_view_if_needed(); pg.wait_for_timeout(450)
                 q7.locator('.faq-q').click(); pg.wait_for_timeout(600)
@@ -199,16 +199,16 @@ def main():
                 pg.screenshot(path=str(SHOTS / 'final-mobile-faq.png'))
                 pg.locator('#langToggle').click(); pg.wait_for_timeout(650)
                 eq(pg.evaluate("document.documentElement.lang"), 'en', '手机 EN')
-                ok('v2.3 Tactile Edition' in pg.locator('.hero-label').inner_text(), '手机 EN 标签未切')
+                ok('v2.4 Demo Edition' in pg.locator('.hero-label').inner_text(), '手机 EN 标签未切')
                 no_overflow(pg, 'mobile-en'); ctx.close()
                 ctx2 = make_ctx('public', viewport={'width': 1440, 'height': 900}); pp = ctx2.new_page(); open_l(pp, pub.base, '/site')
                 no_overflow(pp, 'public')
-                ok('v2.3 触感版' in pp.locator('.hero-label').inner_text(), '公共版官网未标触感版')
+                ok('v2.4 演示版' in pp.locator('.hero-label').inner_text(), '公共版官网未标演示版')
                 ok(pub.token not in pp.content(), '公共版官网含令牌')
                 pp.locator('#langToggle').click(); pp.wait_for_timeout(650)
-                ok('v2.3 Tactile Edition' in pp.locator('.hero-label').inner_text(), '公共版 EN 未切')
+                ok('v2.4 Demo Edition' in pp.locator('.hero-label').inner_text(), '公共版 EN 未切')
                 pp.screenshot(path=str(SHOTS / 'final-public.png')); ctx2.close()
-            test('E88-D 手机 390×844 与公共版 /site：无横向溢出、v2.3 触感版标识与 FAQ7/中英文切换可用', t_mobile_public)
+            test('E88-D 手机 390×844 与公共版 /site：无横向溢出、v2.4 演示版标识与 FAQ7/中英文切换可用', t_mobile_public)
             browser.close()
 
         ok(not errors, '浏览器错误: ' + '; '.join(errors[:6]))

@@ -6628,48 +6628,7 @@ button,a,input,select,textarea{ touch-action:manipulation; }
 </style>
 </head>
 <body>
-<script>
-/* ============================================================
-   E158 · 演示模式入口（?demo=1）
-   — 仅加载本地演示数据，不读取登录态，不请求任何同源后端接口
-   — 与真实账户版 / 公共投递版完全隔离，写入只落本机浏览器
-   ============================================================ */
-(function(){
-  let on = false, record = false;
-  try{
-    const q = new URLSearchParams(location.search);
-    record = q.get('record') === '1';
-    on = q.get('demo') === '1' || record;
-  }catch(_){}
-  if (!on) return;
-  window.__YUNSHU_DEMO__ = true;
-  window.__YUNSHU_RECORD__ = record;
-  window.__YUNSHU_DEMO_FRESH__ = record;   /* 录屏模式每次加载都从干净示例数据开始 */
-  window.YUNSHU_BOOT = null;
-  window.YUNSHU_ME = null;
-  window.YUNSHU_AUTHED = true;
-  try{
-    document.documentElement.dataset.yunshuDemo = '1';
-    if (record) document.documentElement.dataset.yunshuRecord = '1';
-  }catch(_){}
-  /* 演示模式不发任何站内请求，避免误读写真实账户/公共空间 */
-  try{
-    const realFetch = window.fetch ? window.fetch.bind(window) : null;
-    if (realFetch){
-      window.fetch = function(input, init){
-        try{
-          const raw = typeof input === 'string' ? input : (input && input.url) || '';
-          const u = new URL(raw, location.href);
-          const local = u.protocol === 'blob:' || u.protocol === 'data:';
-          const sameOrigin = location.protocol !== 'file:' && u.origin === location.origin;
-          if (!local && sameOrigin) return Promise.reject(new Error('演示模式已隔离网络请求'));
-        }catch(_){}
-        return realFetch(input, init);
-      };
-    }
-  }catch(_){}
-})();
-</script>
+
 
 <a class="skip-link" href="#list">跳到文件列表</a>
 
@@ -7011,6 +6970,53 @@ button,a,input,select,textarea{ touch-action:manipulation; }
 <input type="file" id="folderPicker" webkitdirectory multiple hidden>
 
 <script>
+/* ============================================================
+   E158 · 演示模式入口（?demo=1）
+   — 仅加载本地演示数据，不读取登录态，不请求任何同源后端接口
+   — 与真实账户版 / 公共投递版完全隔离，写入只落本机浏览器
+   ============================================================ */
+(function(){
+  let on = false, record = false;
+  try{
+    const q = new URLSearchParams(location.search);
+    record = q.get('record') === '1';
+    on = q.get('demo') === '1' || record;
+  }catch(_){}
+  if (!on) return;
+  window.__YUNSHU_DEMO__ = true;
+  window.__YUNSHU_RECORD__ = record;
+  window.__YUNSHU_DEMO_FRESH__ = record;   /* 录屏模式每次加载都从干净示例数据开始 */
+  window.YUNSHU_BOOT = null;
+  window.YUNSHU_ME = null;
+  window.YUNSHU_AUTHED = true;
+  try{
+    document.documentElement.dataset.yunshuDemo = '1';
+    if (record) document.documentElement.dataset.yunshuRecord = '1';
+  }catch(_){}
+  /* 演示模式不发任何站内请求，避免误读写真实账户/公共空间 */
+  try{
+    const realFetch = window.fetch ? window.fetch.bind(window) : null;
+    if (realFetch){
+      window.fetch = function(input, init){
+        try{
+          const raw = typeof input === 'string' ? input : (input && input.url) || '';
+          const u = new URL(raw, location.href);
+          const local = u.protocol === 'blob:' || u.protocol === 'data:';
+          const sameOrigin = location.protocol !== 'file:' && u.origin === location.origin;
+          if (!local && sameOrigin) return Promise.reject(new Error('演示模式已隔离网络请求'));
+        }catch(_){}
+        return realFetch(input, init);
+      };
+    }
+  }catch(_){}
+  /* 重置按钮委托：脚本位于 DOM 之后，无需再额外增加内联脚本段 */
+  document.addEventListener('click', function(e){
+    const hit = e.target && e.target.closest ? e.target.closest('#ysDemoReset') : null;
+    if (!hit) return;
+    if (typeof resetDemo === 'function') resetDemo();
+    else { try{ localStorage.removeItem('yunshu.demo.v1'); }catch(_){ } location.reload(); }
+  });
+})();
 "use strict";
 /* ============================================================
    云枢 · 交互层
@@ -38966,15 +38972,5 @@ html[data-yunshu-record="1"] #syncDot{ display:none !important; }
   .ys-demo-bar-btn{ transition:none; }
 }
 </style>
-<script>
-(function(){
-  if (!window.__YUNSHU_DEMO__) return;
-  const resetBtn = document.getElementById('ysDemoReset');
-  if (resetBtn) resetBtn.addEventListener('click', function(){
-    if (typeof resetDemo === 'function') resetDemo();
-    else { try{ localStorage.removeItem('yunshu.demo.v1'); }catch(_){ } location.reload(); }
-  });
-})();
-</script>
 </body>
 </html>
