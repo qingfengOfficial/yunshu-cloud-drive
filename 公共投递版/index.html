@@ -8372,22 +8372,32 @@ function toast(msg, actionLabel, actionFn, ms = 4200){
   el.className = 'toast';
   const total = Math.max(800, Number(ms) || 4200);
   el.style.setProperty('--toast-ms', total + 'ms');
-  el.innerHTML = `<span>${esc(msg)}</span>`;
+  const txt = document.createElement('span');
+  txt.textContent = msg;
+  el.appendChild(txt);
   if (actionLabel){
     const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-action';
     b.textContent = actionLabel;
     b.onclick = () => { try{ actionFn && actionFn(); } finally { dismiss(); } };
     el.appendChild(b);
   }
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button'; closeBtn.className = 'toast-close';
+  closeBtn.setAttribute('aria-label', '关闭提示');
+  closeBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  closeBtn.onclick = () => dismiss();
+  el.appendChild(closeBtn);
   const wrap = $('#toasts');
   while (wrap.children.length >= 3) wrap.firstElementChild.remove();  // 同时最多 3 条
   wrap.appendChild(el);
   let closed = false, timer = 0, started = 0, remain = total;
-  const dismiss = () => {
+  const dismiss = (dir = 0) => {
     if (closed) return;
     closed = true; clearTimeout(timer); timer = 0;
+    if (dir){ el.style.transition = ''; el.style.transform = 'translateX(' + (dir * 112) + '%)'; el.style.opacity = '0'; el.style.transitionDuration = '180ms'; }
     el.classList.add('is-out');
-    setTimeout(() => el.remove(), 300);
+    setTimeout(() => el.remove(), dir ? 210 : 300);
   };
   const arm = () => {
     if (closed) return;
@@ -8411,6 +8421,47 @@ function toast(msg, actionLabel, actionFn, ms = 4200){
   el.addEventListener('focusout', e => {
     if (!e.relatedTarget || !el.contains(e.relatedTarget)) resume();
   });
+  // Sonner 式滑动关闭：只接管横向拖动，竖向手势交还页面；松手按距离/速度决定关闭或弹回
+  let drag = null;
+  const resetDragStyle = () => { el.classList.remove('is-dragging'); el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; };
+  el.addEventListener('pointerdown', e => {
+    if (closed || e.button > 0 || (e.target.closest && e.target.closest('button,a'))) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, active: false };
+  });
+  el.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id || closed) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.active){
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (Math.abs(dy) > Math.abs(dx)){ drag = null; return; }
+      drag.active = true;
+      try{ el.setPointerCapture(e.pointerId); }catch(_){}
+      pause();
+    }
+    drag.dx = dx;
+    el.classList.add('is-dragging');
+    el.style.transition = 'none';
+    el.style.transform = 'translateX(' + dx + 'px)';
+    el.style.opacity = String(Math.max(.45, 1 - Math.abs(dx) / 240));
+  });
+  const endDrag = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = drag.dx || 0;
+    const dt = Math.max(16, performance.now() - drag.t);
+    const v = Math.abs(dx) / dt;
+    const active = drag.active;
+    const id = drag.id; drag = null;
+    try{ el.releasePointerCapture(id); }catch(_){}
+    if (!active) return;
+    if (Math.abs(dx) > 72 || (Math.abs(dx) > 24 && v > 0.55)){
+      dismiss(dx >= 0 ? 1 : -1);
+    } else {
+      resetDragStyle();
+      if (el.classList.contains('is-paused')) resume();
+    }
+  };
+  el.addEventListener('pointerup', endDrag);
+  el.addEventListener('pointercancel', endDrag);
   arm();
   return dismiss;
 }
@@ -36751,7 +36802,11 @@ window.__E139 = {
       if (siteLink) quick.appendChild(siteLink);
       if (sideCmd) quick.appendChild(sideCmd);
     }
-    if (side.getAttribute('data-ys-layout')) return;
+    if (side.getAttribute('data-ys-layout')) {
+      var sc0 = side.querySelector('.ys-nav-scroll');
+      if (sc0 && sc0._ysSyncFade) sc0._ysSyncFade();
+      return;
+    }
     var nav = side.querySelector(':scope > nav.nav-group');
     var storage = side.querySelector(':scope > .storage');
     if (!nav || !storage) return;
@@ -36791,6 +36846,17 @@ window.__E139 = {
         }
       });
     }
+    // 可滚动导航：底部渐隐提示还有内容，滚到底自动收起渐隐，避免「标签」标题被生硬裁半
+    var syncFade = function(){
+      var overflow = scroll.scrollHeight > scroll.clientHeight + 2;
+      scroll.classList.toggle('has-more', overflow && scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 6);
+      scroll.classList.toggle('is-scrolled', overflow && scroll.scrollTop > 4);
+    };
+    scroll._ysSyncFade = syncFade;
+    scroll.addEventListener('scroll', syncFade, { passive: true });
+    window.addEventListener('resize', syncFade);
+    if (window.ResizeObserver) { try{ new ResizeObserver(syncFade).observe(scroll); }catch(_){} }
+    syncFade();
   }
 
   function init(){
@@ -39071,6 +39137,18 @@ html[data-yunshu-record="1"] #syncDot{ display:none !important; }
 #sidebar .ys-side-quick .e55-side-cmd:hover{ background:var(--e141-tonal); border:0; color:var(--ink); }
 #sidebar .ys-side-quick #e56SiteLink:active,
 #sidebar .ys-side-quick .e55-side-cmd:active{ transform:none; scale:.985; }
+/* 侧栏滚动渐隐：提示下方还有内容，滚到底/顶部自动收起，不再把「标签」标题硬裁一半 */
+@media (min-width:941px){
+  #sidebar .ys-nav-scroll{ padding-bottom:22px; }
+  #sidebar .ys-nav-scroll.has-more{
+    -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 34px), transparent 100%);
+    mask-image:linear-gradient(to bottom, #000 calc(100% - 34px), transparent 100%);
+  }
+  #sidebar .ys-nav-scroll.has-more.is-scrolled{
+    -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 34px), transparent 100%);
+    mask-image:linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 34px), transparent 100%);
+  }
+}
 @media (min-width:941px){
   #sidebar{ overflow:hidden; }
   #sidebar .storage{ box-shadow:0 -16px 26px -24px oklch(25% .02 70 / .45); }
@@ -39260,7 +39338,6 @@ html[data-yunshu-record="1"] #syncDot{ display:none !important; }
   box-shadow:0 1px 0 oklch(100% 0 0 / .5) inset;
 }
 :root[data-skin="paper"] .tile:hover{
-  transform:translateY(-2px);
   border-color:color-mix(in oklab,var(--seal) 26%,var(--rule));
   box-shadow:0 14px 30px -22px oklch(25% .03 70 / .5);
 }
@@ -39322,6 +39399,62 @@ html[data-yunshu-record="1"] #syncDot{ display:none !important; }
   :root[data-skin="paper"] .content.with-drawer .row{ grid-template-columns:34px minmax(0,1fr) 96px; }
 }
 
+
+
+/* ── 照片 / 媒体瀑布流：与顶栏、工具轨共用版心留白 ── */
+.e15-photos{ padding:6px clamp(18px, 2.4vw, 32px) 74px; }
+.e15-month{ padding:16px 2px 12px; letter-spacing:-.015em; }
+.e15-month span{ margin-left:2px; }
+.e15-photo{ border-radius:14px; box-shadow:0 1px 0 color-mix(in oklab, var(--ink) 5%, transparent); }
+.e15-photo:focus-visible{ outline-offset:3px; }
+.e15-photo.is-missing figcaption{ padding:9px 12px 10px; font-size:var(--fs-xs); }
+@media (hover:none), (pointer:coarse){
+  .e15-photo:not(.is-missing) figcaption{ opacity:1; }
+}
+@media (max-width:760px){
+  .e15-photos{ padding:4px 14px 92px; }
+  .e15-month{ padding:12px 2px 10px; }
+  .e15-photo{ margin-bottom:10px; border-radius:12px; }
+}
+
+/* ── 调阅台焦点行：去掉单侧装饰条，改为整行材质与图标提亮（impeccable craft floor） ── */
+.e55-cmd-row.is-active{
+  background:color-mix(in oklch, var(--seal-wash) 66%, var(--paper-2));
+  border-color:color-mix(in oklch, var(--seal) 26%, var(--rule));
+  box-shadow:0 8px 20px -16px color-mix(in oklch, var(--seal) 55%, transparent);
+}
+.e55-cmd-row.is-active .e55-cmd-ico{
+  background:var(--paper);
+  border-color:color-mix(in oklch, var(--seal) 24%, var(--rule));
+  color:var(--seal-text);
+}
+.e55-cmd-row.is-active .e55-cmd-label{ font-weight:600; }
+.e55-cmd-row:active{ transform:scale(.995); }
+
+/* ── Toast：关闭键 + 滑动关闭（ask-sonner / apple-design 直接操控） ── */
+.toast{ touch-action:pan-y; }
+.toast.is-dragging{ cursor:grabbing; user-select:none; }
+.toast .toast-close{
+  flex:none; width:24px; height:24px; margin:0 -.4rem 0 -.35rem; padding:0;
+  display:grid; place-items:center; border-radius:999px;
+  color:inherit; opacity:.55; background:transparent;
+  transition:opacity .15s var(--ease), background-color .15s var(--ease), scale .1s var(--ease);
+}
+.toast .toast-close:hover{ opacity:1; background:color-mix(in oklab, currentColor 16%, transparent); }
+.toast .toast-close:active{ scale:.9; }
+@media (max-width:430px){ .toast .toast-close{ margin-right:-.25rem; } }
+
+/* ── 手机端顶栏：次级操作降噪，仅保留上传与头像为主色实体（几何仍为 44px，不改尺寸断言） ── */
+@media (max-width:760px){
+  .topbar #newFolderBtn, .topbar #newDocBtn{
+    background:transparent !important;
+    box-shadow:inset 0 0 0 1px color-mix(in oklab, var(--ink) 11%, transparent) !important;
+  }
+  .topbar #newFolderBtn svg, .topbar #newDocBtn svg{ opacity:.72; }
+  .topbar #newFolderBtn:active, .topbar #newDocBtn:active{
+    background:var(--e141-tonal, var(--paper-3)) !important;
+  }
+}
 </style>
 </body>
 </html>
