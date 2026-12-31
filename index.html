@@ -19597,7 +19597,19 @@ window.__E85 = {
 
 <style id="e56-style">
 /* E56 · 剪贴板兜底 + 微交互 + 主题揭示 */
-#e56SiteLink{ display:block; text-decoration:none; }
+#e56SiteLink{
+  display:flex; align-items:center; gap:.5rem;
+  margin:-.375rem var(--sp-5) var(--sp-5); padding:.55rem .75rem; min-height:40px;
+  border:1px solid var(--rule); border-radius:11px;
+  background:var(--paper); color:var(--ink-2);
+  font-size:.78rem; font-weight:500; text-decoration:none;
+  box-shadow:0 1px 0 oklch(100% 0 0 / .55) inset;
+  transition:background .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease), transform .2s var(--ease);
+}
+#e56SiteLink svg{ width:16px; height:16px; flex:none; color:var(--seal); }
+#e56SiteLink .arr{ margin-left:auto; opacity:.55; font-size:.78rem; }
+#e56SiteLink:hover{ background:var(--e141-tonal, oklch(97% .015 75)); border-color:var(--seal); color:var(--seal-deep); }
+#e56SiteLink:active{ transform:scale(.985); }
 #list .row{ isolation:isolate; }
 #list .row::before{
   content:""; position:absolute; left:0; top:10px; bottom:10px; width:2px; border-radius:2px;
@@ -20109,18 +20121,17 @@ renderSelection = function(){
 };
 
 (function initSiteEntry(){
-  const anchor = document.getElementById('guideBtn') || document.getElementById('resetBtn');
-  if (!anchor || !anchor.parentNode || document.getElementById('e56SiteLink')) return;
+  const brand = document.querySelector('#sidebar .brand');
+  if (!brand || !brand.parentNode || document.getElementById('e56SiteLink')) return;
   const a = document.createElement('a');
   a.id = 'e56SiteLink';
-  a.className = 'reset-link';
   a.href = '/landing.html';
   a.target = '_blank';
   a.rel = 'noopener';
-  a.textContent = '官网宣传页';
-  a.title = '切换到官网宣传页';
-  a.setAttribute('aria-label', '切换到官网宣传页');
-  anchor.parentNode.insertBefore(a, anchor);
+  a.title = '返回官网宣传页';
+  a.setAttribute('aria-label', '返回官网宣传页');
+  a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-site"/></svg><span>官网宣传页</span><span class="arr" aria-hidden="true">↗</span>';
+  brand.parentNode.insertBefore(a, brand.nextSibling);
 })();
 
 document.documentElement.dataset.e56 = 'clipboard-ui';
