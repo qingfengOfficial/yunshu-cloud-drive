@@ -39811,6 +39811,290 @@ function applyPreviewOnly(kind, value){
 
   window.__YS263 = api;
 })();
+
+  /* E164 · FeelCurve 动效增强（第四批，MCP 直连取官方规格）
+     bulk-action-bar / notification-bell / progressive-image-blur / tilt-card */
+  (function(){
+    'use strict';
+    if (window.__YS264) return;
+    const root = document.documentElement;
+    const reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const fineMQ = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+    function motionOn(){
+      if (root.getAttribute('data-anim') === 'off') return false;
+      return !(reduceMQ && reduceMQ.matches);
+    }
+    const api = { version: 'E164' };
+
+    /* ── 1. 多选批量操作栏 bulk-action-bar：lift 20px / duration 320ms ── */
+    (function(){
+      const LIFT = 20, DURATION = 320, SPRING = 'cubic-bezier(.25, 1.48, .45, 1)';
+      let prev = 0, liftAnim = null, fadeAnim = null;
+      function playEnter(){
+        const bar = document.getElementById('selectionBar');
+        if (!bar || bar.hidden || !motionOn() || typeof bar.animate !== 'function') return;
+        if (liftAnim){ try{ liftAnim.cancel(); }catch(_){} liftAnim = null; }
+        if (fadeAnim){ try{ fadeAnim.cancel(); }catch(_){} fadeAnim = null; }
+        try{
+          liftAnim = bar.animate([
+            { transform: 'translateY(' + LIFT + 'px)' },
+            { transform: 'translateY(0)' }
+          ], { duration: DURATION, easing: SPRING, fill: 'none' });
+          fadeAnim = bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION, easing: 'ease', fill: 'none' });
+          liftAnim.onfinish = function(){ liftAnim = null; };
+          fadeAnim.onfinish = function(){ fadeAnim = null; };
+        }catch(_){ liftAnim = null; fadeAnim = null; }
+      }
+      function playExit(rect){
+        const bar = document.getElementById('selectionBar');
+        if (!bar || !rect || !motionOn()) return;
+        const host = bar.parentElement || document.body;
+        const hostRect = host.getBoundingClientRect ? host.getBoundingClientRect() : { left: 0, top: 0 };
+        const ghost = bar.cloneNode(true);
+        ghost.removeAttribute('id');
+        ghost.removeAttribute('hidden');
+        ghost.classList.add('ys264-bulk-ghost');
+        ghost.querySelectorAll('[id]').forEach(function(node){ node.removeAttribute('id'); });
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.style.cssText += ';position:absolute;left:' + Math.round(rect.left - hostRect.left) + 'px;top:' + Math.round(rect.top - hostRect.top) + 'px;width:' + Math.round(rect.width) + 'px;height:' + Math.round(rect.height) + 'px;margin:0;display:flex;z-index:6;pointer-events:none;box-sizing:border-box;animation:none;';
+        host.appendChild(ghost);
+        let removed = false;
+        const done = function(){ if (removed) return; removed = true; if (ghost.parentNode) ghost.parentNode.removeChild(ghost); };
+        if (typeof ghost.animate === 'function'){
+          try{
+            const a1 = ghost.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + LIFT + 'px)' }], { duration: DURATION, easing: SPRING, fill: 'both' });
+            const a2 = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURATION, easing: 'ease', fill: 'both' });
+            Promise.all([a1.finished, a2.finished]).then(done, done);
+            setTimeout(done, DURATION + 160);
+          }catch(_){ done(); }
+        } else done();
+      }
+      const raw = window.renderSelection;
+      if (typeof raw === 'function'){
+        window.renderSelection = function(){
+          const bar = document.getElementById('selectionBar');
+          const target = (typeof state !== 'undefined' && state.selection) ? state.selection.size : 0;
+          const before = prev;
+          let rect = null, hadFocus = false;
+          if (bar && target === 0 && before > 0 && !bar.hidden){
+            rect = bar.getBoundingClientRect();
+            hadFocus = bar.contains(document.activeElement);
+          }
+          const out = raw.apply(this, arguments);
+          prev = target;
+          if (target > 0 && before === 0) playEnter();
+          else if (target === 0 && before > 0){
+            playExit(rect);
+            if (hadFocus){
+              const next = document.querySelector('#list .row, #list .tile');
+              if (next && typeof next.focus === 'function'){
+                requestAnimationFrame(function(){ try{ next.focus({ preventScroll: true }); }catch(_){ next.focus(); } });
+              }
+            }
+          }
+          return out;
+        };
+      }
+      api.bulk = { lift: LIFT, duration: DURATION, enter: playEnter, exit: playExit, count: function(){ return prev; }, wrapped: window.renderSelection !== raw };
+    })();
+
+    /* ── 2. 通知铃铛 notification-bell：angle 20° / duration 320ms ── */
+    (function(){
+      const BELL_ANGLE = 20, BELL_MS = 320;
+      const BELL_SWING = [0, 1, -0.8, 0.55, -0.29, 0.12, 0];
+      let lastUnread = 0, swingAnim = null, badgeAnim = null;
+      function badgeEl(){ return document.getElementById('e66NotifBadge'); }
+      function btnEl(){ return document.getElementById('e66NotifBtn'); }
+      function readUnread(){
+        const b = badgeEl();
+        if (!b || b.hidden) return 0;
+        const n = parseInt(String(b.textContent || '').replace(/[^0-9]/g, ''), 10);
+        return isNaN(n) ? 0 : n;
+      }
+      function swing(){
+        const btn = btnEl();
+        if (!btn || !motionOn()) return null;
+        const svg = btn.querySelector('svg');
+        if (!svg) return null;
+        if (swingAnim){ try{ swingAnim.cancel(); }catch(_){} swingAnim = null; }
+        try{
+          swingAnim = svg.animate(BELL_SWING.map(function(k){
+            return { transform: 'rotate(' + (k * BELL_ANGLE).toFixed(1) + 'deg)' };
+          }), { duration: BELL_MS, easing: 'ease-in-out', fill: 'none' });
+          swingAnim.onfinish = function(){ swingAnim = null; };
+          const b = badgeEl();
+          if (b && !b.hidden && typeof b.animate === 'function'){
+            if (badgeAnim){ try{ badgeAnim.cancel(); }catch(_){} }
+            badgeAnim = b.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: BELL_MS, easing: 'cubic-bezier(.25, 1.48, .45, 1)', fill: 'none' });
+          }
+          return swingAnim;
+        }catch(_){ return null; }
+      }
+      function onBadgeMutation(){
+        const n = readUnread();
+        if (n > lastUnread) swing();
+        lastUnread = n;
+      }
+      function hookBell(){
+        const b = badgeEl();
+        if (!b || b.dataset.ys264Obs === '1') return !!(b && b.dataset.ys264Obs === '1');
+        b.dataset.ys264Obs = '1';
+        lastUnread = readUnread();
+        new MutationObserver(onBadgeMutation).observe(b, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
+        return true;
+      }
+      hookBell();
+      if (!badgeEl()){
+        const boot = new MutationObserver(function(){
+          if (hookBell()) boot.disconnect();
+        });
+        boot.observe(document.body || document.documentElement, { childList: true, subtree: true });
+      }
+      api.bell = { swing: swing, unread: function(){ return lastUnread; }, angle: BELL_ANGLE, duration: BELL_MS };
+    })();
+
+    /* ── 3. 渐进清晰图片 progressive-image-blur：blur 16px / 800ms / scale 1.04 ── */
+    (function(){
+      const BLUR = 16, DURATION = 800, SCALE = 1.04;
+      const timers = new WeakMap();
+      function finish(img){
+        const t = timers.get(img);
+        if (t){ clearTimeout(t); timers.delete(img); }
+        img.classList.remove('ys264-pib-run');
+      }
+      function play(img){
+        if (!img || !img.isConnected || img.classList.contains('is-missing')) return false;
+        if (!motionOn()){ finish(img); return false; }
+        const prevTimer = timers.get(img);
+        if (prevTimer) clearTimeout(prevTimer);
+        img.classList.remove('ys264-pib-run');
+        void img.offsetWidth;
+        img.classList.add('ys264-pib-run');
+        const timer = setTimeout(function(){ finish(img); }, DURATION + 80);
+        timers.set(img, timer);
+        img.addEventListener('animationend', function onEnd(e){
+          if (e.target !== img) return;
+          img.removeEventListener('animationend', onEnd);
+          finish(img);
+        });
+        return true;
+      }
+      function bind(img){
+        if (!img || img.dataset.ys264Pib === '1') return;
+        img.dataset.ys264Pib = '1';
+        if (img.complete && img.naturalWidth > 0){
+          requestAnimationFrame(function(){ requestAnimationFrame(function(){ play(img); }); });
+        } else {
+          img.addEventListener('load', function(){ play(img); }, { once: true });
+        }
+      }
+      function scan(scope){
+        const host = (scope && typeof scope.querySelectorAll === 'function') ? scope : document;
+        host.querySelectorAll('.e15-photo img, .e71-tile img').forEach(bind);
+      }
+      let queued = false;
+      function queueScan(){
+        if (queued) return; queued = true;
+        requestAnimationFrame(function(){ queued = false; scan(); });
+      }
+      function init(){
+        scan();
+        const list = document.getElementById('list');
+        if (list && list.dataset.ys264PibObs !== '1'){
+          list.dataset.ys264PibObs = '1';
+          new MutationObserver(queueScan).observe(list, { childList: true, subtree: true });
+        }
+      }
+      init(); setTimeout(init, 0); setTimeout(init, 300);
+      api.image = { blur: BLUR, duration: DURATION, scale: SCALE, scan: scan, play: play, finish: finish };
+    })();
+
+    /* ── 4. 3D 倾斜卡片 tilt-card：16° / 800px / depth 48 / 260 / 22 ── */
+    (function(){
+      const ANGLE = 16, PERSPECTIVE = 800, DEPTH = 48, STIFFNESS = 260, DAMPING = 22;
+      const SELECTOR = '.e15-photo, .e71-tile';
+      const clamp = function(v, a, b){ return v < a ? a : v > b ? b : v; };
+      function allowed(){ return motionOn() && (!fineMQ || fineMQ.matches); }
+      function attach(el){
+        if (!el || el.dataset.ys264Tilt === '1') return;
+        el.dataset.ys264Tilt = '1';
+        let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, raf = 0, active = false, rect = null, last = 0;
+        function frame(now){
+          raf = 0;
+          const dt = Math.min(0.05, Math.max(0.001, (now - (last || now)) / 1000));
+          last = now;
+          const ax = -STIFFNESS * (x - tx) - DAMPING * vx;
+          const ay = -STIFFNESS * (y - ty) - DAMPING * vy;
+          vx += ax * dt; vy += ay * dt;
+          x += vx * dt; y += vy * dt;
+          const cx = clamp(x, -1, 1), cy = clamp(y, -1, 1);
+          const rx = -cy * ANGLE, ry = cx * ANGLE;
+          el.style.transform = 'perspective(' + PERSPECTIVE + 'px) rotateX(' + rx.toFixed(3) + 'deg) rotateY(' + ry.toFixed(3) + 'deg)';
+          const settled = !active && tx === 0 && ty === 0 &&
+            Math.abs(x) < 0.002 && Math.abs(y) < 0.002 && Math.abs(vx) < 0.01 && Math.abs(vy) < 0.01;
+          if (settled){
+            el.style.transform = '';
+            el.classList.remove('ys264-tilting');
+            x = y = vx = vy = 0; last = 0;
+            return;
+          }
+          raf = requestAnimationFrame(frame);
+        }
+        function kick(){ if (!raf) raf = requestAnimationFrame(frame); }
+        function follow(e){
+          if (!active || !rect || rect.width <= 0 || rect.height <= 0) return;
+          tx = clamp((2 * (e.clientX - rect.left)) / rect.width - 1, -1, 1);
+          ty = clamp((2 * (e.clientY - rect.top)) / rect.height - 1, -1, 1);
+          kick();
+        }
+        function enter(e){
+          if (e.pointerType && e.pointerType !== 'mouse') return;
+          if (!allowed()) return;
+          rect = el.getBoundingClientRect();
+          active = true;
+          el.classList.add('ys264-tilting');
+          follow(e);
+        }
+        function leave(){
+          if (!active) return;
+          active = false; rect = null; tx = 0; ty = 0; kick();
+        }
+        el.addEventListener('pointerenter', enter);
+        el.addEventListener('pointermove', function(e){
+          if (e.pointerType && e.pointerType !== 'mouse') return;
+          if (active) follow(e);
+        });
+        el.addEventListener('pointerdown', function(e){
+          if (e.pointerType && e.pointerType !== 'mouse') return;
+          if (!active) enter(e);
+        });
+        el.addEventListener('pointerleave', leave);
+        el.addEventListener('pointercancel', leave);
+        window.addEventListener('blur', leave);
+      }
+      function scan(scope){
+        const host = (scope && typeof scope.querySelectorAll === 'function') ? scope : document;
+        host.querySelectorAll(SELECTOR).forEach(attach);
+      }
+      let queued = false;
+      function queueTilt(){
+        if (queued) return; queued = true;
+        requestAnimationFrame(function(){ queued = false; scan(); });
+      }
+      function init(){
+        scan();
+        const list = document.getElementById('list');
+        if (list && list.dataset.ys264TiltObs !== '1'){
+          list.dataset.ys264TiltObs = '1';
+          new MutationObserver(queueTilt).observe(list, { childList: true, subtree: true });
+        }
+      }
+      init(); setTimeout(init, 0); setTimeout(init, 300);
+      api.tilt = { angle: ANGLE, perspective: PERSPECTIVE, depth: DEPTH, stiffness: STIFFNESS, damping: DAMPING, scan: scan, allowed: allowed };
+    })();
+
+    window.__YS264 = api;
+  })();
 </script>
 <style id="design-polish-20261229">
 /* ============================================================
@@ -40817,6 +41101,34 @@ html[data-anim="off"].ys260-vt::view-transition-new(root){ animation: none !impo
 :root[data-anim="off"] .e66-np-item.ys263-stagger{ animation: none !important; opacity: 1 !important; transform: none !important; }
 :root[data-anim="off"] .ys263-tip,
 :root[data-anim="off"] .ys263-tip-arrow{ transition: none !important; }
+</style>
+<style id="ys264-feel-style">
+/* E164 · FeelCurve 动效增强（第四批，MCP 直连取官方规格）
+   1. bulk-action-bar：多选批量操作栏上浮 20px / 320ms spring
+   2. notification-bell：未读增加时铃铛按 20° 逐次衰减摆动
+   3. progressive-image-blur：照片/媒体图片 16px 模糊 + 1.04 缩放在 800ms 内清晰
+   4. tilt-card：照片/媒体卡片桌面端 3D 倾斜（16° / 800px / 260 / 22） */
+.ys264-bulk-ghost{ pointer-events: none; }
+
+.e15-photo img.ys264-pib-run,
+.e71-tile img.ys264-pib-run{
+  animation: ys264-pib-in 800ms cubic-bezier(.2, .7, .2, 1) both;
+}
+@keyframes ys264-pib-in{
+  0%{ opacity: .35; filter: blur(16px); transform: scale(1.04); }
+  100%{ opacity: 1; filter: blur(0); transform: scale(1); }
+}
+
+:is(.e15-photo, .e71-tile).ys264-tilting{ will-change: transform; }
+#e66NotifBtn svg{ transform-origin: 50% 18%; }
+
+@media (prefers-reduced-motion: reduce){
+  .e15-photo img.ys264-pib-run,
+  .e71-tile img.ys264-pib-run{ animation: none !important; }
+  :is(.e15-photo, .e71-tile).ys264-tilting{ will-change: auto; }
+}
+:root[data-anim="off"] .e15-photo img.ys264-pib-run,
+:root[data-anim="off"] .e71-tile img.ys264-pib-run{ animation: none !important; }
 </style>
 </body>
 </html>
