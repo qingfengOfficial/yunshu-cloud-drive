@@ -22,7 +22,7 @@ c3becf42cad2235c138d6295d03bf10a4387db3e06ac4e5433c1a763e7d8bd6f     20825  docs
 cb537ce31e97164c2072a5bfeda251aec584884f95289fbb97a85c34a90a7990     32765  docs/MCP支持.md
 1dad5b4961efaadf5edccc188c45b3ac2914b6ca50ffbf897c7aa578c6a0d70f      2765  docs/README.md
 48d0918a386e99ac7c1bb924914b9cc390a8339d3bc46ff894ac651b7a28f377      7639  docs/REFACTOR_ASSESSMENT.md
-9cb60ecc1a1a0316ab35ddddb5261fd7bade11ecb8978196d8002ad6baee7de2      5892  docs/RELEASE_v2.5.0.md
+89eaaa28243e3dd4a25690cc17aeead4f6a31ce7f585a855fc5a2129fbe1c9ec      6659  docs/RELEASE_v2.5.0.md
 b0f6184193c87db1596d84fc9ec6e19dfb65e65e70b82758ac69b2eec1639eb3    177258  docs/assets/showcase-account-mobile.png
 35b1152cbb44ae0236a88c561ca002574b0bf9f720e90a21cf096a2647813169    564578  docs/assets/showcase-account.png
 ac5159cf1c43b2f9f05baf1b6044a437f6ccbd08d5bf98f066e6ea3970a36431    221671  docs/assets/showcase-admin.png
