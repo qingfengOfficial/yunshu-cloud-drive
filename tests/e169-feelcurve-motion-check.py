@@ -197,7 +197,9 @@ def main():
                 e80.ok(n['rows'] >= 2 and n['active'] >= 0, 'command palette rows & active: %s' % n)
                 c1 = pg.evaluate("() => { const c=document.querySelector('.ys269-cmd-cursor'), r=document.querySelector('#e55CmdList .e55-cmd-row.is-active'); const cr=c.getBoundingClientRect(), rr=r.getBoundingClientRect(); return {opacity:getComputedStyle(c).opacity, dy:Math.abs(cr.top-rr.top), h:Math.abs(cr.height-rr.height), tf:c.style.transform||''}; }")
                 e80.ok(c1['opacity'] == '1' and c1['dy'] < 2 and c1['h'] < 2 and 'translate3d' in c1['tf'], 'cursor overlays active row: %s' % c1)
-                pg.keyboard.press('ArrowDown'); pg.wait_for_timeout(380)
+                pg.keyboard.press('ArrowDown')
+                # 320ms 过渡在无头软件渲染下可能因帧调度晚于固定 380ms，等待游标实际贴合目标行
+                pg.wait_for_function("() => { const c=document.querySelector('.ys269-cmd-cursor'), r=document.querySelector('#e55CmdList .e55-cmd-row.is-active'); if(!c||!r) return false; const a=c.getBoundingClientRect(), b=r.getBoundingClientRect(); return __YS269.commandPalette.state().active > 0 && Math.abs(a.top-b.top) < 1.2; }", timeout=5000)
                 c2 = pg.evaluate("() => { const c=document.querySelector('.ys269-cmd-cursor'), r=document.querySelector('#e55CmdList .e55-cmd-row.is-active'); const cr=c.getBoundingClientRect(), rr=r.getBoundingClientRect(); return {dy:Math.abs(cr.top-rr.top), active:__YS269.commandPalette.state().active, opacity:getComputedStyle(c).opacity}; }")
                 e80.ok(c2['dy'] < 2 and c2['active'] == n['active'] + 1, 'cursor follows ArrowDown: %s' % c2)
                 pg.keyboard.press('ArrowUp'); pg.wait_for_timeout(380)

@@ -547,7 +547,12 @@ def main():
                 mo.locator('.ys268-swipe-del.is-on').tap(); mo.wait_for_timeout(1450)
                 after = mo.evaluate("() => ({rows:document.querySelectorAll('#list .row').length, toasts:[...document.querySelectorAll('#toasts .toast')].map(t=>t.innerText.replace(/\\n/g,'|')), open:__YS268.swipeDelete.openId()})")
                 e80.ok(after['rows'] == nrows - 1 and any('撤销' in x for x in after['toasts']) and after['open'] is None, 'swipe delete removes row & offers undo toast: %s' % after)
-                mo.locator('#toasts .toast .toast-action').last.click(); mo.wait_for_timeout(420)
+                mo.locator('#toasts .toast .toast-action').last.click()
+                try:
+                    mo.wait_for_function("(n) => document.querySelectorAll('#list .row').length === n && __YS268.undo.restored().length >= 1", arg=nrows, timeout=3000)
+                except Exception:
+                    pass
+                mo.wait_for_timeout(60)
                 und = mo.evaluate("() => ({restored:__YS268.undo.restored().length, rows:document.querySelectorAll('#list .row').length, els:document.querySelectorAll('.ys268-undo-restore').length})")
                 e80.ok(und['restored'] >= 1 and und['rows'] == nrows, 'mobile undo restores row with animation: %s' % und)
                 mo.wait_for_timeout(600)

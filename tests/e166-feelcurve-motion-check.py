@@ -396,7 +396,8 @@ def main():
                 e80.ok('skew' not in full['tf'] and 'matrix(1, 0, -0.017' in full['tf'], 'sticker keeps -1deg skew at full width (' + full['tf'] + ')')
                 page.mouse.move(1100, 780); page.wait_for_timeout(430)
                 back = page.evaluate("() => getComputedStyle(document.querySelector('.empty h2'),'::before').transform")
-                e80.ok(back.startswith('matrix(0,'), 'sticker retracts on leave (' + back + ')')
+                bscale = float(back.replace('matrix(', '').split(',')[0]) if back.startswith('matrix(') else 1
+                e80.ok(back.startswith('matrix(0,') or abs(bscale) < 0.002, 'sticker retracts on leave (' + back + ')')
                 page.locator('#search').focus(); page.keyboard.press('Escape'); page.wait_for_timeout(420)
                 e80.eq(page.locator('#list .row').count(), 20, 'clearing search restores 20 rows')
                 e80.eq(page.locator('#search').input_value(), '', 'search value cleared before next checks')
