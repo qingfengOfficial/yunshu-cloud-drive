@@ -35992,7 +35992,10 @@ document.addEventListener('click', e => {
 
 document.addEventListener('keydown', e => {
   if (isOpen && e.key === 'Escape'){
-    if (e.target && e.target.closest && e.target.closest('#ys270ThemeExt .is-dragging')) return;
+    if (e.target && e.target.closest && (
+      e.target.closest('#ys270ThemeExt .is-dragging') ||
+      (e.target.closest('#ys271ThemeExt') && document.querySelector('#ys271ThemeExt .is-dragging, #ys271ThemeExt .ys271-nd-stage.is-animating'))
+    )) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -38736,7 +38739,7 @@ pop.addEventListener('focusin', function(e){
 document.addEventListener('keydown', function(e){
   if (!isPopOpen()) return;
   const ae269 = document.activeElement;
-  if (ae269 && ae269.closest && ae269.closest('#ys269ColorFan, #ys269LightPad, #ys270ThemeExt')) return;
+  if (ae269 && ae269.closest && ae269.closest('#ys269ColorFan, #ys269LightPad, #ys270ThemeExt, #ys271ThemeExt')) return;
   if (!/^(ArrowDown|ArrowRight|ArrowUp|ArrowLeft|Home|End)$/.test(e.key)) return;
   const list = Array.from(pop.querySelectorAll('#thBody [data-es-opt]')).filter(el => el.offsetParent !== null);
   if (!list.length) return;
@@ -52831,6 +52834,3164 @@ ys270Init();
 win.__YS270.ready = true;
 })();
 
+/* ========== E171 · FeelCurve 20 项增强批次 ========== */
+/* ════════════════════════════════════════════════════════════
+   E171 · FeelCurve 官方规格增强批次（20 项）
+   scene-presets / aperture-control / sunrise-clock / time-adjuster /
+   noise-dissolve / elastic-slider / range-slider / bubble-collisions /
+   period-bars / radar-sweep / gooey-menu / card-shuffle /
+   scroll-squiggle-progress / rating-distribution / particle-text /
+   falling-letters / scroll-number-steps / permission-matrix /
+   reply-thread / fly-to-cart
+   ════════════════════════════════════════════════════════════ */
+(() => {
+  'use strict';
+  const win = window, doc = document;
+  const docEl = doc.documentElement;
+  const $ = (s, r) => (r || doc).querySelector(s);
+  const $$ = (s, r) => Array.from((r || doc).querySelectorAll(s));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const round = Math.round;
+  const pad2 = n => String(n).padStart(2, '0');
+  const isEn = () => {
+    try{
+      if (typeof enNow === 'function' && enNow()) return true;
+      if (docEl.getAttribute('data-ys-lang') === 'en') return true;
+      if (win.YunshuI18n && win.YunshuI18n.lang === 'en') return true;
+    }catch(_){}
+    return false;
+  };
+  const T = (zh, en) => isEn() ? en : zh;
+  const reducedMotion = () => {
+    try{
+      if (docEl.dataset.anim === 'off') return true;
+      if (win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+    }catch(_){}
+    return false;
+  };
+  const animateOn = () => !reducedMotion();
+  const safe = fn => { try{ return fn(); }catch(_){ return undefined; } };
+  const later = (fn, ms) => setTimeout(() => safe(fn), Math.max(0, ms || 0));
+  const bindOnce = (host, key) => { if (!host) return false; const k = '__ys271B_' + key; if (host[k]) return false; host[k] = 1; return true; };
+  const isolateEnter = root => { if (!root || root.__ys271Enter) return; root.__ys271Enter = 1; root.addEventListener('keydown', e => { if (e.key === 'Enter') e.stopPropagation(); }); };
+  const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const raf = fn => { try{ return requestAnimationFrame(fn); }catch(_){ return setTimeout(() => fn(Date.now()), 16); } };
+  const caf = id => { try{ cancelAnimationFrame(id); }catch(_){ try{ clearTimeout(id); }catch(__){} } };
+  const nowMs = () => { try{ return performance.now(); }catch(_){ return Date.now(); } };
+  const isShown = el => {
+    if (!el || !el.isConnected) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const inViewport = (x, y) => x >= 0 && y >= 0 && x <= (win.innerWidth || 0) && y <= (win.innerHeight || 0);
+  const makeId = (() => { let n = 0; return p => p + (++n); })();
+  const E = { ready: false, scans: 0, init: Date.now() };
+  const LANG_EVT = 'ys:langchange';
+  const SCAN_MS = 320;
+  let scanBound = false;
+
+  /* focus-preserving innerHTML helper for small re-renders */
+  function setHTMLKeepFocus(host, html){
+    const ae = doc.activeElement;
+    const id = ae && host.contains(ae) ? ae.id : '';
+    const key = id ? null : (ae && host.contains(ae) ? ae.getAttribute('data-k') : '');
+    host.innerHTML = html;
+    if (id){
+      const n = host.querySelector('#' + id.replace(/([^\w-])/g, '\\$1'));
+      if (n && typeof n.focus === 'function') safe(() => n.focus({ preventScroll: true }));
+    } else if (key){
+      const n = host.querySelector('[data-k="' + key.replace(/"/g, '\\"') + '"]');
+      if (n && typeof n.focus === 'function') safe(() => n.focus({ preventScroll: true }));
+    }
+  }
+/* ════════════════════════════════════════════════════════════
+   E171 · 主题工坊扩展（5 项）
+   scene-presets / aperture-control / sunrise-clock / time-adjuster / noise-dissolve
+   ════════════════════════════════════════════════════════════ */
+const SP = { bound:false, scene:'morning', light:true, fan:true, custom:false, transitions:0, toggles:0, keys:0, travel:16, duration:320, visible:true, els:null, io:null };
+const SP_PRESETS = { morning:{ light:true, fan:true }, focus:{ light:true, fan:false }, night:{ light:false, fan:false } };
+const SP_SCENE_LABEL = { morning:['早晨','Morning'], focus:['专注','Focus'], night:['夜间','Night'], custom:['自定义','Custom'] };
+
+function spRender(){
+  const el = SP.els; if (!el) return;
+  const label = SP_SCENE_LABEL[SP.scene] || SP_SCENE_LABEL.custom;
+  if (el.state) el.state.textContent = T(label[0], label[1]);
+  if (el.win){
+    el.win.dataset.scene = SP.scene;
+    el.win.classList.toggle('is-light', SP.light);
+    el.win.classList.toggle('is-fan', SP.fan);
+    el.win.classList.toggle('is-custom', SP.custom);
+  }
+  Object.keys(SP_PRESETS).forEach(n => {
+    const btn = el.scenes && el.scenes.querySelector('[data-ys271-sp-scene="' + n + '"]');
+    if (btn){
+      const on = !SP.custom && SP.scene === n;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  });
+  const map = { light:SP.light, fan:SP.fan };
+  Object.keys(map).forEach(k => {
+    const btn = el[k];
+    if (!btn) return;
+    btn.setAttribute('aria-checked', map[k] ? 'true' : 'false');
+    btn.classList.toggle('is-on', map[k]);
+    const thumb = btn.querySelector('.ys271-sp-thumb');
+    if (thumb){
+      thumb.style.transform = 'translateX(' + (map[k] ? SP.travel : 0) + 'px)';
+      thumb.dataset.on = map[k] ? '1' : '0';
+    }
+  });
+  const card = el.card;
+  if (card) card.classList.toggle('is-custom', SP.custom);
+}
+function spApplyScene(name, opts){
+  const p = SP_PRESETS[name]; if (!p) return;
+  SP.scene = name; SP.light = !!p.light; SP.fan = !!p.fan; SP.custom = false;
+  if (!opts || !opts.silent){ SP.transitions++; }
+  SP.els && SP.els.el && SP.els.el.classList.toggle('is-switching', true);
+  later(() => { SP.els && SP.els.el && SP.els.el.classList.remove('is-switching'); }, SP.duration + 20);
+  spRender();
+}
+function spToggle(which, opts){
+  if (which !== 'light' && which !== 'fan') return;
+  SP[which] = !SP[which];
+  SP.scene = 'custom'; SP.custom = true;
+  if (!opts || !opts.silent){ SP.toggles++; SP.transitions++; }
+  spRender();
+}
+function bindScenePresets(el){
+  const host = el.querySelector('.ys271-sp-card'); if (!host) return;
+  SP.els = {
+    el: host,
+    win: host.querySelector('#ys271SpWindow'),
+    state: host.querySelector('#ys271SpState'),
+    scenes: host.querySelector('.ys271-sp-scenes'),
+    light: host.querySelector('#ys271SpLight'),
+    fan: host.querySelector('#ys271SpFanBtn'),
+    card: host
+  };
+  if (bindOnce(host, 'sp')){
+    host.addEventListener('click', e => {
+      const sc = e.target.closest && e.target.closest('[data-ys271-sp-scene]');
+      if (sc){ e.preventDefault(); SP.keys += (e.detail === 0 ? 1 : 0); spApplyScene(sc.dataset.ys271SpScene); return; }
+      const sw = e.target.closest && e.target.closest('[data-ys271-sp-switch]');
+      if (sw){
+        e.preventDefault();
+        const w = sw.dataset.ys271SpSwitch;
+        SP.keys += (e.detail === 0 ? 1 : 0);
+        spToggle(w);
+      }
+    });
+    SP.bound = true;
+  }
+  if (SP.io){ try{ SP.io.disconnect(); }catch(_){} SP.io = null; }
+  if (typeof IntersectionObserver === 'function' && SP.els.win){
+    SP.io = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        SP.visible = en.isIntersecting;
+        SP.els && SP.els.el && SP.els.el.classList.toggle('is-offscreen', !en.isIntersecting);
+      });
+    }, { threshold: 0.05 });
+    safe(() => SP.io.observe(SP.els.win));
+  }
+  spRender();
+}
+
+/* ── aperture-control ── */
+const AP = { bound:false, index:2, drag:null, commits:0, snaps:0, cancels:0, keys:0, dragging:false, angleParam:30, duration:320, reduced:false, els:null };
+function apFstop(){ return 'f/' + (2 + AP.index); }
+function apOpenPct(idx){ const i = idx == null ? AP.index : idx; return 34 - (i / 6) * 23; }
+function apAngle(){ return (AP.index / 6) * AP.angleParam; }
+function apBuildBlades(pathsEl, openPct, rot){
+  if (!pathsEl) return;
+  const cx = 70, cy = 70, innerD = 96;
+  const R = (openPct / 100) * innerD / 2;
+  const pts = [];
+  for (let i = 0; i < 8; i++){
+    const a = (i * 45 - 90) * Math.PI / 180;
+    pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]);
+  }
+  let html = '';
+  for (let i = 0; i < 8; i++){
+    const v1 = pts[i], v2 = pts[(i + 1) % 8];
+    const aOut = ((i + 1) * 45 - 90 + 26) * Math.PI / 180;
+    const bOut = ((i * 45 - 90) + 42) * Math.PI / 180;
+    const o1 = [cx + 49 * Math.cos(aOut), cy + 49 * Math.sin(aOut)];
+    const o2 = [cx + 49 * Math.cos(bOut), cy + 49 * Math.sin(bOut)];
+    const d = 'M' + v1[0].toFixed(2) + ' ' + v1[1].toFixed(2) +
+      'L' + v2[0].toFixed(2) + ' ' + v2[1].toFixed(2) +
+      'L' + o1[0].toFixed(2) + ' ' + o1[1].toFixed(2) +
+      'L' + o2[0].toFixed(2) + ' ' + o2[1].toFixed(2) + 'Z';
+    html += '<path d="' + d + '" class="ys271-ap-blade b' + (i % 2) + '"/>';
+  }
+  pathsEl.innerHTML = html;
+  pathsEl.style.transform = 'rotate(' + rot.toFixed(2) + 'deg)';
+  pathsEl.style.transformOrigin = '70px 70px';
+  pathsEl.dataset.rot = rot.toFixed(2);
+  pathsEl.dataset.openRadius = R.toFixed(2);
+  pathsEl.dataset.openPct = String(openPct);
+}
+function apRender(immediate){
+  const el = AP.els; if (!el) return;
+  const f = apFstop();
+  const pct = apOpenPct();
+  const rot = apAngle();
+  if (el.read) el.read.textContent = f;
+  if (el.range){
+    el.range.value = String(AP.index);
+    el.range.setAttribute('aria-valuetext', T('光圈 ' + f, 'Aperture ' + f));
+    el.range.classList.toggle('is-immediate', !!immediate || !animateOn());
+  }
+  if (el.blades){
+    el.blades.classList.toggle('is-immediate', !!immediate || !animateOn());
+    apBuildBlades(el.blades, pct, rot);
+  }
+  if (el.stage){
+    el.stage.dataset.index = String(AP.index);
+    el.stage.dataset.fstop = f;
+    el.stage.dataset.openPct = pct.toFixed(2);
+    el.stage.setAttribute('aria-valuenow', String(AP.index));
+    el.stage.setAttribute('aria-valuetext', f);
+    el.stage.style.setProperty('--ys271-ap-open', pct.toFixed(2));
+    el.stage.style.setProperty('--ys271-ap-rot', rot.toFixed(2) + 'deg');
+    el.stage.style.setProperty('--ys271-ap-dur', AP.duration + 'ms');
+    const ang = -120 + AP.index * 40;
+    const rad = ang * Math.PI / 180;
+    const mx = 70 + 44 * Math.sin(rad);
+    const my = 70 - 44 * Math.cos(rad);
+    if (el.mark){
+      el.mark.setAttribute('cx', mx.toFixed(2));
+      el.mark.setAttribute('cy', my.toFixed(2));
+      el.mark.dataset.angle = String(ang);
+    }
+  }
+  if (el.preview){
+    const blur = (1 - AP.index / 6) * 4;
+    el.preview.style.setProperty('--ys271-ap-blur', blur.toFixed(2) + 'px');
+    el.preview.dataset.blur = blur.toFixed(2);
+  }
+  if (el.hint) el.hint.textContent = T('孔径 ' + apOpenPct().toFixed(1) + '% · 旋转 ' + rot.toFixed(1) + '°', 'Opening ' + apOpenPct().toFixed(1) + '% · rotate ' + rot.toFixed(1) + '°');
+}
+function apSet(idx, source, opts){
+  const ni = clamp(round(Number(idx) || 0), 0, 6);
+  const changed = ni !== AP.index;
+  AP.index = ni;
+  if (!opts || !opts.silent){
+    if (source === 'key') AP.keys++;
+    if (source === 'commit'){ AP.commits++; AP.snaps++; }
+  }
+  apRender(source === 'init');
+  return changed;
+}
+function apAngleFromPointer(e, stage){
+  const r = stage.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const dx = e.clientX - cx, dy = e.clientY - cy;
+  let ang = Math.atan2(dx, -dy) * 180 / Math.PI;
+  ang = clamp(ang, -120, 120);
+  const idx = round((ang + 120) / 40);
+  return { ang, idx: clamp(idx, 0, 6) };
+}
+function bindAperture(el){
+  const host = el.querySelector('.ys271-ap-card'); if (!host) return;
+  const stage = host.querySelector('#ys271Aperture');
+  const range = host.querySelector('#ys271ApRange');
+  const blades = host.querySelector('#ys271ApBlades');
+  const mark = host.querySelector('#ys271ApMark');
+  if (!stage || !range || !blades) return;
+  const ticks = host.querySelector('#ys271ApTicks');
+  if (ticks && !ticks.childElementCount){
+    let h = '';
+    for (let i = 0; i < 7; i++){
+      const ang = (-120 + i * 40) * Math.PI / 180;
+      const x1 = 70 + 44 * Math.sin(ang), y1 = 70 - 44 * Math.cos(ang);
+      const x2 = 70 + 50 * Math.sin(ang), y2 = 70 - 50 * Math.cos(ang);
+      h += '<line x1="' + x1.toFixed(2) + '" y1="' + y1.toFixed(2) + '" x2="' + x2.toFixed(2) + '" y2="' + y2.toFixed(2) + '" class="ys271-ap-tick" data-i="' + i + '"/>';
+    }
+    ticks.innerHTML = h;
+  }
+  AP.els = {
+    host, stage, range, blades, mark,
+    read: host.querySelector('#ys271ApRead'),
+    preview: host.querySelector('.ys271-ap-preview'),
+    hint: host.querySelector('#ys271ApHint')
+  };
+  AP.reduced = reducedMotion();
+  if (bindOnce(host, 'ap')){
+    const endDrag = (e, cancel) => {
+      const d = AP.drag; if (!d) return;
+      if (e && e.pointerId !== undefined && d.pid !== e.pointerId) return;
+      AP.drag = null; AP.dragging = false; stage.classList.remove('is-dragging');
+      try{ stage.releasePointerCapture(d.pid); }catch(_){}
+      if (cancel){
+        AP.cancels++;
+        apSet(d.base, 'cancel', { silent:true });
+      } else {
+        apSet(d.preview, 'commit');
+      }
+    };
+    stage.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      const pt = apAngleFromPointer(e, stage);
+      AP.drag = { pid: e.pointerId, base: AP.index, preview: pt.idx, lastAng: pt.ang, moved: false };
+      AP.dragging = true; stage.classList.add('is-dragging');
+      try{ stage.setPointerCapture(e.pointerId); }catch(_){}
+      apSet(pt.idx, 'preview', { silent:true });
+      safe(() => range.focus({ preventScroll:true }));
+    });
+    stage.addEventListener('pointermove', e => {
+      const d = AP.drag; if (!d || (e.pointerId !== undefined && d.pid !== e.pointerId)) return;
+      e.preventDefault();
+      const pt = apAngleFromPointer(e, stage);
+      d.preview = pt.idx; d.lastAng = pt.ang; d.moved = true;
+      apSet(pt.idx, 'preview', { silent:true });
+    });
+    stage.addEventListener('pointerup', e => endDrag(e, false));
+    stage.addEventListener('pointercancel', e => endDrag(e, true));
+    stage.addEventListener('lostpointercapture', e => { if (AP.drag) endDrag(e, true); });
+    const apEsc = e => {
+      if (e.key === 'Escape' && AP.drag){ e.preventDefault(); e.stopPropagation(); endDrag({ pointerId: AP.drag.pid }, true); }
+    };
+    stage.addEventListener('keydown', apEsc);
+    range.addEventListener('keydown', apEsc);
+    range.addEventListener('input', () => {
+      apSet(Number(range.value), 'preview', { silent:true });
+    });
+    range.addEventListener('change', () => {
+      AP.commits++; AP.snaps++;
+      apSet(Number(range.value), 'commit', { silent:true });
+    });
+    range.addEventListener('keydown', e => {
+      if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)) AP.keys++;
+    });
+    AP.bound = true;
+  }
+  apRender(true);
+}
+
+/* ── sunrise-clock ── */
+const SC = { bound:false, hour:7, baseHour:7, committed:7, dragging:false, drag:null, travel:16, duration:320, commits:0, cancels:0, snaps:0, keys:0, reduced:false, els:null };
+function scSunPos(hour){
+  const frac = (clamp(hour, 6, 12) - 6) / 6;
+  const ang = Math.PI - frac * Math.PI;
+  return { x:160 + 118 * Math.cos(ang), y:82 - 52 * Math.sin(ang), frac };
+}
+function scMix(a, b, t){ return a.map((v, i) => round(v + (b[i] - v) * t)); }
+function scRgb(a){ return 'rgb(' + a[0] + ',' + a[1] + ',' + a[2] + ')'; }
+function scRender(immediate){
+  const el = SC.els; if (!el) return;
+  const h = clamp(SC.hour, 6, 12);
+  const pos = scSunPos(h);
+  const frac = pos.frac;
+  if (el.handle){
+    el.handle.style.left = (pos.x / 320 * 100).toFixed(3) + '%';
+    el.handle.style.top = (pos.y / 110 * 100).toFixed(3) + '%';
+    el.handle.setAttribute('aria-valuenow', String(round(h * 10) / 10));
+    el.handle.setAttribute('aria-valuetext', pad2(round(h)) + ':00');
+    el.handle.classList.toggle('is-dragging', SC.dragging);
+    el.handle.classList.toggle('is-snapping', !!el.snapping && animateOn() && !immediate);
+  }
+  if (el.read) el.read.textContent = pad2(round(h)) + ':00';
+  if (el.stage){
+    const dawn = [238, 172, 128], noon = [112, 180, 232];
+    const top = scMix(dawn, noon, frac);
+    const bot = scMix([250, 224, 186], [205, 232, 250], frac);
+    el.stage.style.setProperty('--ys271-sc-top', scRgb(top));
+    el.stage.style.setProperty('--ys271-sc-bot', scRgb(bot));
+    el.stage.style.setProperty('--ys271-sc-frac', frac.toFixed(3));
+    el.stage.dataset.phase = frac < 0.22 ? 'dawn' : (frac < 0.72 ? 'morning' : 'noon');
+    el.stage.style.setProperty('--ys271-sc-sun-x', (pos.x / 320 * 100).toFixed(2) + '%');
+  }
+  if (el.clouds){
+    el.clouds.style.transform = 'translate(' + (frac * 16).toFixed(2) + 'px, 0)';
+    el.clouds.style.opacity = (0.85 - frac * 0.25).toFixed(2);
+  }
+  if (el.refl){
+    el.refl.setAttribute('cx', pos.x.toFixed(2));
+    el.refl.setAttribute('rx', (18 + frac * 20).toFixed(2));
+    el.refl.style.opacity = (0.18 + frac * 0.42).toFixed(2);
+  }
+  if (el.arcDot){
+    el.arcDot.setAttribute('cx', pos.x.toFixed(2));
+    el.arcDot.setAttribute('cy', pos.y.toFixed(2));
+  }
+}
+function scCommit(hour, source){
+  SC.committed = hour; SC.hour = hour; SC.baseHour = hour;
+  if (source === 'drag'){ SC.commits++; SC.snaps++; }
+  if (source === 'key'){ SC.commits++; SC.keys++; }
+  SC.els.snapping = true;
+  scRender(false);
+  later(() => { if (SC.els) SC.els.snapping = false; scRender(false); }, SC.duration + 10);
+}
+function bindSunrise(el){
+  const host = el.querySelector('.ys271-sc-card'); if (!host) return;
+  const stage = host.querySelector('#ys271ScStage');
+  const handle = host.querySelector('#ys271ScHandle');
+  if (!stage || !handle) return;
+  if (handle.parentElement !== stage){
+    // Handle must overlay the SVG stage, not an inner scroll area
+  }
+  SC.els = {
+    host, stage, handle,
+    read: host.querySelector('#ys271ScRead'),
+    clouds: host.querySelector('#ys271ScClouds'),
+    refl: host.querySelector('#ys271ScRefl'),
+    arcDot: host.querySelector('#ys271ScArcDot')
+  };
+  SC.reduced = reducedMotion();
+  if (bindOnce(host, 'sc')){
+    const end = (e, cancel) => {
+      const d = SC.drag; if (!d) return;
+      if (e && e.pointerId !== undefined && d.pid !== e.pointerId) return;
+      SC.drag = null; SC.dragging = false;
+      try{ handle.releasePointerCapture(d.pid); }catch(_){}
+      if (cancel){
+        SC.hour = d.base; SC.cancels++;
+        scRender(false);
+      } else {
+        const snapped = clamp(round(SC.hour), 6, 12);
+        scCommit(snapped, 'drag');
+      }
+    };
+    handle.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      SC.drag = { pid: e.pointerId, startY: e.clientY, base: SC.baseHour, moved: false };
+      SC.dragging = true;
+      try{ handle.setPointerCapture(e.pointerId); }catch(_){}
+      scRender(false);
+      safe(() => handle.focus({ preventScroll:true }));
+    });
+    handle.addEventListener('pointermove', e => {
+      const d = SC.drag; if (!d || (e.pointerId !== undefined && d.pid !== e.pointerId)) return;
+      e.preventDefault(); e.stopPropagation();
+      const dy = d.startY - e.clientY;
+      const nh = clamp(d.base + dy / SC.travel, 6, 12);
+      SC.hour = nh; d.moved = true;
+      scRender(false);
+    });
+    handle.addEventListener('pointerup', e => { e.stopPropagation(); end(e, false); });
+    handle.addEventListener('pointercancel', e => { e.stopPropagation(); end(e, true); });
+    handle.addEventListener('lostpointercapture', e => { if (SC.drag) end(e, true); });
+    handle.addEventListener('keydown', e => {
+      if (['ArrowUp','ArrowRight','ArrowDown','ArrowLeft','Home','End','Escape'].includes(e.key)){
+        if (e.key === 'Escape'){
+          e.preventDefault(); e.stopPropagation();
+          if (SC.drag) end({ pointerId: SC.drag.pid }, true);
+          return;
+        }
+        e.preventDefault(); e.stopPropagation();
+        let nh = SC.baseHour;
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') nh = clamp(SC.baseHour + 1, 6, 12);
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') nh = clamp(SC.baseHour - 1, 6, 12);
+        else if (e.key === 'Home') nh = 6;
+        else if (e.key === 'End') nh = 12;
+        scCommit(nh, 'key');
+      }
+    });
+    SC.bound = true;
+  }
+  SC.hour = SC.baseHour;
+  scRender(true);
+}
+
+/* ── time-adjuster ── */
+const TA = { bound:false, hour:7, minute:0, baseHour:7, baseMinute:0, drag:null, dragging:false, travel:16, duration:320, dragStep:20, rolls:0, commits:0, cancels:0, drags:0, keys:0, lastDir:0, reduced:false, els:null };
+function taText(h, m){ return pad2(h) + ':' + pad2(m); }
+function taRender(opts){
+  const el = TA.els; if (!el) return;
+  const h = pad2(TA.hour), m = pad2(TA.minute);
+  if (el.read) el.read.textContent = taText(TA.hour, TA.minute);
+  if (el.hVals) el.hVals.setAttribute('aria-label', T('小时 ' + h, 'Hour ' + h));
+  if (el.mVals) el.mVals.setAttribute('aria-label', T('分钟 ' + m, 'Minute ' + m));
+  const updateDigits = (vals, text, dir, animate) => {
+    if (!vals) return;
+    const spans = vals.querySelectorAll('.ys271-ta-digit');
+    if (!spans.length) return;
+    const old = vals.dataset.val || '';
+    if (old === text){ spans[0].textContent = text[0]; spans[1].textContent = text[1]; vals.dataset.val = text; return; }
+    const dirs = dir === 0 ? [1, -1] : [dir, -dir];
+    spans.forEach((sp, i) => {
+      sp.textContent = text[i];
+      if (animate && animateOn() && dir !== 0 && typeof sp.animate === 'function'){
+        const d = dirs[i] * TA.travel;
+        safe(() => sp.animate([
+          { transform:'translateY(' + d + 'px)', opacity:.25 },
+          { transform:'translateY(0)', opacity:1 }
+        ], { duration:TA.duration, easing:'cubic-bezier(.22,1,.36,1)' }));
+      }
+    });
+    vals.dataset.val = text;
+  };
+  updateDigits(el.hVals, h, opts && opts.dir != null ? opts.dir : 0, opts && opts.animate);
+  updateDigits(el.mVals, m, opts && opts.dir != null ? opts.dir : 0, opts && opts.animate);
+}
+function taSet(unit, delta, source, opts){
+  const dir = delta >= 0 ? 1 : -1;
+  if (unit === 'h'){
+    TA.hour = ((TA.hour + delta) % 24 + 24) % 24;
+  } else {
+    TA.minute = ((TA.minute + delta * 5) % 60 + 60) % 60;
+  }
+  TA.lastDir = dir;
+  if (!opts || !opts.silent){
+    if (source === 'click'){ TA.rolls++; if (opts && opts.key) TA.keys++; }
+    if (source === 'commit'){ TA.commits++; TA.rolls++; }
+    if (source === 'preview'){ /* preview only */ }
+  }
+  taRender({ dir, animate: !opts || opts.animate !== false });
+}
+function bindTimeAdjuster(el){
+  const host = el.querySelector('.ys271-ta-card'); if (!host) return;
+  const hVals = host.querySelector('#ys271TaH');
+  const mVals = host.querySelector('#ys271TaM');
+  if (!hVals || !mVals) return;
+  TA.els = {
+    host, hVals, mVals,
+    read: host.querySelector('#ys271TaRead')
+  };
+  TA.reduced = reducedMotion();
+  if (bindOnce(host, 'ta')){
+    host.addEventListener('click', e => {
+      const btn = e.target.closest && e.target.closest('[data-ys271-ta]');
+      if (!btn) return;
+      e.preventDefault();
+      const code = btn.dataset.ys271Ta;
+      const unit = code[0];
+      const delta = code.endsWith('up') ? 1 : -1;
+      taSet(unit, delta, 'click', { key: e.detail === 0 });
+    });
+    const startDrag = (e, unit, vals) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      TA.drag = { pid: e.pointerId, unit, vals, startY: e.clientY, baseH: TA.hour, baseM: TA.minute, steps: 0 };
+      TA.dragging = true;
+      try{ vals.setPointerCapture(e.pointerId); }catch(_){}
+      vals.classList.add('is-dragging');
+      safe(() => vals.focus && vals.focus({ preventScroll:true }));
+    };
+    [['h', hVals], ['m', mVals]].forEach(([unit, vals]) => {
+      vals.addEventListener('pointerdown', e => startDrag(e, unit, vals));
+      vals.addEventListener('pointermove', e => {
+        const d = TA.drag; if (!d || d.vals !== vals || (e.pointerId !== undefined && d.pid !== e.pointerId)) return;
+        e.preventDefault();
+        const steps = round((d.startY - e.clientY) / TA.dragStep);
+        d.steps = steps;
+        if (unit === 'h'){
+          TA.hour = ((d.baseH + steps) % 24 + 24) % 24;
+          TA.minute = d.baseM;
+        } else {
+          TA.hour = d.baseH;
+          const total = d.baseM + steps * 5;
+          TA.minute = ((total % 60) + 60) % 60;
+        }
+        TA.lastDir = steps >= 0 ? 1 : -1;
+        taRender({ dir: steps === 0 ? 0 : TA.lastDir, animate:false });
+      });
+      const end = (e, cancel) => {
+        const d = TA.drag; if (!d || d.vals !== vals) return;
+        if (e && e.pointerId !== undefined && d.pid !== e.pointerId) return;
+        TA.drag = null; TA.dragging = false;
+        vals.classList.remove('is-dragging');
+        try{ vals.releasePointerCapture(d.pid); }catch(_){}
+        if (cancel){
+          TA.hour = d.baseH; TA.minute = d.baseM; TA.cancels++;
+          taRender({ dir:0, animate:false });
+        } else {
+          TA.commits++; TA.drags++; TA.rolls++;
+          taRender({ dir: TA.lastDir || 1, animate:true });
+        }
+      };
+      vals.addEventListener('pointerup', e => end(e, false));
+      vals.addEventListener('pointercancel', e => end(e, true));
+      vals.addEventListener('lostpointercapture', e => { if (TA.drag && TA.drag.vals === vals) end(e, true); });
+      vals.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && TA.drag && TA.drag.vals === vals){
+          e.preventDefault(); e.stopPropagation(); end({ pointerId: TA.drag.pid }, true);
+        }
+      });
+    });
+    TA.bound = true;
+  }
+  TA.hour = TA.baseHour; TA.minute = TA.baseMinute;
+  taRender({ dir:0, animate:false });
+}
+
+/* ── noise-dissolve ── */
+const ND = { bound:false, roughness:50, duration:1000, W:160, H:90, canvas:null, ctx:null, day:null, night:null, noise:null, img:null, scores:null, mode:'day', from:'day', to:'night', anim:0, dir:1, progress:0, animating:false, settled:true, clicks:0, reversals:0, escapes:0, frames:0, edgePixels:0, origin:{ x:0.5, y:0.5 }, raf:0, last:0, reduced:false, els:null };
+function ndHash(x, y){ const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+function ndVNoise(x, y){
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = ndHash(xi, yi), b = ndHash(xi + 1, yi), c = ndHash(xi, yi + 1), d = ndHash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function ndNoiseAt(x, y){
+  return clamp(0.56 * ndVNoise(x / 26, y / 26) + 0.30 * ndVNoise(x / 11 + 31, y / 11 + 17) + 0.14 * ndVNoise(x / 5 + 7, y / 5 + 3), 0, 1);
+}
+function ndBuildScenes(){
+  const W = ND.W, H = ND.H;
+  const day = new Uint8ClampedArray(W * H * 4);
+  const night = new Uint8ClampedArray(W * H * 4);
+  const noise = new Float32Array(W * H);
+  for (let y = 0; y < H; y++){
+    for (let x = 0; x < W; x++){
+      const i = (y * W + x) * 4, t = y / (H - 1);
+      // day: warm sky, soft sun, hills, lake
+      let r = 150 + (250 - 150) * (1 - t) * 0.55 + t * 40;
+      let g = 198 + (236 - 198) * (1 - t) * 0.6 + t * 18;
+      let b = 226 + (198 - 226) * t + 40 * (1 - t);
+      const dxs = x - 116, dys = y - 30, ds = Math.sqrt(dxs * dxs + dys * dys);
+      if (ds < 18){ const k = 1 - ds / 18; r = r + (255 - r) * k; g = g + (238 - g) * k; b = b + (170 - b) * k; }
+      const hill = 64 + 8 * Math.sin(x / 21) + 5 * Math.sin(x / 9 + 1.4);
+      if (y > hill){ const k = clamp((y - hill) / 12, 0, 1); r += (76 - r) * k; g += (116 - g) * k; b += (86 - b) * k; }
+      if (y > 72){ const k = clamp((y - 72) / 10, 0, 1); r += (128 - r) * k; g += (176 - g) * k; b += (196 - b) * k; }
+      day[i] = r; day[i + 1] = g; day[i + 2] = b; day[i + 3] = 255;
+      // night: deep blue sky, moon, stars, darker hills & water reflection
+      let nr = 18 + (42 - 18) * (1 - t), ng = 26 + (50 - 26) * (1 - t), nb = 54 + (86 - 54) * (1 - t);
+      const mx = x - 118, my = y - 30, dm = Math.sqrt(mx * mx + my * my);
+      if (dm < 14){ const k = 1 - dm / 14; nr += (242 - nr) * k; ng += (236 - ng) * k; nb += (200 - nb) * k; }
+      const star = ndHash(x * 3 + 1, y * 7 + 2);
+      if (y < 52 && star > 0.985){ nr = 225; ng = 230; nb = 248; }
+      if (y > hill){ const k = clamp((y - hill) / 12, 0, 1); nr += (28 - nr) * k; ng += (46 - ng) * k; nb += (62 - nb) * k; }
+      if (y > 72){ const k = clamp((y - 72) / 10, 0, 1); nr += (32 - nr) * k; ng += (56 - ng) * k; nb += (78 - nb) * k; }
+      night[i] = nr; night[i + 1] = ng; night[i + 2] = nb; night[i + 3] = 255;
+      noise[y * W + x] = ndNoiseAt(x, y);
+    }
+  }
+  ND.day = day; ND.night = night; ND.noise = noise;
+}
+function ndDrawSettled(){
+  if (!ND.ctx || !ND.day) return;
+  const src = ND.mode === 'day' ? ND.day : ND.night;
+  const im = ND.img;
+  im.data.set(src);
+  ND.ctx.putImageData(im, 0, 0);
+  ND.edgePixels = 0;
+}
+function ndComputeScores(ox, oy){
+  const W = ND.W, H = ND.H, r = ND.roughness / 100;
+  const scores = new Float32Array(W * H);
+  const cx = ox * (W - 1), cy = oy * (H - 1);
+  let maxD = 1;
+  [[0, 0], [W - 1, 0], [0, H - 1], [W - 1, H - 1]].forEach(([x, y]) => {
+    const d = Math.hypot(x - cx, y - cy);
+    if (d > maxD) maxD = d;
+  });
+  for (let y = 0; y < H; y++){
+    for (let x = 0; x < W; x++){
+      const i = y * W + x;
+      const d = Math.hypot(x - cx, y - cy) / maxD;
+      const n = ND.noise[i];
+      scores[i] = (d + r * n) / (1 + r);
+    }
+  }
+  ND.scores = scores;
+  ND.origin = { x:ox, y:oy };
+}
+function ndDrawAnim(){
+  const W = ND.W, H = ND.H, p = clamp(ND.anim, 0, 1);
+  const from = ND.from === 'day' ? ND.day : ND.night;
+  const to = ND.to === 'day' ? ND.day : ND.night;
+  const out = ND.img.data;
+  let edge = 0;
+  const edgeW = 0.018;
+  for (let i = 0, n = W * H; i < n; i++){
+    const s = ND.scores[i];
+    const j = i * 4;
+    if (s <= p){
+      out[j] = to[j]; out[j + 1] = to[j + 1]; out[j + 2] = to[j + 2]; out[j + 3] = 255;
+    } else {
+      out[j] = from[j]; out[j + 1] = from[j + 1]; out[j + 2] = from[j + 2]; out[j + 3] = 255;
+    }
+    if (p > 0.004 && p < 0.996 && Math.abs(s - p) <= edgeW){
+      out[j] = round(out[j] + (255 - out[j]) * 0.72);
+      out[j + 1] = round(out[j + 1] + (248 - out[j + 1]) * 0.72);
+      out[j + 2] = round(out[j + 2] + (214 - out[j + 2]) * 0.72);
+      edge++;
+    }
+  }
+  ND.ctx.putImageData(ND.img, 0, 0);
+  ND.edgePixels = p > 0.004 && p < 0.996 ? edge : 0;
+}
+function ndStop(){
+  if (ND.raf){ caf(ND.raf); ND.raf = 0; }
+  ND.last = 0;
+}
+function ndStart(){
+  if (ND.raf) return;
+  ND.last = 0;
+  ND.raf = raf(ndFrame);
+}
+function ndFrame(now){
+  ND.raf = 0;
+  if (!ND.animating) return;
+  if (!ND.last) ND.last = now;
+  const dt = clamp(now - ND.last, 0, 80);
+  ND.last = now;
+  ND.frames++;
+  ND.anim = clamp(ND.anim + ND.dir * (dt / ND.duration), 0, 1);
+  ndDrawAnim();
+  if (ND.anim >= 1){
+    if (ND.dir > 0){
+      ND.mode = ND.to; ND.settled = true; ND.animating = false; ND.progress = 1; ND.anim = 1;
+      ndDrawSettled();
+      if (ND.els && ND.els.stage){ ND.els.stage.classList.remove('is-animating'); ND.els.stage.dataset.mode = ND.mode; ND.els.stage.setAttribute('aria-label', ndAria()); }
+      if (ND.els && ND.els.read) ND.els.read.textContent = '100%';
+    } else if (ND.dir < 0){
+      ND.anim = 0; ND.progress = 0; ND.animating = false; ND.settled = true;
+      ndDrawSettled();
+      if (ND.els && ND.els.stage){ ND.els.stage.classList.remove('is-animating'); ND.els.stage.dataset.mode = ND.mode; ND.els.stage.setAttribute('aria-label', ndAria()); }
+      if (ND.els && ND.els.read) ND.els.read.textContent = '0%';
+    }
+    return;
+  }
+  if (ND.anim <= 0 && ND.dir < 0){
+    ND.anim = 0; ND.progress = 0; ND.animating = false; ND.settled = true; ND.dir = 1;
+    ndDrawSettled();
+    if (ND.els && ND.els.stage){ ND.els.stage.classList.remove('is-animating'); ND.els.stage.dataset.mode = ND.mode; ND.els.stage.setAttribute('aria-label', ndAria()); }
+    if (ND.els && ND.els.read) ND.els.read.textContent = '0%';
+    return;
+  }
+  ND.progress = ND.anim;
+  if (ND.els && ND.els.read) ND.els.read.textContent = round((ND.settled ? 100 : ND.anim * 100)) + '%';
+  ND.raf = raf(ndFrame);
+}
+function ndAria(){
+  return ND.mode === 'day'
+    ? T('日间场景，点按切换到夜间', 'Day scene, tap to dissolve to night')
+    : T('夜间场景，点按切换到日间', 'Night scene, tap to dissolve to day');
+}
+function ndTrigger(xRatio, yRatio){
+  if (ND.reduced){
+    ND.mode = ND.mode === 'day' ? 'night' : 'day';
+    ND.from = ND.mode; ND.to = ND.mode === 'day' ? 'night' : 'day';
+    ND.anim = 0; ND.progress = 0; ND.animating = false; ND.settled = true; ND.clicks++;
+    ndDrawSettled();
+    if (ND.els && ND.els.stage){ ND.els.stage.dataset.mode = ND.mode; ND.els.stage.setAttribute('aria-label', ndAria()); }
+    if (ND.els && ND.els.read) ND.els.read.textContent = T('静态预览', 'Static');
+    return;
+  }
+  if (ND.animating){
+    // Reverse along the same edge; clicking repeatedly flips direction with continuity.
+    ND.dir = -ND.dir;
+    ND.reversals++;
+    ND.clicks++;
+    ND.last = 0;
+    if (!ND.raf) ndStart();
+    return;
+  }
+  const ox = xRatio == null ? 0.5 : clamp(xRatio, 0, 1);
+  const oy = yRatio == null ? 0.5 : clamp(yRatio, 0, 1);
+  ND.from = ND.mode; ND.to = ND.mode === 'day' ? 'night' : 'day';
+  ND.anim = 0; ND.dir = 1; ND.progress = 0; ND.animating = true; ND.settled = false; ND.clicks++;
+  ndComputeScores(ox, oy);
+  if (ND.els && ND.els.stage){ ND.els.stage.classList.add('is-animating'); ND.els.stage.dataset.from = ND.from; ND.els.stage.dataset.to = ND.to; }
+  ndStart();
+}
+function ndEscape(){
+  if (!ND.animating && ND.settled) { ND.escapes++; return; }
+  ndStop();
+  ND.mode = ND.from;
+  ND.anim = 0; ND.progress = 0; ND.animating = false; ND.settled = true; ND.dir = 1;
+  ndDrawSettled();
+  ND.escapes++;
+  if (ND.els && ND.els.stage){
+    ND.els.stage.classList.remove('is-animating');
+    ND.els.stage.dataset.mode = ND.mode;
+    ND.els.stage.setAttribute('aria-label', ndAria());
+  }
+  if (ND.els && ND.els.read) ND.els.read.textContent = '0%';
+}
+function bindNoiseDissolve(el){
+  const host = el.querySelector('.ys271-nd-card'); if (!host) return;
+  const canvas = host.querySelector('#ys271NdCanvas');
+  const stage = host.querySelector('#ys271NdStage');
+  if (!canvas || !stage) return;
+  if (!ND.day || ND.canvas !== canvas){
+    ND.canvas = canvas; ND.ctx = canvas.getContext('2d');
+    ND.img = ND.ctx.createImageData(ND.W, ND.H);
+    ndBuildScenes();
+  }
+  ND.els = { host, canvas, stage, read: host.querySelector('#ys271NdRead') };
+  ND.reduced = reducedMotion();
+  if (bindOnce(host, 'nd')){
+    stage.addEventListener('click', e => {
+      const r = canvas.getBoundingClientRect();
+      let xr = 0.5, yr = 0.5;
+      if (e.detail !== 0 && r.width && r.height && (e.clientX || e.clientY)){
+        xr = (e.clientX - r.left) / r.width; yr = (e.clientY - r.top) / r.height;
+      }
+      ndTrigger(xr, yr);
+    });
+    stage.addEventListener('keydown', e => {
+      if (e.key === 'Escape'){
+        e.preventDefault(); e.stopPropagation();
+        ndEscape();
+      }
+    });
+    ND.bound = true;
+  }
+  ND.mode = 'day'; ND.from = 'day'; ND.to = 'night'; ND.anim = 0; ND.progress = 0;
+  ND.animating = false; ND.settled = true; ND.dir = 1; ND.edgePixels = 0;
+  stage.classList.remove('is-animating'); stage.dataset.mode = 'day';
+  stage.setAttribute('aria-label', ndAria());
+  ndDrawSettled();
+  if (ND.els.read) ND.els.read.textContent = '0%';
+}
+
+/* ── theme extension mount ── */
+function ensureTheme271(){
+  const pop = $('#themePop');
+  if (!pop || !pop.classList.contains('is-open')) return;
+  safe(() => win.__YS270 && win.__YS270.ensure && win.__YS270.ensure());
+  const right = pop.querySelector('.es-right'); if (!right) return;
+  const prev = right.querySelector('#ys270ThemeExt'); if (!prev) return;
+  let el = pop.querySelector('#ys271ThemeExt');
+  if (!el){
+    el = doc.createElement('section');
+    el.id = 'ys271ThemeExt'; el.className = 'ys271-theme-ext';
+    el.setAttribute('aria-label', T('场景与镜头扩展', 'Scene and lens extensions'));
+    const tick = Array.from({ length: 7 }, () => '<line class="ys271-ap-tick"/>').join('');
+    el.innerHTML = `
+      <div class="ys271-te-head"><b>${T('场景与镜头', 'Scene & lens')}</b><em>SCENE / LENS</em><span id="ys271TeMeta">${T('5 项交互', '5 interactions')}</span></div>
+      <div class="ys271-te-grid">
+        <div class="ys271-te-card ys271-sp-card">
+          <div class="ys271-cell-head"><b>${T('场景联动开关', 'Scene presets')}</b><span id="ys271SpState">${T('早晨', 'Morning')}</span></div>
+          <div class="ys271-sp-window" id="ys271SpWindow" data-scene="morning">
+            <span class="ys271-sp-sky"></span>
+            <span class="ys271-sp-sun"></span>
+            <span class="ys271-sp-cloud c1"></span><span class="ys271-sp-cloud c2"></span>
+            <span class="ys271-sp-glow" aria-hidden="true"></span>
+            <span class="ys271-sp-lamp" aria-hidden="true"><i></i></span>
+            <span class="ys271-sp-fan" aria-hidden="true">
+              <svg viewBox="0 0 44 44" width="38" height="38" aria-hidden="true"><circle cx="22" cy="22" r="21" class="fan-ring"/><g class="fan-blades"><path d="M22 22c0-8 4-13 11-13 2 5-1 11-7 13Z"/><path d="M22 22c8 0 13 4 13 11-5 2-11-1-13-7Z"/><path d="M22 22c0 8-4 13-11 13-2-5 1-11 7-13Z"/><path d="M22 22c-8 0-13-4-13-11 5-2 11 1 13 7Z"/><circle cx="22" cy="22" r="4"/></g></svg>
+            </span>
+          </div>
+          <div class="ys271-sp-scenes" role="group" aria-label="${T('场景', 'Scene')}">
+            <button type="button" data-ys271-sp-scene="morning" class="is-on" aria-pressed="true">${T('早晨', 'Morning')}</button>
+            <button type="button" data-ys271-sp-scene="focus" aria-pressed="false">${T('专注', 'Focus')}</button>
+            <button type="button" data-ys271-sp-scene="night" aria-pressed="false">${T('夜间', 'Night')}</button>
+          </div>
+          <div class="ys271-sp-toggles">
+            <button type="button" id="ys271SpLight" class="ys271-sp-switch is-on" role="switch" aria-checked="true" data-ys271-sp-switch="light" aria-label="${T('灯光开关', 'Light switch')}"><span class="ys271-sp-track"><i class="ys271-sp-thumb"></i></span><span>${T('灯光', 'Light')}</span></button>
+            <button type="button" id="ys271SpFanBtn" class="ys271-sp-switch is-on" role="switch" aria-checked="true" data-ys271-sp-switch="fan" aria-label="${T('风扇开关', 'Fan switch')}"><span class="ys271-sp-track"><i class="ys271-sp-thumb"></i></span><span>${T('风扇', 'Fan')}</span></button>
+          </div>
+        </div>
+        <div class="ys271-te-card ys271-ap-card">
+          <div class="ys271-cell-head"><b>${T('镜头光圈', 'Aperture')}</b><span id="ys271ApRead">f/2.8</span></div>
+          <div class="ys271-ap-wrap">
+            <div class="ys271-ap-stage" id="ys271Aperture" aria-hidden="true">
+              <svg viewBox="0 0 140 140" width="122" height="122">
+                <circle cx="70" cy="70" r="53" class="ys271-ap-ring"/>
+                <circle cx="70" cy="70" r="48" class="ys271-ap-disc"/>
+                <g id="ys271ApBlades" class="ys271-ap-blades" style="transition:transform 320ms cubic-bezier(.22,1,.36,1)"></g>
+                <g id="ys271ApTicks" class="ys271-ap-ticks">${tick}</g>
+                <circle id="ys271ApMark" cx="70" cy="33" r="3.4" class="ys271-ap-mark"/>
+              </svg>
+            </div>
+            <div class="ys271-ap-preview" aria-hidden="true"><span></span><i>${T('景深预览', 'Depth preview')}</i></div>
+          </div>
+          <label class="ys271-ap-range-wrap"><span class="ys271-sr">${T('光圈滑杆', 'Aperture slider')}</span>
+            <input type="range" id="ys271ApRange" min="0" max="6" step="1" value="2" aria-label="${T('镜头光圈，f/2 到 f/8', 'Aperture, f/2 to f/8')}" aria-valuetext="f/2.8">
+          </label>
+          <div class="ys271-ap-scale"><span>f/2</span><span id="ys271ApHint">${T('孔径 26.3% · 旋转 10.0°', 'Opening 26.3% · rotate 10.0°')}</span><span>f/8</span></div>
+        </div>
+        <div class="ys271-te-card ys271-sc-card">
+          <div class="ys271-cell-head"><b>${T('日出时钟', 'Sunrise clock')}</b><span id="ys271ScRead">07:00</span></div>
+          <div class="ys271-sc-stage" id="ys271ScStage" data-phase="morning">
+            <svg class="ys271-sc-svg" viewBox="0 0 320 110" preserveAspectRatio="none" aria-hidden="true">
+              <path class="ys271-sc-arc" d="M42 82 A118 52 0 0 1 278 82"/>
+              <line class="ys271-sc-horizon" x1="0" y1="82" x2="320" y2="82"/>
+              <g id="ys271ScClouds" class="ys271-sc-clouds"><rect x="34" y="28" width="44" height="9" rx="4.5"/><rect x="52" y="22" width="26" height="9" rx="4.5"/><rect x="232" y="39" width="40" height="8" rx="4"/></g>
+              <ellipse id="ys271ScRefl" class="ys271-sc-refl" cx="58" cy="93" rx="20" ry="4"/>
+              <circle id="ys271ScArcDot" class="ys271-sc-arcdot" cx="58" cy="56" r="2.4"/>
+            </svg>
+            <button type="button" id="ys271ScHandle" class="ys271-sc-sun" role="slider" aria-label="${T('日出时间', 'Sunrise time')}" aria-valuemin="6" aria-valuemax="12" aria-valuenow="7" aria-valuetext="07:00"><i aria-hidden="true"></i></button>
+          </div>
+          <div class="ys271-hint">${T('向上拖动升起太阳 · 每 16px 一小时 · Esc 取消', 'Drag up to raise the sun · 16px per hour · Esc cancels')}</div>
+        </div>
+        <div class="ys271-te-card ys271-ta-card">
+          <div class="ys271-cell-head"><b>${T('时分微调器', 'Time adjuster')}</b><span id="ys271TaRead">07:00</span></div>
+          <div class="ys271-ta">
+            <div class="ys271-ta-col" data-unit="h">
+              <button type="button" class="ys271-ta-btn" data-ys271-ta="h-up" aria-label="${T('小时加一', 'Hour up')}">▲</button>
+              <div class="ys271-ta-vals" id="ys271TaH" tabindex="0" role="group" aria-label="${T('小时 07，拖动调节', 'Hour 07, drag to adjust')}"><span class="ys271-ta-digit">0</span><span class="ys271-ta-digit">7</span></div>
+              <button type="button" class="ys271-ta-btn" data-ys271-ta="h-down" aria-label="${T('小时减一', 'Hour down')}">▼</button>
+            </div>
+            <span class="ys271-ta-colon" aria-hidden="true">:</span>
+            <div class="ys271-ta-col" data-unit="m">
+              <button type="button" class="ys271-ta-btn" data-ys271-ta="m-up" aria-label="${T('分钟加五', 'Minute up')}">▲</button>
+              <div class="ys271-ta-vals" id="ys271TaM" tabindex="0" role="group" aria-label="${T('分钟 00，拖动调节', 'Minute 00, drag to adjust')}"><span class="ys271-ta-digit">0</span><span class="ys271-ta-digit">0</span></div>
+              <button type="button" class="ys271-ta-btn" data-ys271-ta="m-down" aria-label="${T('分钟减五', 'Minute down')}">▼</button>
+            </div>
+          </div>
+          <div class="ys271-hint">${T('箭头 ±1 时 / ±5 分 · 上下拖动每 20px 一档', 'Arrows ±1h / ±5m · drag 20px per step')}</div>
+        </div>
+        <div class="ys271-te-card ys271-nd-card">
+          <div class="ys271-cell-head"><b>${T('噪声溶解 · 昼夜切换', 'Noise dissolve · day / night')}</b><span id="ys271NdRead">0%</span></div>
+          <button type="button" id="ys271NdStage" class="ys271-nd-stage" aria-label="${T('日间场景，点按切换到夜间', 'Day scene, tap to dissolve to night')}">
+            <canvas id="ys271NdCanvas" width="160" height="90" aria-hidden="true"></canvas>
+          </button>
+          <div class="ys271-hint">${T('点按画面从触点溶解 · 中途再点反向 · Esc 原图', 'Tap to dissolve from point · tap again reverses · Esc restores')}</div>
+        </div>
+      </div>`;
+    right.appendChild(el);
+  } else if (el.parentElement !== right || el.nextElementSibling){
+    right.appendChild(el);
+  }
+  if (!el.querySelector('.ys271-sp-window')) return;
+  isolateEnter(el);
+  if (el.dataset.ys271Bound === '1'){
+    if (el.nextElementSibling) right.appendChild(el);
+    return;
+  }
+  bindScenePresets(el);
+  bindAperture(el);
+  bindSunrise(el);
+  bindTimeAdjuster(el);
+  bindNoiseDissolve(el);
+  el.dataset.ys271Bound = '1';
+  // ensure E171 stays at the tail of .es-right
+  if (el.nextElementSibling) right.appendChild(el);
+}
+
+function theme271State(){
+  return {
+    scenePresets: { scene: SP.scene, light: SP.light, fan: SP.fan, custom: SP.custom, transitions: SP.transitions, toggles: SP.toggles, keys: SP.keys, travel: SP.travel, duration: SP.duration, visible: SP.visible, spinning: SP.fan && animateOn() && SP.visible, mounted: !!SP.els },
+    aperture: { index: AP.index, fstop: apFstop(), openPct: apOpenPct(), angle: apAngle(), angleParam: AP.angleParam, duration: AP.duration, commits: AP.commits, snaps: AP.snaps, cancels: AP.cancels, keys: AP.keys, dragging: AP.dragging, reduced: AP.reduced, mounted: !!AP.els },
+    sunriseClock: { hour: SC.hour, committed: SC.committed, text: pad2(round(SC.hour)) + ':00', dragging: SC.dragging, travel: SC.travel, duration: SC.duration, commits: SC.commits, cancels: SC.cancels, snaps: SC.snaps, keys: SC.keys, reduced: SC.reduced, mounted: !!SC.els, sun: scSunPos(SC.hour) },
+    timeAdjuster: { hour: TA.hour, minute: TA.minute, text: taText(TA.hour, TA.minute), rolls: TA.rolls, commits: TA.commits, cancels: TA.cancels, drags: TA.drags, keys: TA.keys, lastDir: TA.lastDir, travel: TA.travel, duration: TA.duration, dragStep: TA.dragStep, dragging: TA.dragging, reduced: TA.reduced, mounted: !!TA.els },
+    noiseDissolve: { mode: ND.mode, from: ND.from, to: ND.to, progress: ND.animating ? ND.anim : ND.progress, anim: ND.anim, dir: ND.dir, animating: ND.animating, settled: ND.settled, clicks: ND.clicks, reversals: ND.reversals, escapes: ND.escapes, frames: ND.frames, edgePixels: ND.edgePixels, roughness: ND.roughness, duration: ND.duration, origin: { ...ND.origin }, reduced: ND.reduced, mounted: !!ND.els }
+  };
+}
+/* ════════════════════════════════════════════════════════════
+   E171 · 存储清理扩展（8 项）
+   scroll-squiggle-progress / elastic-slider / range-slider /
+   bubble-collisions / period-bars / radar-sweep / gooey-menu / card-shuffle
+   ════════════════════════════════════════════════════════════ */
+const SQ = { bound:false, body:null, pathLen:0, progress:0, scrollTop:0, maxScroll:0, keys:0, updates:0, reduced:false, controller:null, raf:0, ro:null, els:null };
+function sqPathD(){
+  const pts = [];
+  for (let x = 10; x <= 310; x += 5){
+    const y = 35 - 5 * Math.sin((x - 10) / 60 * Math.PI * 2);
+    pts.push((x === 10 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(2));
+  }
+  return pts.join(' ');
+}
+function sqUpdate(){
+  const el = SQ.els; if (!el || !SQ.body) return;
+  const body = SQ.body;
+  const max = Math.max(0, body.scrollHeight - body.clientHeight);
+  const top = clamp(body.scrollTop, 0, max);
+  const p = max > 0 ? clamp(top / max, 0, 1) : 0;
+  SQ.maxScroll = max; SQ.scrollTop = top; SQ.progress = p;
+  const fill = el.fill, dot = el.dot, track = el.track;
+  if (fill){
+    const L = SQ.pathLen || (safe(() => fill.getTotalLength()) || 0);
+    if (L){
+      SQ.pathLen = L;
+      fill.style.strokeDasharray = L.toFixed(2) + ' ' + L.toFixed(2);
+      fill.style.strokeDashoffset = (L * (1 - p)).toFixed(2);
+      fill.dataset.len = L.toFixed(2);
+      fill.dataset.offset = (L * (1 - p)).toFixed(2);
+      if (dot){
+        const pt = safe(() => fill.getPointAtLength(L * p));
+        if (pt){
+          dot.setAttribute('cx', pt.x.toFixed(2));
+          dot.setAttribute('cy', pt.y.toFixed(2));
+          dot.dataset.x = pt.x.toFixed(2); dot.dataset.y = pt.y.toFixed(2);
+        }
+      }
+    }
+  }
+  if (el.progress){
+    const pct = round(p * 100);
+    el.progress.setAttribute('aria-valuenow', String(pct));
+    el.progress.dataset.pct = String(pct);
+  }
+  if (el.status){
+    const pct = round(p * 100);
+    const txt = T('滚动 ' + pct + '%', 'Scrolled ' + pct + '%');
+    if (el.status.textContent !== txt) el.status.textContent = txt;
+    el.card.dataset.progress = String(pct);
+  }
+  SQ.updates++;
+}
+function sqQueueUpdate(){
+  if (SQ.raf) return;
+  SQ.raf = raf(() => { SQ.raf = 0; sqUpdate(); });
+}
+function sqKey(e){
+  const body = SQ.body; if (!body) return;
+  const t = e.target;
+  if (t !== body && t && t.closest && t.closest('input,textarea,select,button,a,[contenteditable="true"],[role="slider"],[role="switch"]')) return;
+  let next = null;
+  if (e.key === 'ArrowDown') next = body.scrollTop + 80;
+  else if (e.key === 'ArrowUp') next = body.scrollTop - 80;
+  else if (e.key === 'PageDown') next = body.scrollTop + body.clientHeight * 0.85;
+  else if (e.key === 'PageUp') next = body.scrollTop - body.clientHeight * 0.85;
+  else if (e.key === 'Home') next = 0;
+  else if (e.key === 'End') next = body.scrollHeight;
+  else return;
+  e.preventDefault();
+  SQ.keys++;
+  body.scrollTop = clamp(next, 0, Math.max(0, body.scrollHeight - body.clientHeight));
+  sqUpdate();
+}
+function bindSquiggle(el, body){
+  const host = el.querySelector('#ys271SqCard'); if (!host) return;
+  const fill = host.querySelector('#ys271SqFill');
+  const dot = host.querySelector('#ys271SqDot');
+  if (!fill || !dot) return;
+  if (SQ.controller){ try{ SQ.controller.abort(); }catch(_){} }
+  if (SQ.raf){ caf(SQ.raf); SQ.raf = 0; }
+  if (SQ.ro){ try{ SQ.ro.disconnect(); }catch(_){} SQ.ro = null; }
+  const ctrl = new AbortController();
+  SQ.controller = ctrl;
+  SQ.body = body; SQ.reduced = reducedMotion();
+  SQ.els = {
+    card: host, fill, dot, track: host.querySelector('.ys271-sq-track'),
+    progress: host.querySelector('#ys271SqProgress'),
+    status: host.querySelector('#ys271SqStatus')
+  };
+  if (!body.hasAttribute('tabindex')) body.setAttribute('tabindex', '0');
+  if (!body.getAttribute('aria-label')) body.setAttribute('aria-label', T('存储清理滚动面板', 'Storage cleanup scroll panel'));
+  SQ.pathLen = 0;
+  sqUpdate();
+  body.addEventListener('scroll', sqQueueUpdate, { passive:true, signal:ctrl.signal });
+  body.addEventListener('keydown', sqKey, { signal:ctrl.signal });
+  win.addEventListener('resize', sqQueueUpdate, { passive:true, signal:ctrl.signal });
+  if (typeof ResizeObserver === 'function'){
+    SQ.ro = new ResizeObserver(sqQueueUpdate);
+    safe(() => SQ.ro.observe(body));
+  }
+  later(sqUpdate, 60);
+}
+
+/* ── elastic-slider ── */
+const ES = { bound:false, value:50, baseValue:50, preview:50, stretch:24, returnMs:280, offset:0, grow:0, dragging:false, drag:null, commits:0, snaps:0, cancels:0, keys:0, changes:0, reduced:false, timer:0, els:null };
+function esAria(){ return T('清理阈值 ' + ES.value + '%', 'Cleanup threshold ' + ES.value + '%'); }
+function esPaint(){
+  const el = ES.els; if (!el) return;
+  if (el.read) el.read.textContent = ES.preview + '%';
+  if (el.range){
+    if (Number(el.range.value) !== ES.preview) el.range.value = String(ES.preview);
+    el.range.setAttribute('aria-valuetext', T('阈值 ' + ES.preview + '%', 'Threshold ' + ES.preview + '%'));
+    el.range.dataset.value = String(ES.preview);
+  }
+  const off = ES.offset;
+  if (el.wrap){
+    el.wrap.style.setProperty('--ys271-es-off', off.toFixed(2) + 'px');
+    el.wrap.style.setProperty('--ys271-es-glow', (Math.min(1, Math.abs(off) / ES.stretch)).toFixed(3));
+    el.wrap.dataset.side = off > 0.01 ? 'right' : (off < -0.01 ? 'left' : '');
+    el.wrap.dataset.offset = off.toFixed(2);
+    el.wrap.classList.toggle('is-dragging', ES.dragging);
+  }
+  if (el.range){
+    const grow = Math.abs(off), shift = off < 0 ? off : 0;
+    el.range.style.width = grow > 0.01 ? 'calc(100% + ' + grow.toFixed(2) + 'px)' : '100%';
+    el.range.style.transform = shift < -0.01 ? 'translateX(' + shift.toFixed(2) + 'px)' : 'none';
+    el.range.style.setProperty('--ys271-es-return', (ES.returnMs || 0) + 'ms');
+  }
+}
+function esResetVisual(immediate){
+  const el = ES.els; if (!el || !el.range) return;
+  if (ES.timer){ clearTimeout(ES.timer); ES.timer = 0; }
+  ES.offset = 0; ES.grow = 0;
+  const r = el.range;
+  const instant = immediate || ES.returnMs <= 0 || !animateOn();
+  r.classList.toggle('is-immediate', instant);
+  r.classList.toggle('is-returning', !instant);
+  esPaint();
+  const done = () => {
+    r.style.width = '100%'; r.style.transform = 'none';
+    r.classList.remove('is-returning', 'is-immediate');
+    ES.timer = 0;
+  };
+  if (instant) done(); else ES.timer = setTimeout(done, ES.returnMs + 30);
+}
+function bindElasticSlider(el){
+  const host = el.querySelector('.ys271-es-card'); if (!host) return;
+  const wrap = host.querySelector('#ys271EsTrack');
+  const range = host.querySelector('#ys271EsRange');
+  if (!wrap || !range) return;
+  ES.els = { host, wrap, range, read: host.querySelector('#ys271EsVal'), note: host.querySelector('#ys271EsNote') };
+  ES.reduced = reducedMotion();
+  if (bindOnce(host, 'es')){
+    const cancelDrag = () => {
+      const d = ES.drag; if (!d) return;
+      ES.drag = null; ES.dragging = false; E.storageDragEndAt = Date.now();
+      try{ range.releasePointerCapture(d.pid); }catch(_){}
+      ES.preview = d.baseValue; ES.value = d.baseValue; ES.cancels++;
+      esResetVisual();
+      esPaint();
+      if (ES.els.note) ES.els.note.textContent = T('已取消，保留原值', 'Cancelled, kept previous');
+      later(() => { if (ES.els && ES.els.note) ES.els.note.textContent = T('拖动越过两端可拉伸', 'Drag past ends to stretch'); }, 900);
+    };
+    range.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      const r = range.getBoundingClientRect();
+      if (ES.timer){ clearTimeout(ES.timer); ES.timer = 0; }
+      range.classList.remove('is-returning', 'is-immediate');
+      range.style.width = '100%'; range.style.transform = 'none';
+      const base = range.getBoundingClientRect();
+      ES.drag = { pid: e.pointerId, baseValue: ES.value, w: Math.max(1, base.width), left: base.left };
+      ES.dragging = true;
+      try{ range.setPointerCapture(e.pointerId); }catch(_){}
+      safe(() => range.focus({ preventScroll:true }));
+      ES.els.wrap.classList.add('is-dragging');
+    });
+    range.addEventListener('pointermove', e => {
+      const d = ES.drag; if (!d || (e.pointerId !== undefined && d.pid !== e.pointerId)) return;
+      e.preventDefault();
+      const x = e.clientX - d.left;
+      const xc = clamp(x, 0, d.w);
+      const preview = round(100 * xc / d.w);
+      const delta = x - xc;
+      const off = ES.stretch * delta / (40 + Math.abs(delta));
+      ES.preview = clamp(preview, 0, 100);
+      ES.value = ES.preview;
+      ES.offset = off; ES.grow = Math.abs(off);
+      esPaint();
+    });
+    const finish = (e, cancel) => {
+      const d = ES.drag; if (!d) return;
+      if (e && e.pointerId !== undefined && d.pid !== e.pointerId) return;
+      ES.drag = null; ES.dragging = false; E.storageDragEndAt = Date.now();
+      try{ range.releasePointerCapture(d.pid); }catch(_){}
+      if (cancel){ cancelDrag(); return; }
+      ES.value = ES.preview; ES.baseValue = ES.value; ES.commits++; ES.snaps++;
+      const r = range.getBoundingClientRect();
+      esResetVisual();
+      if (ES.els.note) ES.els.note.textContent = T('松开确认 ' + ES.value + '%', 'Confirmed ' + ES.value + '%');
+      later(() => { if (ES.els && ES.els.note) ES.els.note.textContent = T('拖动越过两端可拉伸', 'Drag past ends to stretch'); }, 900);
+    };
+    ES.cancelDrag = cancelDrag;
+    range.addEventListener('pointerup', e => finish(e, false));
+    range.addEventListener('pointercancel', e => finish(e, true));
+    range.addEventListener('lostpointercapture', e => { if (ES.drag) finish(e, true); });
+    range.addEventListener('blur', () => { if (ES.drag) cancelDrag(); });
+    range.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && ES.drag){ e.preventDefault(); e.stopPropagation(); cancelDrag(); return; }
+      if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(e.key)){
+        ES.keys++;
+        if (ES.drag) ES.drag = null, ES.dragging = false;
+        ES.offset = 0; ES.grow = 0;
+      }
+    });
+    range.addEventListener('input', () => {
+      if (ES.drag) return;
+      const v = clamp(round(Number(range.value) || 0), 0, 100);
+      ES.value = v; ES.preview = v; ES.changes++;
+      ES.offset = 0; ES.grow = 0;
+      esPaint();
+    });
+    range.addEventListener('change', () => {
+      if (ES.drag) return;
+      ES.baseValue = ES.value; ES.preview = ES.value; ES.commits++;
+      esPaint();
+    });
+    ES.bound = true;
+  }
+  range.value = String(ES.value);
+  esPaint();
+}
+
+/* ── range-slider ── */
+const RS = { bound:false, min:0, max:1200, step:20, minGap:120, gap:120, lo:300, hi:900, previewLo:300, previewHi:900, active:null, dragging:false, drag:null, commits:0, cancels:0, keys:0, collisions:0, reduced:false, els:null };
+function rsSnap(v){ return clamp(round(v / RS.step) * RS.step, RS.min, RS.max); }
+function rsAria(kind, v){ return (kind === 'lo' ? T('预算下限 ', 'Budget min ') : T('预算上限 ', 'Budget max ')) + '¥' + v; }
+function rsPaint(){
+  const el = RS.els; if (!el) return;
+  const lo = RS.previewLo, hi = RS.previewHi;
+  const fill = el.fill;
+  if (fill){
+    fill.style.left = (lo / RS.max * 100).toFixed(3) + '%';
+    fill.style.width = ((hi - lo) / RS.max * 100).toFixed(3) + '%';
+    fill.dataset.lo = String(lo); fill.dataset.hi = String(hi);
+  }
+  if (el.wrap){
+    el.wrap.style.setProperty('--ys271-rs-lo', (lo / RS.max * 100).toFixed(3) + '%');
+    el.wrap.style.setProperty('--ys271-rs-hi', (hi / RS.max * 100).toFixed(3) + '%');
+    el.wrap.classList.toggle('is-dragging', RS.dragging);
+    el.wrap.dataset.active = RS.active || '';
+  }
+  if (el.lo){
+    el.lo.max = String(Math.max(RS.min, hi - RS.gap));
+    if (Number(el.lo.value) !== lo) el.lo.value = String(lo);
+    el.lo.setAttribute('aria-valuetext', '¥' + lo);
+    el.lo.classList.toggle('is-active', RS.active === 'lo');
+  }
+  if (el.hi){
+    el.hi.min = String(Math.min(RS.max, lo + RS.gap));
+    if (Number(el.hi.value) !== hi) el.hi.value = String(hi);
+    el.hi.setAttribute('aria-valuetext', '¥' + hi);
+    el.hi.classList.toggle('is-active', RS.active === 'hi');
+  }
+  if (el.read) el.read.textContent = '¥' + lo + ' – ¥' + hi;
+}
+function rsSetValues(lo, hi, kind, source){
+  const g = RS.gap;
+  let nlo = lo, nhi = hi;
+  if (kind === 'lo'){
+    const maxLo = Math.max(RS.min, hi - g);
+    if (lo > maxLo) RS.collisions++;
+    nlo = clamp(lo, RS.min, maxLo);
+    nhi = hi;
+  } else {
+    const minHi = Math.min(RS.max, lo + g);
+    if (hi < minHi) RS.collisions++;
+    nhi = clamp(hi, minHi, RS.max);
+    nlo = lo;
+  }
+  RS.previewLo = nlo; RS.previewHi = nhi;
+  if (source === 'commit'){ RS.lo = nlo; RS.hi = nhi; }
+  rsPaint();
+  return { lo:nlo, hi:nhi };
+}
+function bindRangeSlider(el){
+  const host = el.querySelector('.ys271-rs-card'); if (!host) return;
+  const wrap = host.querySelector('#ys271RsTrack');
+  const loEl = host.querySelector('#ys271RsLo');
+  const hiEl = host.querySelector('#ys271RsHi');
+  if (!wrap || !loEl || !hiEl) return;
+  RS.els = { host, wrap, lo: loEl, hi: hiEl, fill: host.querySelector('#ys271RsFill'), read: host.querySelector('#ys271RsVal') };
+  RS.reduced = reducedMotion();
+  RS.gap = Math.ceil(RS.minGap / RS.step) * RS.step;
+  if (bindOnce(host, 'rs')){
+    const valAt = (clientX, d) => {
+      const x = clamp(clientX - d.left, 0, d.w);
+      return rsSnap(x / d.w * RS.max);
+    };
+    wrap.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      const r = wrap.getBoundingClientRect();
+      const d = { pid: e.pointerId, baseLo: RS.lo, baseHi: RS.hi, left: r.left, w: Math.max(1, r.width) };
+      const xv = valAt(e.clientX, d);
+      const kind = Math.abs(xv - RS.lo) <= Math.abs(xv - RS.hi) ? 'lo' : 'hi';
+      d.kind = kind;
+      RS.drag = d; RS.dragging = true; RS.active = kind;
+      try{ wrap.setPointerCapture(e.pointerId); }catch(_){}
+      safe(() => (kind === 'lo' ? loEl : hiEl).focus({ preventScroll:true }));
+      if (kind === 'lo') rsSetValues(xv, RS.hi, 'lo', 'preview');
+      else rsSetValues(RS.lo, xv, 'hi', 'preview');
+    });
+    wrap.addEventListener('pointermove', e => {
+      const d = RS.drag; if (!d || (e.pointerId !== undefined && d.pid !== e.pointerId)) return;
+      e.preventDefault();
+      const xv = valAt(e.clientX, d);
+      if (d.kind === 'lo') rsSetValues(xv, d.baseHi, 'lo', 'preview');
+      else rsSetValues(d.baseLo, xv, 'hi', 'preview');
+    });
+    const finish = (e, cancel) => {
+      const d = RS.drag; if (!d) return;
+      if (e && e.pointerId !== undefined && d.pid !== e.pointerId) return;
+      RS.drag = null; RS.dragging = false; E.storageDragEndAt = Date.now();
+      try{ wrap.releasePointerCapture(d.pid); }catch(_){}
+      if (cancel){
+        RS.previewLo = d.baseLo; RS.previewHi = d.baseHi;
+        RS.active = null; RS.cancels++;
+        rsPaint();
+      } else {
+        RS.lo = RS.previewLo; RS.hi = RS.previewHi;
+        RS.commits++; RS.active = null; rsPaint();
+      }
+    };
+    RS.cancelDrag = () => { if (RS.drag) finish({ pointerId: RS.drag.pid }, true); };
+    wrap.addEventListener('pointerup', e => finish(e, false));
+    wrap.addEventListener('pointercancel', e => finish(e, true));
+    wrap.addEventListener('lostpointercapture', e => { if (RS.drag) finish(e, true); });
+    const onKeyDown = e => {
+      if (e.key === 'Escape' && RS.drag){ e.preventDefault(); e.stopPropagation(); finish({ pointerId: RS.drag.pid }, true); return; }
+      if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)) RS.keys++;
+    };
+    const bindInput = (input, kind) => {
+      input.addEventListener('keydown', onKeyDown);
+      input.addEventListener('input', e => {
+        if (RS.drag) return;
+        const v = rsSnap(Number(input.value) || 0);
+        if (kind === 'lo'){
+          const res = rsSetValues(v, RS.hi, 'lo', 'preview');
+          RS.previewLo = res.lo; RS.previewHi = res.hi;
+        } else {
+          const res = rsSetValues(RS.lo, v, 'hi', 'preview');
+          RS.previewLo = res.lo; RS.previewHi = res.hi;
+        }
+        rsPaint();
+      });
+      input.addEventListener('change', () => {
+        if (RS.drag) return;
+        RS.lo = RS.previewLo; RS.hi = RS.previewHi; RS.commits++;
+        rsPaint();
+      });
+      input.addEventListener('blur', () => { if (RS.drag && RS.drag.kind === kind) finish({ pointerId: RS.drag.pid }, true); });
+    };
+    bindInput(loEl, 'lo'); bindInput(hiEl, 'hi');
+    RS.bound = true;
+  }
+  RS.previewLo = RS.lo; RS.previewHi = RS.hi;
+  if (RS.lo > RS.hi - RS.gap) RS.lo = RS.hi - RS.gap;
+  if (RS.hi < RS.lo + RS.gap) RS.hi = RS.lo + RS.gap;
+  rsPaint();
+}
+
+/* ── bubble-collisions ── */
+const BC = { bound:false, radius:18, duration:320, W:260, H:150, items:[], dragId:null, drag:null, dragging:false, drags:0, releases:0, collisions:0, cancels:0, resets:0, frames:0, settled:true, displacedMax:0, residualSpeed:0, justDragged:false, raf:0, ro:null, reduced:false, els:null };
+const BC_ITEMS = [
+  { id:'doc', zh:'文档', en:'Docs', color:'var(--seal)' },
+  { id:'img', zh:'图片', en:'Photos', color:'var(--pine)' },
+  { id:'vid', zh:'视频', en:'Video', color:'var(--indigo)' },
+  { id:'other', zh:'其他', en:'Other', color:'var(--plum)' },
+  { id:'cache', zh:'缓存', en:'Cache', color:'var(--gold)' }
+];
+const BC_HOMES = [
+  [0.50, 0.42], [0.22, 0.34], [0.78, 0.38], [0.32, 0.76], [0.68, 0.74]
+];
+function bcStageRects(){
+  const el = BC.els; if (!el || !el.stage) return null;
+  const r = el.stage.getBoundingClientRect();
+  const W = Math.max(120, round(r.width) || BC.W);
+  const H = Math.max(110, round(r.height) || BC.H);
+  BC.W = W; BC.H = H;
+  return { W, H };
+}
+function bcLayoutHomes(){
+  const dims = bcStageRects(); if (!dims) return;
+  const r = BC.radius;
+  BC.items.forEach((it, i) => {
+    const f = BC_HOMES[i];
+    it.home = { x: clamp(f[0] * dims.W, r, dims.W - r), y: clamp(f[1] * dims.H, r, dims.H - r) };
+  });
+}
+function bcInitItems(force){
+  const el = BC.els; if (!el) return;
+  if (!BC.items.length || force){
+    BC.items = BC_ITEMS.map((it, i) => ({ ...it, x:0, y:0, home:{ x:0, y:0 } }));
+  }
+  if (!BC.items[0].home || !BC.items[0].home.x || force){ bcLayoutHomes(); }
+  BC.items.forEach(it => { it.x = it.home.x; it.y = it.home.y; });
+  bcPaint();
+}
+function bcPaint(){
+  const el = BC.els; if (!el) return;
+  BC.items.forEach((it, i) => {
+    const b = el.bubbles && el.bubbles[i]; if (!b) return;
+    b.style.left = (it.x - BC.radius).toFixed(2) + 'px';
+    b.style.top = (it.y - BC.radius).toFixed(2) + 'px';
+    b.dataset.x = it.x.toFixed(2); b.dataset.y = it.y.toFixed(2);
+    b.dataset.homeX = it.home.x.toFixed(2); b.dataset.homeY = it.home.y.toFixed(2);
+    b.classList.toggle('is-dragging', BC.dragId === i);
+  });
+}
+function bcClampItem(it){
+  it.x = clamp(it.x, BC.radius, BC.W - BC.radius);
+  it.y = clamp(it.y, BC.radius, BC.H - BC.radius);
+}
+function bcResolve(excludeId){
+  let hit = 0;
+  const r = BC.radius, minD = 2 * r;
+  for (let iter = 0; iter < 3; iter++){
+    for (let i = 0; i < BC.items.length; i++){
+      for (let j = i + 1; j < BC.items.length; j++){
+        const a = BC.items[i], b = BC.items[j];
+        if (a.id === excludeId && b.id === excludeId) continue;
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        if (d >= minD) continue;
+        if (d < 0.001){ dx = 1; dy = 0; d = 1; }
+        const overlap = minD - d;
+        const ux = dx / d, uy = dy / d;
+        if (a.id === excludeId){
+          b.x += ux * overlap; b.y += uy * overlap; bcClampItem(b);
+        } else if (b.id === excludeId){
+          a.x -= ux * overlap; a.y -= uy * overlap; bcClampItem(a);
+        } else {
+          const push = overlap / 2;
+          a.x -= ux * push; a.y -= uy * push; bcClampItem(a);
+          b.x += ux * push; b.y += uy * push; bcClampItem(b);
+        }
+        hit++;
+      }
+    }
+  }
+  if (hit) BC.collisions += hit;
+  return hit;
+}
+function bcStopAnim(){
+  if (BC.raf){ caf(BC.raf); BC.raf = 0; }
+}
+function bcAnimateHome(){
+  bcStopAnim();
+  if (BC.reduced){ BC.items.forEach(it => { it.x = it.home.x; it.y = it.home.y; }); BC.settled = true; BC.residualSpeed = 0; bcPaint(); return; }
+  const start = BC.items.map(it => ({ x:it.x, y:it.y }));
+  const t0 = nowMs();
+  BC.settled = false;
+  const step = now => {
+    BC.raf = 0;
+    const k = clamp((now - t0) / BC.duration, 0, 1);
+    const e = 1 - Math.pow(1 - k, 3);
+    BC.items.forEach((it, i) => {
+      it.x = start[i].x + (it.home.x - start[i].x) * e;
+      it.y = start[i].y + (it.home.y - start[i].y) * e;
+    });
+    BC.frames++;
+    bcPaint();
+    if (k < 1){ BC.raf = raf(step); return; }
+    BC.items.forEach(it => { it.x = it.home.x; it.y = it.home.y; });
+    BC.settled = true; BC.residualSpeed = 0;
+    bcPaint();
+  };
+  BC.raf = raf(step);
+}
+function bcReset(source){
+  const d = BC.drag;
+  if (d){ try{ d.btn.releasePointerCapture(d.pid); }catch(_){} }
+  BC.drag = null; BC.dragging = false; BC.dragId = null;
+  bcStopAnim();
+  if (BC.items.length){
+    BC.items.forEach(it => { it.x = it.home.x; it.y = it.home.y; });
+  }
+  BC.settled = true; BC.residualSpeed = 0;
+  if (source === 'cancel') BC.cancels++;
+  else if (source === 'reset') BC.resets++;
+  bcPaint();
+}
+function bindBubbleCollisions(el){
+  const host = el.querySelector('.ys271-bc-card'); if (!host) return;
+  const stage = host.querySelector('#ys271BcStage'); if (!stage) return;
+  if (BC.ro){ try{ BC.ro.disconnect(); }catch(_){} BC.ro = null; }
+  bcStopAnim();
+  BC.els = {
+    host, stage,
+    bubbles: $$('.ys271-bc-bubble', stage),
+    state: host.querySelector('#ys271BcState')
+  };
+  BC.reduced = reducedMotion();
+  BC.radius = 18; BC.duration = 320;
+  BC.items = [];
+  bcInitItems(true);
+  if (bindOnce(host, 'bc')){
+    stage.addEventListener('pointerdown', e => {
+      const btn = e.target.closest && e.target.closest('.ys271-bc-bubble');
+      if (!btn) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      const i = Number(btn.dataset.i) || 0;
+      const it = BC.items[i]; if (!it) return;
+      bcStopAnim();
+      const r = stage.getBoundingClientRect();
+      const W = Math.round(r.width) || BC.W, H = Math.round(r.height) || BC.H;
+      if (W !== BC.W || H !== BC.H){ BC.W = W; BC.H = H; bcLayoutHomes(); bcInitItems(false); }
+      BC.drag = { i, pid: e.pointerId, btn, dx: e.clientX - (r.left + it.x), dy: e.clientY - (r.top + it.y), base: BC.items.map(x => ({ x:x.x, y:x.y })) };
+      BC.dragId = i; BC.dragging = true; BC.settled = false; BC.drags++;
+      BC.items.forEach(x => { /* reset old velocities: static layout has none */ });
+      BC.residualSpeed = 0;
+      try{ btn.setPointerCapture(e.pointerId); }catch(_){}
+      safe(() => btn.focus({ preventScroll:true }));
+      bcPaint();
+    });
+    stage.addEventListener('pointermove', e => {
+      const d = BC.drag; if (!d || (e.pointerId !== undefined && d.pid !== e.pointerId)) return;
+      e.preventDefault();
+      const r = stage.getBoundingClientRect();
+      const it = BC.items[d.i]; if (!it) return;
+      it.x = clamp(e.clientX - r.left - d.dx, BC.radius, BC.W - BC.radius);
+      it.y = clamp(e.clientY - r.top - d.dy, BC.radius, BC.H - BC.radius);
+      const before = BC.items.map(x => ({ x:x.x, y:x.y }));
+      bcResolve(it.id);
+      let moved = 0;
+      BC.items.forEach((x, i) => { if (i !== d.i) moved = Math.max(moved, Math.hypot(x.x - before[i].x, x.y - before[i].y)); });
+      BC.displacedMax = Math.max(BC.displacedMax, moved);
+      bcPaint();
+    });
+    const end = (e, cancel) => {
+      const d = BC.drag; if (!d) return;
+      if (e && e.pointerId !== undefined && d.pid !== e.pointerId) return;
+      try{ d.btn.releasePointerCapture(d.pid); }catch(_){}
+      BC.drag = null; BC.dragging = false; BC.dragId = null; E.storageDragEndAt = Date.now();
+      BC.justDragged = true; later(() => { BC.justDragged = false; }, 60);
+      if (cancel){
+        BC.items.forEach((it, i) => { it.x = d.base[i].x; it.y = d.base[i].y; });
+        BC.cancels++; BC.settled = true; bcPaint();
+      } else {
+        BC.releases++;
+        bcAnimateHome();
+      }
+      if (BC.els.state) BC.els.state.textContent = cancel ? T('已复位', 'Reset') : T('弹性回位', 'Returning');
+    };
+    stage.addEventListener('pointerup', e => end(e, false));
+    stage.addEventListener('pointercancel', e => end(e, true));
+    stage.addEventListener('lostpointercapture', e => { if (BC.drag) end(e, true); });
+    stage.addEventListener('keydown', e => {
+      if (e.key === 'Escape'){
+        if (BC.drag){ e.preventDefault(); e.stopPropagation(); end({ pointerId: BC.drag.pid }, true); }
+        else bcReset('reset');
+      } else if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest && e.target.closest('.ys271-bc-bubble')){
+        e.preventDefault(); e.stopPropagation(); bcReset('reset');
+      }
+    });
+    stage.addEventListener('click', e => {
+      const btn = e.target.closest && e.target.closest('.ys271-bc-bubble');
+      if (!btn || BC.justDragged) return;
+      if (e.detail === 0) bcReset('reset');
+    });
+    BC.bound = true;
+  }
+  if (typeof ResizeObserver === 'function'){
+    BC.ro = new ResizeObserver(() => {
+      if (BC.dragging || !BC.settled || !BC.items.length) return;
+      const r = BC.els && BC.els.stage ? BC.els.stage.getBoundingClientRect() : null;
+      if (!r || !r.width) return;
+      const W = Math.round(r.width), H = Math.round(r.height);
+      if (W !== BC.W || H !== BC.H){
+        BC.W = W; BC.H = H; bcLayoutHomes();
+        BC.items.forEach(it => { it.x = it.home.x; it.y = it.home.y; });
+        bcPaint();
+      }
+    });
+    safe(() => BC.ro.observe(stage));
+  }
+  if (BC.els.state) BC.els.state.textContent = T('拖动气泡', 'Drag bubbles');
+  bcPaint();
+}
+
+/* ── period-bars ── */
+const PB = { bound:false, period:0, maxH:60, scaleValue:9, duration:320, switches:0, keys:0, previewIndex:-1, reduced:false, data:[
+  { zh:'本周', en:'This week', labelsZh:['一','二','三','四','五','六','日'], labelsEn:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], values:[3,1,2,9,2,2,2] },
+  { zh:'上周', en:'Last week', labelsZh:['一','二','三','四','五','六','日'], labelsEn:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], values:[4,6,3,7,5,2,3] },
+  { zh:'本月', en:'This month', labelsZh:['一','二','三','四','五','六','日'], labelsEn:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], values:[2,3,5,4,8,1,2] }
+], els:null };
+function pbHeight(v){ return round((v / PB.scaleValue) * PB.maxH * 10) / 10; }
+function pbTotal(d){ return d.values.reduce((a, b) => a + b, 0); }
+function pbPeak(d){ return d.values.indexOf(Math.max.apply(null, d.values)); }
+function pbPaint(){
+  const el = PB.els; if (!el) return;
+  const d = PB.data[PB.period];
+  const peak = pbPeak(d), total = pbTotal(d);
+  if (el.total) el.total.textContent = T('合计 ' + total + ' 件', 'Total ' + total + ' items');
+  if (el.info){
+    if (PB.previewIndex >= 0){
+      const lab = T('周' + d.labelsZh[PB.previewIndex], d.labelsEn[PB.previewIndex]);
+      el.info.textContent = lab + ' · ' + d.values[PB.previewIndex] + T(' 件', ' items');
+    } else el.info.textContent = T('合计 ' + total + ' 件', 'Total ' + total + ' items');
+  }
+  if (el.bars){
+    el.bars.forEach((btn, i) => {
+      const v = d.values[i], h = pbHeight(v);
+      const fill = btn.querySelector('.ys271-pb-fill');
+      const val = btn.querySelector('.ys271-pb-val');
+      const day = btn.querySelector('.ys271-pb-day');
+      if (fill){ fill.style.height = h.toFixed(1) + 'px'; fill.dataset.h = h.toFixed(1); fill.classList.toggle('is-immediate', !animateOn()); }
+      if (val) val.textContent = String(v);
+      if (day) day.textContent = T(d.labelsZh[i], d.labelsEn[i]);
+      btn.setAttribute('aria-label', T('周' + d.labelsZh[i] + '，' + v + ' 件', d.labelsEn[i] + ', ' + v + ' items'));
+      btn.classList.toggle('is-peak', i === peak);
+      btn.classList.toggle('is-preview', i === PB.previewIndex);
+      btn.dataset.value = String(v);
+      btn.dataset.height = h.toFixed(1);
+    });
+  }
+  if (el.periods){
+    el.periods.forEach((b, i) => {
+      const on = i === PB.period;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.textContent = T(PB.data[i].zh, PB.data[i].en);
+    });
+  }
+  if (el.chart){
+    el.chart.dataset.period = String(PB.period);
+    el.chart.dataset.total = String(total);
+    el.chart.dataset.peak = String(peak);
+    el.chart.style.setProperty('--ys271-pb-dur', PB.duration + 'ms');
+  }
+}
+function pbSetPeriod(i, source, opts){
+  const ni = clamp(Number(i) || 0, 0, PB.data.length - 1);
+  if (!opts || !opts.init){
+    PB.period = ni;
+    if (source === 'click'){ PB.switches++; if (opts && opts.key) PB.keys++; }
+    if (source === 'api') PB.switches++;
+  } else PB.period = ni;
+  PB.previewIndex = -1;
+  pbPaint();
+}
+function bindPeriodBars(el){
+  const host = el.querySelector('.ys271-pb-card'); if (!host) return;
+  const periods = $$('.ys271-pb-periods button', host);
+  const chart = host.querySelector('#ys271PbChart');
+  if (!periods.length || !chart) return;
+  if (!chart.children.length){
+    let h = '';
+    for (let i = 0; i < 7; i++){
+      h += '<button type="button" class="ys271-pb-bar" data-i="' + i + '" aria-label="">' +
+        '<span class="ys271-pb-val">0</span>' +
+        '<span class="ys271-pb-track"><i class="ys271-pb-fill"></i></span>' +
+        '<span class="ys271-pb-day"></span></button>';
+    }
+    chart.innerHTML = h;
+  }
+  PB.els = {
+    host, chart, periods,
+    total: host.querySelector('#ys271PbTotal'),
+    info: host.querySelector('#ys271PbInfo'),
+    bars: $$('.ys271-pb-bar', chart)
+  };
+  PB.reduced = reducedMotion();
+  if (bindOnce(host, 'pb')){
+    periods.forEach((b, i) => b.addEventListener('click', e => {
+      e.preventDefault();
+      pbSetPeriod(i, 'click', { key: e.detail === 0 });
+    }));
+    PB.els.bars.forEach((btn, i) => {
+      btn.addEventListener('pointerenter', () => { PB.previewIndex = i; pbPaint(); });
+      btn.addEventListener('pointerleave', () => { if (PB.previewIndex === i){ PB.previewIndex = -1; pbPaint(); } });
+      btn.addEventListener('focus', () => { PB.previewIndex = i; pbPaint(); });
+      btn.addEventListener('blur', () => { if (PB.previewIndex === i){ PB.previewIndex = -1; pbPaint(); } });
+    });
+    PB.bound = true;
+  }
+  pbSetPeriod(PB.period, 'init', { init:true });
+}
+
+/* ── radar-sweep ── */
+const RSW = { bound:false, angle:120, prevAngle:120, paused:false, visible:true, period:4200, beam:60, elapsed:0, last:0, raf:0, frames:0, sweeps:0, hits:0, steps:0, toggles:0, glow:[0,0,0], reduced:false, io:null, ro:null, els:null, W:220, H:160, dpr:1, targets:[
+  { angle:35, r:0.62, labelZh:'合同', labelEn:'Contract' },
+  { angle:160, r:0.44, labelZh:'照片', labelEn:'Photos' },
+  { angle:275, r:0.72, labelZh:'备份', labelEn:'Backup' }
+] };
+function rswWrapDiff(a){ return ((a % 360) + 360) % 360; }
+function rswShortest(a, b){ let d = ((a - b) % 360 + 360) % 360; if (d > 180) d -= 360; return d; }
+function rswResize(){
+  const el = RSW.els; if (!el || !el.canvas) return;
+  const rect = el.canvas.getBoundingClientRect();
+  const cw = Math.max(120, round(rect.width) || 220);
+  const ch = 160;
+  const dpr = Math.min(win.devicePixelRatio || 1, 2);
+  if (RSW.W === cw && RSW.H === ch && RSW.dpr === dpr) return;
+  RSW.W = cw; RSW.H = ch; RSW.dpr = dpr;
+  el.canvas.width = Math.max(1, round(cw * dpr));
+  el.canvas.height = Math.max(1, round(ch * dpr));
+}
+function rswDraw(){
+  const el = RSW.els; if (!el || !el.canvas) return;
+  rswResize();
+  const ctx = el.ctx, W = RSW.W, H = RSW.H;
+  if (!ctx) return;
+  const cx = W / 2, cy = H / 2, R = Math.max(40, Math.min(W, H) / 2 - 12);
+  ctx.setTransform(RSW.dpr, 0, 0, RSW.dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const bg = ctx.createRadialGradient(cx, cy, 4, cx, cy, R + 2);
+  bg.addColorStop(0, 'rgba(42, 92, 78, .96)');
+  bg.addColorStop(1, 'rgba(14, 38, 34, .98)');
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(160, 232, 204, .28)'; ctx.lineWidth = 1;
+  [0.33, 0.66, 1].forEach(k => { ctx.beginPath(); ctx.arc(cx, cy, R * k, 0, Math.PI * 2); ctx.stroke(); });
+  ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+  const aRad = (RSW.angle - 90) * Math.PI / 180;
+  // trailing beam sector of exactly beam degrees
+  const segs = 24, beamRad = RSW.beam * Math.PI / 180;
+  for (let i = 0; i < segs; i++){
+    const t0 = i / segs, t1 = (i + 1) / segs;
+    const a0 = aRad - beamRad * (1 - t0);
+    const a1 = aRad - beamRad * (1 - t1) + 0.003;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, R, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(134, 240, 198, ' + (0.04 + 0.26 * t0 * t0).toFixed(3) + ')';
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(190, 255, 226, .82)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(aRad) * R, cy + Math.sin(aRad) * R); ctx.stroke();
+  RSW.targets.forEach((tg, i) => {
+    const g = clamp(RSW.glow[i] || 0, 0, 1);
+    const ta = (tg.angle - 90) * Math.PI / 180;
+    const tx = cx + Math.cos(ta) * R * tg.r, ty = cy + Math.sin(ta) * R * tg.r;
+    const baseR = 4.2;
+    if (g > 0.02){
+      ctx.beginPath(); ctx.arc(tx, ty, baseR + g * 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 224, 146, ' + (0.24 * g).toFixed(3) + ')'; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(tx, ty, baseR * (1 + g * 0.55), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 214, 118, ' + (0.55 + 0.45 * g).toFixed(3) + ')'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 245, 214, ' + (0.35 + 0.6 * g).toFixed(3) + ')'; ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+  ctx.fillStyle = 'rgba(204, 247, 227, .72)'; ctx.font = '9px system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(T('清理雷达', 'Cleanup radar'), cx, H - 4);
+  if (el.state){
+    const txt = RSW.reduced ? T('静态 · 每次 45°', 'Static · 45° steps') : (RSW.paused ? T('已暂停', 'Paused') : T('扫描中', 'Scanning'));
+    if (el.state.textContent !== txt) el.state.textContent = txt;
+  }
+  if (el.btn){
+    if (RSW.reduced){
+      el.btn.setAttribute('aria-pressed', 'false');
+      el.btn.setAttribute('aria-label', T('雷达每次前进 45 度', 'Advance radar 45 degrees'));
+      el.btn.textContent = T('前进 45°', 'Step 45°');
+    } else {
+      el.btn.setAttribute('aria-pressed', RSW.paused ? 'true' : 'false');
+      el.btn.setAttribute('aria-label', RSW.paused ? T('继续雷达扫描', 'Resume radar scan') : T('暂停雷达扫描', 'Pause radar scan'));
+      el.btn.textContent = RSW.paused ? T('继续', 'Resume') : T('暂停', 'Pause');
+    }
+  }
+}
+function rswUpdateGlow(dt){
+  const prev = RSW.prevAngle, cur = RSW.angle;
+  RSW.targets.forEach((tg, i) => {
+    let crossed = false;
+    if (cur >= prev){ crossed = tg.angle > prev && tg.angle <= cur; }
+    else { crossed = tg.angle > prev || tg.angle <= cur; }
+    if (crossed){ RSW.hits++; RSW.glow[i] = 1; }
+    const diff = rswWrapDiff(cur - tg.angle);
+    if (diff <= RSW.beam){
+      const k = 1 - diff / RSW.beam;
+      if (k > (RSW.glow[i] || 0)) RSW.glow[i] = k;
+    } else if (dt > 0){
+      RSW.glow[i] = Math.max(0, (RSW.glow[i] || 0) - dt / 900);
+    }
+  });
+  RSW.prevAngle = cur;
+}
+function rswStop(){
+  if (RSW.raf){ caf(RSW.raf); RSW.raf = 0; }
+  RSW.last = 0;
+}
+function rswStart(){
+  if (RSW.reduced || RSW.paused || !RSW.visible) return;
+  if (RSW.raf) return;
+  RSW.last = 0;
+  const step = now => {
+    RSW.raf = 0;
+    if (RSW.paused || !RSW.visible || RSW.reduced){ RSW.last = 0; return; }
+    const el = RSW.els;
+    if (!el || !el.canvas || !el.canvas.isConnected){ RSW.visible = false; return; }
+    if (!RSW.last) RSW.last = now;
+    const dt = clamp(now - RSW.last, 0, 80);
+    RSW.last = now;
+    RSW.elapsed += dt;
+    const prev = RSW.angle;
+    RSW.angle = (RSW.angle + dt / RSW.period * 360) % 360;
+    if (RSW.angle < prev) RSW.sweeps++;
+    RSW.frames++;
+    rswUpdateGlow(dt);
+    rswDraw();
+    RSW.raf = raf(step);
+  };
+  RSW.raf = raf(step);
+}
+function rswAdvance45(){
+  const prev = RSW.angle;
+  RSW.angle = (RSW.angle + 45) % 360;
+  if (RSW.angle < prev) RSW.sweeps++;
+  RSW.steps++;
+  rswUpdateGlow(0);
+  rswDraw();
+}
+function rswToggle(){
+  RSW.toggles++;
+  if (RSW.reduced){ rswAdvance45(); return; }
+  RSW.paused = !RSW.paused;
+  if (RSW.paused){ rswStop(); } else { RSW.last = 0; rswStart(); }
+  rswDraw();
+}
+function bindRadarSweep(el){
+  const host = el.querySelector('.ys271-rsw-card'); if (!host) return;
+  const canvas = host.querySelector('#ys271RswCanvas');
+  const btn = host.querySelector('#ys271RswBtn');
+  if (!canvas || !btn) return;
+  if (RSW.io){ try{ RSW.io.disconnect(); }catch(_){} RSW.io = null; }
+  if (RSW.ro){ try{ RSW.ro.disconnect(); }catch(_){} RSW.ro = null; }
+  rswStop();
+  RSW.els = { host, canvas, btn, ctx: canvas.getContext('2d'), state: host.querySelector('#ys271RswState') };
+  RSW.reduced = reducedMotion();
+  RSW.period = 4200; RSW.beam = 60;
+  RSW.W = 0; RSW.H = 0; RSW.dpr = 0;
+  if (bindOnce(host, 'rsw')){
+    btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); rswToggle(); });
+    RSW.bound = true;
+  }
+  RSW.paused = false; RSW.elapsed = 0; RSW.frames = 0; RSW.sweeps = 0; RSW.hits = 0; RSW.steps = 0; RSW.glow = [0, 0, 0];
+  RSW.angle = 120; RSW.prevAngle = 120;
+  rswResize(); rswDraw();
+  if (typeof IntersectionObserver === 'function'){
+    RSW.io = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        RSW.visible = en.isIntersecting;
+        if (!RSW.visible) rswStop();
+        else if (!RSW.paused && !RSW.reduced) rswStart();
+      });
+    }, { threshold: 0.02 });
+    safe(() => RSW.io.observe(canvas));
+  }
+  if (typeof ResizeObserver === 'function'){
+    RSW.ro = new ResizeObserver(() => { rswResize(); rswDraw(); });
+    safe(() => RSW.ro.observe(canvas));
+  }
+  if (!RSW.reduced && !RSW.paused) rswStart();
+}
+
+/* ── gooey-menu ── */
+const GM = { bound:false, open:false, openMs:360, blur:10, spread:48, toggles:0, picks:0, lastPick:-1, keys:0, reduced:false, els:null };
+const GM_ITEMS = [
+  { zh:'清理旧版本', en:'Old versions', d:'M12 3v12m0 0 4-4m-4 4-4-4M4 19h16' },
+  { zh:'清空回收站', en:'Empty trash', d:'M5 7h14M9 7V4h6v3m-7 0 1 13h8l1-13M10 11v5m4-5v5' },
+  { zh:'扫描大文件', en:'Scan large files', d:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm10 16-4.2-4.2M8.5 11h5M11 8.5v5' }
+];
+function gmOffsets(){
+  const spread = GM.spread;
+  return { sideX:34 + 0.6 * spread, sideY:22 + 0.4 * spread, midUp:44 + 0.62 * spread };
+}
+function gmPaint(){
+  const el = GM.els; if (!el) return;
+  const o = gmOffsets();
+  el.stage.style.setProperty('--ys271-gm-open-ms', GM.openMs + 'ms');
+  el.stage.style.setProperty('--ys271-gm-blur', GM.blur + 'px');
+  el.stage.classList.toggle('is-open', GM.open);
+  el.stage.dataset.open = GM.open ? '1' : '0';
+  const tx = [o.sideX, 0, -o.sideX];
+  const ty = [-o.sideY, -o.midUp, -o.sideY];
+  el.children.forEach((btn, i) => {
+    btn.style.setProperty('--ys271-gm-tx', tx[i].toFixed(2) + 'px');
+    btn.style.setProperty('--ys271-gm-ty', ty[i].toFixed(2) + 'px');
+    btn.tabIndex = GM.open ? 0 : -1;
+    btn.setAttribute('aria-hidden', GM.open ? 'false' : 'true');
+    btn.dataset.open = GM.open ? '1' : '0';
+  });
+  el.blobs.forEach((b, i) => {
+    b.style.setProperty('--ys271-gm-tx', tx[i].toFixed(2) + 'px');
+    b.style.setProperty('--ys271-gm-ty', ty[i].toFixed(2) + 'px');
+  });
+  if (el.main){
+    el.main.setAttribute('aria-expanded', GM.open ? 'true' : 'false');
+    el.main.setAttribute('aria-label', GM.open ? T('收起清理菜单', 'Close cleanup menu') : T('展开清理菜单', 'Open cleanup menu'));
+    el.main.classList.toggle('is-open', GM.open);
+  }
+  if (el.state) el.state.textContent = GM.lastPick >= 0 && GM.open ? T('已选 ' + T(GM_ITEMS[GM.lastPick].zh, GM_ITEMS[GM.lastPick].en), 'Picked ' + GM_ITEMS[GM.lastPick].en) : (GM.open ? T('已展开', 'Open') : T('收起', 'Closed'));
+}
+function gmSetOpen(open, source){
+  GM.open = !!open;
+  if (source === 'toggle') GM.toggles++;
+  if (source === 'key'){ GM.toggles++; GM.keys++; }
+  gmPaint();
+  if (!GM.open && GM.els && GM.els.main) safe(() => GM.els.main.focus({ preventScroll:true }));
+  if (GM.open && source === 'key') later(() => { if (GM.open && GM.els.children[0]) safe(() => GM.els.children[0].focus({ preventScroll:true })); }, 0);
+}
+function bindGooeyMenu(el){
+  const host = el.querySelector('.ys271-gm-card'); if (!host) return;
+  const stage = host.querySelector('#ys271GmStage');
+  const main = host.querySelector('#ys271GmMain');
+  if (!stage || !main) return;
+  GM.els = {
+    host, stage, main,
+    state: host.querySelector('#ys271GmState'),
+    children: $$('.ys271-gm-child', stage),
+    blobs: $$('.ys271-gm-blob[data-gm-child]', stage)
+  };
+  GM.reduced = reducedMotion();
+  GM.openMs = 360; GM.blur = 10; GM.spread = 48;
+  if (bindOnce(host, 'gm')){
+    main.addEventListener('click', e => {
+      e.preventDefault();
+      const src = (e.detail === 0) ? 'key' : 'toggle';
+      gmSetOpen(!GM.open, src);
+    });
+    GM.els.children.forEach((btn, i) => {
+      btn.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        GM.picks++; GM.lastPick = i;
+        gmPaint();
+        const label = T(GM_ITEMS[i].zh, GM_ITEMS[i].en);
+        safe(() => typeof toast === 'function' && toast(T('已执行：', 'Done: ') + label));
+      });
+    });
+    stage.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && GM.open){
+        e.preventDefault(); e.stopPropagation();
+        gmSetOpen(false, 'key');
+      }
+    });
+    GM.bound = true;
+  }
+  GM.open = false; GM.lastPick = -1;
+  gmPaint();
+}
+
+/* ── card-shuffle ── */
+const CSH = { bound:false, order:[0,1,2], topIndex:0, travel:84, duration:640, shuffles:0, clicks:0, keys:0, animating:false, phase:'idle', drag:null, reduced:false, timers:[], els:null };
+const CSH_DATA = [
+  { zh:'旧版设计稿.zip', en:'Old design draft.zip', metaZh:'38 MB · 90 天未打开', metaEn:'38 MB · 90 days idle', tagZh:'旧版本', tagEn:'Old' },
+  { zh:'缓存导出.mp4', en:'Cache export.mp4', metaZh:'112 MB · 60 天未打开', metaEn:'112 MB · 60 days idle', tagZh:'大文件', tagEn:'Large' },
+  { zh:'重复备份(2).zip', en:'Duplicate backup (2).zip', metaZh:'26 MB · 内容重复', metaEn:'26 MB · duplicate', tagZh:'重复项', tagEn:'Duplicate' }
+];
+function cshClearTimers(){
+  CSH.timers.forEach(t => clearTimeout(t));
+  CSH.timers = [];
+}
+function cshCardHTML(i){
+  const d = CSH_DATA[i];
+  return '<span class="ys271-cs-item" data-card="' + i + '">' +
+    '<span class="ys271-cs-top"><b class="ys271-cs-name">' + escH(T(d.zh, d.en)) + '</b><em class="ys271-cs-tag">' + escH(T(d.tagZh, d.tagEn)) + '</em></span>' +
+    '<span class="ys271-cs-meta">' + escH(T(d.metaZh, d.metaEn)) + '</span>' +
+    '<span class="ys271-cs-foot"><span>' + escH(T('清理建议', 'Cleanup tip')) + '</span><span>' + escH((CSH.order.indexOf(i) + 1) + ' / 3') + '</span></span>' +
+  '</span>';
+}
+function cshRender(){
+  const el = CSH.els; if (!el) return;
+  el.cards.forEach(card => {
+    const i = Number(card.dataset.card);
+    const pos = CSH.order.indexOf(i);
+    card.dataset.pos = String(pos);
+    card.classList.toggle('is-top', pos === 0);
+    card.classList.toggle('is-mid', pos === 1);
+    card.classList.toggle('is-bottom', pos === 2);
+    card.style.transition = '';
+    card.style.transform = '';
+    card.style.zIndex = '';
+    card.style.opacity = '';
+  });
+  const d = CSH_DATA[CSH.order[0]];
+  if (el.state) el.state.textContent = (CSH.shuffles % 3 + 1) + ' / 3';
+  if (el.label) el.label.textContent = T('清理建议：', 'Cleanup suggestion: ') + T(d.zh, d.en) + ' · ' + T(d.metaZh, d.metaEn);
+  el.deck.setAttribute('aria-label', T('当前清理建议：' + d.zh + '，点按洗牌查看下一份', 'Current cleanup suggestion: ' + d.en + '. Press to shuffle.'));
+  el.deck.dataset.top = String(CSH.order[0]);
+  el.deck.dataset.order = CSH.order.join(',');
+}
+function cshFinish(){
+  CSH.order = [CSH.order[1], CSH.order[2], CSH.order[0]];
+  CSH.topIndex = CSH.order[0];
+  CSH.shuffles++;
+  CSH.animating = false; CSH.phase = 'idle';
+  cshRender();
+}
+function cshShuffle(source){
+  if (CSH.animating) return false;
+  CSH.clicks++;
+  if (source === 'key') CSH.keys++;
+  if (CSH.reduced || !animateOn()){
+    cshFinish(); return true;
+  }
+  const el = CSH.els; if (!el) return false;
+  const topCard = el.cards.find(c => Number(c.dataset.card) === CSH.order[0]);
+  if (!topCard){ cshFinish(); return true; }
+  CSH.animating = true; CSH.phase = 'out';
+  el.deck.dataset.phase = 'out';
+  const half = CSH.duration / 2;
+  topCard.style.transition = 'transform ' + half + 'ms cubic-bezier(.22,1,.36,1), opacity ' + half + 'ms linear';
+  topCard.style.zIndex = '9';
+  topCard.style.transform = 'translateX(' + CSH.travel + 'px) translateY(-2px) rotate(3deg)';
+  const t1 = setTimeout(() => {
+    CSH.phase = 'in'; el.deck.dataset.phase = 'in';
+    topCard.style.zIndex = '0';
+    topCard.style.transition = 'transform ' + half + 'ms cubic-bezier(.22,1,.36,1), opacity ' + half + 'ms linear';
+    topCard.style.transform = 'translateY(12px) scale(.92)';
+    topCard.style.opacity = '.72';
+    const t2 = setTimeout(() => {
+      if (!CSH.animating) return;
+      cshFinish();
+    }, half);
+    CSH.timers.push(t2);
+  }, half);
+  CSH.timers.push(t1);
+  el.deck.dataset.phase = 'out';
+  return true;
+}
+function bindCardShuffle(el){
+  const host = el.querySelector('.ys271-cs-card'); if (!host) return;
+  const deck = host.querySelector('#ys271CsDeck');
+  if (!deck) return;
+  const existing = $$('.ys271-cs-item', deck);
+  if (!existing.length){
+    deck.innerHTML = CSH_DATA.map((_, i) => cshCardHTML(i)).join('');
+  }
+  cshClearTimers();
+  CSH.els = {
+    host, deck,
+    cards: $$('.ys271-cs-item', deck),
+    state: host.querySelector('#ys271CsState'),
+    label: host.querySelector('#ys271CsLabel')
+  };
+  CSH.reduced = reducedMotion();
+  CSH.travel = 84; CSH.duration = 640;
+  CSH.order = [0, 1, 2]; CSH.shuffles = 0; CSH.animating = false; CSH.phase = 'idle';
+  deck.dataset.phase = 'idle';
+  if (bindOnce(host, 'csh')){
+    deck.addEventListener('click', e => { e.preventDefault(); cshShuffle(e.detail === 0 ? 'key' : 'click'); });
+    CSH.bound = true;
+  }
+  cshRender();
+}
+
+/* ── storage extension mount ── */
+function ensureStorage271(){
+  const body = $('#e62StBody'); if (!body) return;
+  safe(() => win.__YS270 && win.__YS270.ensure && win.__YS270.ensure());
+  const prev = body.querySelector('#ys270StorageExt'); if (!prev) return;
+  let ext = body.querySelector('#ys271StorageExt');
+  if (ext && ext.isConnected){
+    // keep squiggle in sync when opened/rerendered
+    if (SQ.body === body) later(sqUpdate, 20);
+    return;
+  }
+  // detach loops from any previous render
+  if (BC.raf){ caf(BC.raf); BC.raf = 0; }
+  if (RSW.raf){ caf(RSW.raf); RSW.raf = 0; }
+  if (SQ.controller){ try{ SQ.controller.abort(); }catch(_){} SQ.controller = null; }
+  cshClearTimers();
+  ext = doc.createElement('section');
+  ext.id = 'ys271StorageExt'; ext.className = 'ys271-st-ext';
+  ext.setAttribute('aria-label', T('存储清理扩展 II', 'Storage cleanup extensions II'));
+  const d = sqPathD();
+  ext.innerHTML = `
+    <div class="ys271-st-grid">
+      <div class="ys271-st-card ys271-sq-card" id="ys271SqCard">
+        <div class="ys271-st-head"><b>${T('清理面板滚动进度', 'Cleanup scroll progress')}</b><span id="ys271SqStatus" aria-live="polite">${T('滚动 0%', 'Scrolled 0%')}</span></div>
+        <div class="ys271-sq-progress" id="ys271SqProgress" role="progressbar" aria-label="${T('清理面板滚动进度', 'Cleanup scroll progress')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <svg class="ys271-sq-svg" viewBox="0 0 320 70" width="320" height="70" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+            <path class="ys271-sq-track" d="${d}"/>
+            <path class="ys271-sq-fill" id="ys271SqFill" d="${d}"/>
+            <circle class="ys271-sq-dot" id="ys271SqDot" cx="10" cy="35" r="3"/>
+          </svg>
+        </div>
+        <div class="ys271-hint">${T('上下滚动面板 · 波浪描边按进度露出 · 方向键可在面板内滚动', 'Scroll panel · squiggle reveals with progress · arrow keys scroll when focused')}</div>
+      </div>
+
+      <div class="ys271-st-card ys271-es-card">
+        <div class="ys271-st-head"><b>${T('弹性清理阈值', 'Elastic threshold')}</b><span id="ys271EsVal">50%</span></div>
+        <div class="ys271-es-wrap" id="ys271EsTrack">
+          <input type="range" id="ys271EsRange" class="ys271-es-range" min="0" max="100" step="1" value="50" aria-label="${T('清理阈值，0 到 100%', 'Cleanup threshold, 0 to 100%')}" aria-valuetext="${T('阈值 50%', 'Threshold 50%')}">
+        </div>
+        <div class="ys271-es-scale"><span>0%</span><span id="ys271EsNote">${T('拖动越过两端可拉伸', 'Drag past ends to stretch')}</span><span>100%</span></div>
+        <div class="ys271-hint">${T('原生滑杆 · 越界按 24px 拉伸 · 松手 280ms 回弹 · Esc 取消', 'Native range · 24px stretch · 280ms return · Esc cancels')}</div>
+      </div>
+
+      <div class="ys271-st-card ys271-rs-card">
+        <div class="ys271-st-head"><b>${T('预算区间滑块', 'Budget range')}</b><span id="ys271RsVal">¥300 – ¥900</span></div>
+        <div class="ys271-rs-wrap" id="ys271RsTrack">
+          <div class="ys271-rs-rail"><i id="ys271RsFill"></i></div>
+          <input type="range" id="ys271RsLo" class="ys271-rs-input ys271-rs-lo" min="0" max="780" step="20" value="300" aria-label="${T('预算下限', 'Budget minimum')}" aria-valuetext="¥300">
+          <input type="range" id="ys271RsHi" class="ys271-rs-input ys271-rs-hi" min="420" max="1200" step="20" value="900" aria-label="${T('预算上限', 'Budget maximum')}" aria-valuetext="¥900">
+        </div>
+        <div class="ys271-rs-scale"><span>¥0</span><span>¥600</span><span>¥1200</span></div>
+        <div class="ys271-hint">${T('双环区间 · 步长 20 · 最小间距 120 · 方向键微调', 'Dual ring · step 20 · min gap 120 · arrow keys')}</div>
+      </div>
+
+      <div class="ys271-st-card ys271-bc-card">
+        <div class="ys271-st-head"><b>${T('分类气泡碰撞', 'Category bubbles')}</b><span id="ys271BcState">${T('拖动气泡', 'Drag bubbles')}</span></div>
+        <div class="ys271-bc-stage" id="ys271BcStage" aria-label="${T('分类气泡碰撞区', 'Category bubble collision area')}">
+          ${BC_ITEMS.map((it, i) => '<button type="button" class="ys271-bc-bubble" data-i="' + i + '" style="--ys271-bc-color:' + it.color + '" aria-label="' + escH(T(it.zh, it.en)) + '，拖动可与相邻气泡碰撞，回车复位">' + escH(T(it.zh, it.en)) + '</button>').join('')}
+        </div>
+        <div class="ys271-hint">${T('半径 18px · 拖动推开相邻气泡 · 松手 320ms 弹性回位', '18px radius · drag pushes neighbors · 320ms return')}</div>
+      </div>
+
+      <div class="ys271-st-card ys271-pb-card">
+        <div class="ys271-st-head"><b>${T('周期柱状图', 'Period bars')}</b><span id="ys271PbInfo" aria-live="polite">${T('合计 21 件', 'Total 21 items')}</span></div>
+        <div class="ys271-pb-periods" role="group" aria-label="${T('周期选择', 'Period')}">
+          ${PB.data.map((d, i) => '<button type="button" data-pb="' + i + '" class="' + (i === 0 ? 'is-on' : '') + '" aria-pressed="' + (i === 0) + '">' + T(d.zh, d.en) + '</button>').join('')}
+        </div>
+        <div class="ys271-pb-chart" id="ys271PbChart" aria-label="${T('7 日流转用量柱状图', '7-day usage bar chart')}"></div>
+        <span id="ys271PbTotal" class="ys271-sr">${T('合计 21 件', 'Total 21 items')}</span>
+        <div class="ys271-hint">${T('9 件对应 60px · 切换周期重算合计 · 悬停或聚焦预览', '9 items = 60px · switch period recalculates · hover/focus previews')}</div>
+      </div>
+
+      <div class="ys271-st-card ys271-rsw-card">
+        <div class="ys271-st-head"><b>${T('清理雷达扫描', 'Cleanup radar sweep')}</b><span id="ys271RswState">${T('扫描中', 'Scanning')}</span></div>
+        <div class="ys271-rsw-wrap"><canvas id="ys271RswCanvas" class="ys271-rsw-canvas" aria-hidden="true"></canvas></div>
+        <div class="ys271-rsw-row"><button type="button" id="ys271RswBtn" class="ys271-mini-btn" aria-label="${T('暂停雷达扫描', 'Pause radar scan')}" aria-pressed="false">${T('暂停', 'Pause')}</button><span class="ys271-hint">${T('光束 60° · 周期 4200ms', 'Beam 60° · period 4200ms')}</span></div>
+      </div>
+
+      <div class="ys271-st-card ys271-gm-card">
+        <div class="ys271-st-head"><b>${T('液态融合菜单', 'Gooey menu')}</b><span id="ys271GmState">${T('收起', 'Closed')}</span></div>
+        <div class="ys271-gm-stage" id="ys271GmStage">
+          <div class="ys271-gm-goo" aria-hidden="true">
+            <i class="ys271-gm-blob ys271-gm-blob-main"></i>
+            ${GM_ITEMS.map((it, i) => '<i class="ys271-gm-blob" data-gm-child="' + i + '"></i>').join('')}
+          </div>
+          <button type="button" id="ys271GmMain" class="ys271-gm-main" aria-label="${T('展开清理菜单', 'Open cleanup menu')}" aria-expanded="false" aria-controls="ys271GmChild0 ys271GmChild1 ys271GmChild2">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+          ${GM_ITEMS.map((it, i) => '<button type="button" class="ys271-gm-child" id="ys271GmChild' + i + '" data-ys271-gm="' + i + '" aria-label="' + escH(T(it.zh, it.en)) + '" title="' + escH(T(it.zh, it.en)) + '" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="' + it.d + '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>').join('')}
+        </div>
+        <div class="ys271-hint">${T('3 项扇形展开 · 模糊 10px · 行程 48px · Esc 收起', '3 fan items · blur 10px · spread 48px · Esc closes')}</div>
+      </div>
+
+      <div class="ys271-st-card ys271-cs-card">
+        <div class="ys271-st-head"><b>${T('清理建议牌堆', 'Cleanup suggestion deck')}</b><span id="ys271CsState">1 / 3</span></div>
+        <div class="ys271-cs-body">
+          <button type="button" id="ys271CsDeck" class="ys271-cs-deck" aria-label="${T('洗牌查看下一份清理建议', 'Shuffle to next cleanup suggestion')}"></button>
+          <div class="ys271-cs-side"><b id="ys271CsLabel">${T('清理建议：', 'Cleanup suggestion: ')}</b><span>${T('点按牌堆：顶牌向右滑出 84px，再插回牌底，三次回到初始顺序。', 'Tap deck: top card slides 84px right, then tucks under the deck; three shuffles return to start.')}</span></div>
+        </div>
+      </div>
+    </div>`;
+  prev.insertAdjacentElement('afterend', ext);
+  isolateEnter(ext);
+  // 拖拽取消/在面板外松手后浏览器可能把补发的 click 落到背景遮罩上，误关整个存储面板
+  const store = ext.closest('#e62Storage');
+  if (store && !store.__ys271BgGuard){
+    store.__ys271BgGuard = true;
+    store.addEventListener('click', e => {
+      if (e.target === store && Date.now() - (E.storageDragEndAt || 0) < 600){
+        e.preventDefault(); e.stopImmediatePropagation();
+      }
+    }, true);
+  }
+  bindSquiggle(ext, body);
+  bindElasticSlider(ext);
+  bindRangeSlider(ext);
+  bindBubbleCollisions(ext);
+  bindPeriodBars(ext);
+  bindRadarSweep(ext);
+  bindGooeyMenu(ext);
+  bindCardShuffle(ext);
+}
+
+function storage271State(){
+  return {
+    squiggle: { progress: SQ.progress, scrollTop: SQ.scrollTop, maxScroll: SQ.maxScroll, pathLength: SQ.pathLen, dashOffset: SQ.els && SQ.els.fill ? Number(SQ.els.fill.dataset.offset || 0) : 0, dot: SQ.els && SQ.els.dot ? { x:Number(SQ.els.dot.dataset.x || 0), y:Number(SQ.els.dot.dataset.y || 0) } : null, keys: SQ.keys, updates: SQ.updates, amplitude:10, wavelength:60, stroke:3, reduced: SQ.reduced, mounted: !!SQ.els },
+    elastic: { value: ES.value, preview: ES.preview, baseValue: ES.baseValue, offset: ES.offset, grow: ES.grow, maxStretch: ES.stretch, returnMs: ES.returnMs, dragging: ES.dragging, commits: ES.commits, snaps: ES.snaps, cancels: ES.cancels, keys: ES.keys, changes: ES.changes, reduced: ES.reduced, mounted: !!ES.els },
+    range: { lo: RS.lo, hi: RS.hi, previewLo: RS.previewLo, previewHi: RS.previewHi, active: RS.active, dragging: RS.dragging, min: RS.min, max: RS.max, step: RS.step, minGap: RS.minGap, gap: RS.gap, commits: RS.commits, cancels: RS.cancels, keys: RS.keys, collisions: RS.collisions, reduced: RS.reduced, mounted: !!RS.els },
+    bubbles: { radius: BC.radius, duration: BC.duration, dragId: BC.dragId, dragging: BC.dragging, drags: BC.drags, releases: BC.releases, collisions: BC.collisions, cancels: BC.cancels, resets: BC.resets, frames: BC.frames, settled: BC.settled, displacedMax: BC.displacedMax, residualSpeed: BC.residualSpeed, reduced: BC.reduced, mounted: !!BC.els, positions: BC.items.map(x => ({ id:x.id, x:round(x.x * 10) / 10, y:round(x.y * 10) / 10 })), homes: BC.items.map(x => ({ id:x.id, x:round(x.home.x * 10) / 10, y:round(x.home.y * 10) / 10 })) },
+    periodBars: { period: PB.period, values: PB.data[PB.period].values.slice(), total: pbTotal(PB.data[PB.period]), peakIndex: pbPeak(PB.data[PB.period]), previewIndex: PB.previewIndex, maxH: PB.maxH, scaleValue: PB.scaleValue, duration: PB.duration, switches: PB.switches, keys: PB.keys, reduced: PB.reduced, mounted: !!PB.els, heights: PB.data[PB.period].values.map(v => pbHeight(v)) },
+    radar: { angle: round(RSW.angle * 10) / 10, paused: RSW.paused, visible: RSW.visible, period: RSW.period, beam: RSW.beam, frames: RSW.frames, sweeps: RSW.sweeps, hits: RSW.hits, steps: RSW.steps, toggles: RSW.toggles, glow: RSW.glow.map(v => round(v * 100) / 100), reduced: RSW.reduced, mounted: !!RSW.els },
+    gooey: { open: GM.open, openMs: GM.openMs, blur: GM.blur, spread: GM.spread, offsets: gmOffsets(), toggles: GM.toggles, picks: GM.picks, lastPick: GM.lastPick, keys: GM.keys, reduced: GM.reduced, mounted: !!GM.els },
+    cardShuffle: { order: CSH.order.slice(), topIndex: CSH.order[0], shuffles: CSH.shuffles, clicks: CSH.clicks, keys: CSH.keys, phase: CSH.phase, animating: CSH.animating, travel: CSH.travel, duration: CSH.duration, reduced: CSH.reduced, mounted: !!CSH.els }
+  };
+}
+/* ════════════════════════════════════════════════════════════
+   E171 · 帮助与反馈扩展（4 项）
+   rating-distribution / particle-text / falling-letters / scroll-number-steps
+   ════════════════════════════════════════════════════════════ */
+const RD = { boundHost:null, counts:[10, 5, 3, 1, 1], selected:0, thickness:3, emphasis:4, lift:12, duration:320, filters:0, cancels:0, reduced:false, host:null, els:null };
+const RD_NOTES = {
+  5: ['找文件快多了，标签和筛选很顺手','分享链接一步到位，提取码也清楚','界面干净，常用操作都能找到','拖拽上传的反馈很直观','回收站能撤销误删，很安心','搜索高亮命中，速度快','移动端底栏顺手','主题切换很自然','版本对比省了很多时间','整体稳定，细节到位'],
+  4: ['上传大文件时有进度提示','希望能增加更多排序方式','分享权限说明很清楚','列表密度切换实用','整体体验不错'],
+  3: ['移动端滚动偶尔有点慢','希望增加批量标签管理','功能齐全，但入口稍多'],
+  2: ['重命名多个文件时步骤略多'],
+  1: ['首次打开时加载稍慢']
+};
+function rdPct(count){ return count / 20 * 100; }
+function rdShow(star){
+  const el = RD.els; if (!el) return;
+  const sel = star === RD.selected ? 0 : star;
+  if (star === RD.selected && star !== 0) RD.cancels++;
+  RD.selected = sel;
+  if (sel) RD.filters++;
+  el.rows.forEach((r, idx) => {
+    const s = 5 - idx;
+    const on = s === sel;
+    r.classList.toggle('is-selected', on);
+    r.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const bar = r.querySelector('.ys271-rd-bar');
+    if (bar) bar.style.height = (RD.thickness + (on ? RD.emphasis : 0)) + 'px';
+  });
+  el.card.dataset.selected = String(sel);
+  const total = 20;
+  if (el.summary) el.summary.textContent = sel ? T(sel + ' 星 · ' + RD.counts[5 - sel] + ' 条 · ' + rdPct(RD.counts[5 - sel]) + '%', sel + ' stars · ' + RD.counts[5 - sel] + ' · ' + rdPct(RD.counts[5 - sel]) + '%') : T('共 20 条评论', '20 reviews total');
+  if (el.preview){
+    el.preview.classList.remove('is-in');
+    if (sel){
+      const notes = RD_NOTES[sel] || [];
+      const list = notes.slice(0, RD.counts[5 - sel]).map(n => '<li>' + escH(n) + '</li>').join('');
+      el.preview.innerHTML = '<div class="ys271-rd-phead"><b>' + T(sel + ' 星评论', sel + '-star reviews') + '</b><span>' + RD.counts[5 - sel] + T(' 条 · 占 ', ' · ') + rdPct(RD.counts[5 - sel]) + '%</span></div><ul class="ys271-rd-list">' + list + '</ul>';
+      void el.preview.offsetWidth;
+      el.preview.classList.add('is-in');
+    } else {
+      el.preview.innerHTML = '<span class="ys271-rd-hint">' + T('点按星级筛选评论预览，再点一次恢复总览。', 'Tap a rating to filter reviews; tap again to restore the overview.') + '</span>';
+    }
+  }
+}
+function bindRatingDistribution(card){
+  const rows = $$('.ys271-rd-row', card);
+  RD.els = {
+    card, rows,
+    summary: card.querySelector('#ys271RdSummary'),
+    preview: card.querySelector('#ys271RdPreview')
+  };
+  RD.reduced = reducedMotion();
+  if (RD.boundHost !== card){
+    rows.forEach(r => {
+      r.addEventListener('click', e => {
+        e.preventDefault();
+        const star = Number(r.dataset.star);
+        RD.reduced = reducedMotion();
+        rdShow(star);
+      });
+    });
+    RD.boundHost = card;
+  }
+  // initial bars
+  rows.forEach((r, idx) => {
+    const count = RD.counts[idx];
+    const bar = r.querySelector('.ys271-rd-bar');
+    if (bar){
+      bar.style.width = rdPct(count) + '%';
+      bar.style.height = RD.thickness + 'px';
+      bar.dataset.width = String(rdPct(count));
+      bar.dataset.count = String(count);
+    }
+    r.setAttribute('aria-label', T(count + ' 条 ' + (5 - idx) + ' 星评论，占 ' + rdPct(count) + '%', count + ' ' + (5 - idx) + '-star reviews, ' + rdPct(count) + '%'));
+  });
+  const keep = RD.selected;
+  RD.selected = 0;
+  rdShow(keep || 0);
+}
+function rdState(){
+  const count = RD.selected ? RD.counts[5 - RD.selected] : 0;
+  return { selected:RD.selected, counts:RD.counts.slice(), total:20, percentages:RD.counts.map(rdPct), thickness:RD.thickness, emphasis:RD.emphasis, lift:RD.lift, duration:RD.duration, filters:RD.filters, cancels:RD.cancels, previewCount:count, selectedPct:RD.selected ? rdPct(count) : 0, reduced:RD.reduced, mounted:!!RD.els };
+}
+
+/* ── particle-text ── */
+const PT = { bound:false, count:100, radius:2.2, gatherMs:1000, scatter:80, scatterMs:320, W:320, H:180, word:'YUNSHU', canvas:null, ctx:null, targets:[], particles:[], phase:'idle', triggers:0, midClicks:0, frames:0, settled:true, reduced:false, reducedSkips:0, raf:0, start:0, startPos:[], scatterPos:[], els:null };
+function ptSample(){
+  const c = doc.createElement('canvas'); c.width = PT.W; c.height = PT.H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '800 48px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.fillText(PT.word, PT.W / 2, PT.H / 2);
+  const data = ctx.getImageData(0, 0, PT.W, PT.H).data;
+  const pts = [];
+  for (let y = 0; y < PT.H; y += 2){
+    for (let x = 0; x < PT.W; x += 2){
+      if (data[(y * PT.W + x) * 4 + 3] > 128) pts.push({ x, y });
+    }
+  }
+  const out = [];
+  if (pts.length){
+    for (let i = 0; i < PT.count; i++){
+      const idx = Math.min(pts.length - 1, Math.floor(i * pts.length / PT.count));
+      out.push({ x:pts[idx].x, y:pts[idx].y });
+    }
+  } else {
+    for (let i = 0; i < PT.count; i++) out.push({ x:PT.W / 2, y:PT.H / 2 });
+  }
+  PT.targets = out;
+}
+function ptResetParticles(){
+  PT.particles = PT.targets.map((t, i) => ({ x:t.x, y:t.y, tx:t.x, ty:t.y, i }));
+}
+function ptEnsureSample(){
+  if (!PT.targets.length) ptSample();
+  if (!PT.particles.length) ptResetParticles();
+}
+function ptDraw(){
+  const ctx = PT.ctx; if (!ctx) return;
+  ctx.clearRect(0, 0, PT.W, PT.H);
+  let color = '#b44a38';
+  try{ const c = getComputedStyle(PT.canvas).color; if (c) color = c; }catch(_){}
+  ctx.fillStyle = color;
+  for (let i = 0; i < PT.particles.length; i++){
+    const p = PT.particles[i];
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, PT.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function ptStop(){
+  if (PT.raf){ caf(PT.raf); PT.raf = 0; }
+}
+function ptEaseOut(k){ return 1 - Math.pow(1 - clamp(k, 0, 1), 3); }
+function ptEaseInOut(k){ k = clamp(k, 0, 1); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
+function ptScatterTargets(start){
+  const out = [];
+  const cx = PT.W / 2, cy = PT.H / 2;
+  for (let i = 0; i < start.length; i++){
+    const p = start[i];
+    let dx = p.x - cx, dy = p.y - cy;
+    let d = Math.hypot(dx, dy);
+    if (d < 0.01){ const a = i * 2.39996; dx = Math.cos(a); dy = Math.sin(a); d = 1; }
+    dx /= d; dy /= d;
+    const dist = 52 + ((i * 37) % 29); // <= 80
+    const reach = Math.min(PT.scatter, dist);
+    let nx = clamp(p.x + dx * reach, PT.radius, PT.W - PT.radius);
+    let ny = clamp(p.y + dy * reach, PT.radius, PT.H - PT.radius);
+    out.push({ x:nx, y:ny });
+  }
+  return out;
+}
+function ptFrame(now){
+  PT.raf = 0;
+  if (!PT.start) PT.start = now;
+  const elapsed = now - PT.start;
+  PT.frames++;
+  if (PT.phase === 'scatter'){
+    const k = clamp(elapsed / PT.scatterMs, 0, 1);
+    const e = ptEaseOut(k);
+    PT.particles.forEach((p, i) => {
+      const s = PT.startPos[i], t = PT.scatterPos[i];
+      p.x = s.x + (t.x - s.x) * e;
+      p.y = s.y + (t.y - s.y) * e;
+    });
+    ptDraw();
+    if (k >= 1){
+      PT.phase = 'gather'; PT.start = now;
+      PT.startPos = PT.scatterPos.map(p => ({ x:p.x, y:p.y }));
+      PT.raf = raf(ptFrame);
+    } else PT.raf = raf(ptFrame);
+    return;
+  }
+  if (PT.phase === 'gather'){
+    const k = clamp(elapsed / PT.gatherMs, 0, 1);
+    const e = ptEaseInOut(k);
+    PT.particles.forEach((p, i) => {
+      const s = PT.startPos[i], t = PT.targets[i];
+      p.x = s.x + (t.x - s.x) * e;
+      p.y = s.y + (t.y - s.y) * e;
+    });
+    ptDraw();
+    if (k >= 1){
+      PT.particles.forEach((p, i) => { p.x = PT.targets[i].x; p.y = PT.targets[i].y; });
+      PT.phase = 'idle'; PT.settled = true; PT.start = 0;
+      ptDraw();
+      return;
+    }
+    PT.raf = raf(ptFrame);
+  }
+}
+function ptTrigger(){
+  ptEnsureSample();
+  PT.reduced = reducedMotion();
+  PT.triggers++;
+  if (PT.reduced){
+    PT.reducedSkips++;
+    PT.phase = 'idle'; PT.settled = true;
+    PT.particles.forEach((p, i) => { p.x = PT.targets[i].x; p.y = PT.targets[i].y; });
+    ptDraw();
+    return;
+  }
+  if (PT.raf){ caf(PT.raf); PT.raf = 0; }
+  if (PT.phase !== 'idle') PT.midClicks++;
+  const cur = PT.particles.map(p => ({ x:p.x, y:p.y }));
+  PT.startPos = cur;
+  PT.scatterPos = ptScatterTargets(cur);
+  PT.phase = 'scatter'; PT.settled = false; PT.start = 0;
+  ptDraw();
+  PT.raf = raf(ptFrame);
+}
+function bindParticleText(card){
+  const host = card.querySelector('#ys271PtStage');
+  const canvas = card.querySelector('#ys271PtCanvas');
+  if (!host || !canvas) return;
+  PT.canvas = canvas; PT.ctx = canvas.getContext('2d');
+  PT.els = { host, canvas, card };
+  PT.reduced = reducedMotion();
+  if (bindOnce(host, 'pt')){
+    host.addEventListener('click', e => { e.preventDefault(); ptTrigger(); });
+    PT.bound = true;
+  }
+  ptEnsureSample();
+  PT.particles = [];
+  ptResetParticles();
+  PT.phase = 'idle'; PT.settled = true; PT.frames = 0; PT.triggers = 0; PT.midClicks = 0;
+  ptStop();
+  ptDraw();
+}
+function ptState(){
+  const p0 = PT.particles[0] || { x:0, y:0 }, t0 = PT.targets[0] || { x:0, y:0 };
+  return { count: PT.particles.length, configuredCount: PT.count, radius:PT.radius, gatherMs:PT.gatherMs, scatter:PT.scatter, scatterMs:PT.scatterMs, word:PT.word, phase:PT.phase, triggers:PT.triggers, midClicks:PT.midClicks, frames:PT.frames, settled:PT.settled, reduced:PT.reduced, reducedSkips:PT.reducedSkips, p0:{ x:round(p0.x * 10) / 10, y:round(p0.y * 10) / 10 }, t0:{ x:t0.x, y:t0.y }, mounted:!!PT.els };
+}
+
+/* ── falling-letters ── */
+const FL = { boundHost:null, title:null, text:'', fallen:false, animating:false, falls:0, restores:0, keys:0, reduced:false, drop:44, duration:640, delay:35, timer:0, els:null };
+function flClearTimer(){ if (FL.timer){ clearTimeout(FL.timer); FL.timer = 0; } }
+function flRestore(countRestore){
+  flClearTimer();
+  const btn = FL.title; if (!btn) return;
+  btn.classList.remove('is-falling', 'is-fallen', 'is-reduced-fallen');
+  btn.textContent = FL.text;
+  btn.dataset.ys271Text = FL.text;
+  btn.setAttribute('aria-pressed', 'false');
+  FL.fallen = false; FL.animating = false;
+  if (countRestore !== false) FL.restores++;
+}
+function flTrigger(){
+  const btn = FL.title; if (!btn) return;
+  FL.reduced = reducedMotion();
+  if (FL.fallen || FL.animating){ flRestore(true); return; }
+  const text = btn.textContent || FL.text;
+  FL.text = text;
+  FL.falls++;
+  if (FL.reduced){
+    FL.fallen = true;
+    btn.classList.add('is-reduced-fallen');
+    btn.setAttribute('aria-pressed', 'true');
+    return;
+  }
+  const chars = Array.from(text);
+  btn.textContent = '';
+  chars.forEach((ch, i) => {
+    const sp = doc.createElement('span');
+    sp.className = 'ys271-fl-ch' + (/\s/.test(ch) ? ' is-space' : '');
+    sp.textContent = ch;
+    sp.style.setProperty('--i', String(i));
+    sp.style.setProperty('--ys271-fl-drop', FL.drop + 'px');
+    sp.style.setProperty('--ys271-fl-dur', FL.duration + 'ms');
+    sp.style.setProperty('--ys271-fl-delay', (i * FL.delay) + 'ms');
+    btn.appendChild(sp);
+  });
+  FL.animating = true; FL.fallen = false;
+  btn.classList.add('is-falling');
+  btn.setAttribute('aria-pressed', 'true');
+  const total = FL.duration + Math.max(0, chars.length - 1) * FL.delay;
+  FL.timer = setTimeout(() => {
+    FL.timer = 0; FL.animating = false; FL.fallen = true;
+    if (FL.title){
+      FL.title.classList.remove('is-falling');
+      FL.title.classList.add('is-fallen');
+    }
+  }, total + 30);
+}
+function ensureFallingLetters(title){
+  if (!title) return;
+  if (title.tagName !== 'BUTTON' || !title.classList.contains('ys271-fl')){
+    const text = (title.textContent || '').trim() || T('常见问题', 'Frequently asked');
+    const btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ys267-faq-title ys271-fl';
+    btn.textContent = text;
+    btn.dataset.ys271Text = text;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.setAttribute('aria-label', T(text + '，点按让文字依次掉落', text + ', press to drop letters'));
+    title.replaceWith(btn);
+    FL.title = btn; FL.text = text; FL.fallen = false; FL.animating = false;
+    btn.addEventListener('click', e => { e.preventDefault(); FL.reduced = reducedMotion(); flTrigger(); });
+    FL.boundHost = btn;
+  } else {
+    if (FL.title !== title){
+      FL.title = title; FL.text = title.textContent || FL.text; FL.fallen = false; FL.animating = false;
+      title.addEventListener('click', e => { e.preventDefault(); FL.reduced = reducedMotion(); flTrigger(); });
+    } else if (!title.querySelector('.ys271-fl-ch')){
+      const cur = title.textContent || '';
+      if (cur && cur !== FL.text){
+        // E167 accApplyLang() 会重设 textContent：重新扫描并按新文案重包
+        title.classList.remove('is-falling', 'is-fallen', 'is-reduced-fallen');
+        title.setAttribute('aria-pressed', 'false');
+        FL.text = cur; title.dataset.ys271Text = cur; FL.fallen = false; FL.animating = false;
+        FL.title = title;
+      }
+    }
+  }
+}
+function flState(){
+  const btn = FL.title;
+  return { text:FL.text, fallen:FL.fallen, animating:FL.animating, falls:FL.falls, restores:FL.restores, keys:FL.keys, reduced:FL.reduced, drop:FL.drop, duration:FL.duration, delay:FL.delay, chars: btn ? btn.querySelectorAll('.ys271-fl-ch').length : 0, classes: btn ? btn.className : '', mounted:!!btn };
+}
+
+/* ── scroll-number-steps ── */
+const SNS = { bound:false, steps:3, threshold:0.5, transition:280, stepH:96, current:-1, prev:-1, direction:'down', changes:0, keys:0, reduced:false, raf:0, titles:[
+  ['选择文件', '多选或拖入要归档的文件'],
+  ['整理归档', '按类型与时间移入合适文件夹'],
+  ['安全分享', '生成链接与提取码，设置有效期'],
+  ['版本留存', '旧版本自动保留，可随时对比'],
+  ['随时恢复', '回收站保留 30 天，支持撤销']
+], els:null };
+function snsStatus(i){
+  const t = SNS.titles[i] || SNS.titles[0];
+  return T('第 ' + (i + 1) + ' 步 / 共 ' + SNS.steps + ' 步 · ' + t[0], 'Step ' + (i + 1) + ' / ' + SNS.steps + ' · ' + t[1]);
+}
+function snsRenderSteps(){
+  const el = SNS.els; if (!el || !el.scroll) return;
+  let html = '';
+  for (let i = 0; i < SNS.steps; i++){
+    const t = SNS.titles[i] || ['步骤 ' + (i + 1), '继续整理'];
+    html += '<div class="ys271-sns-step" data-step="' + i + '" role="group" aria-label="' + escH(T('第 ' + (i + 1) + ' 步：' + t[0], 'Step ' + (i + 1) + ': ' + t[1])) + '">' +
+      '<b class="ys271-sns-title">' + escH(T(t[0], t[1])) + '</b>' +
+      '<span class="ys271-sns-desc">' + escH(T(t[1], t[0])) + '</span></div>';
+  }
+  el.scroll.innerHTML = html;
+  el.steps = $$('.ys271-sns-step', el.scroll);
+  el.scroll.scrollTop = 0;
+  SNS.current = -1; SNS.prev = -1; SNS.direction = 'down';
+}
+function snsUpdate(force){
+  const el = SNS.els; if (!el || !el.scroll) return;
+  const h = SNS.stepH;
+  const max = Math.max(0, el.scroll.scrollHeight - el.scroll.clientHeight);
+  const st = clamp(el.scroll.scrollTop, 0, max);
+  const idx = clamp(Math.floor((st + SNS.threshold * h) / h), 0, SNS.steps - 1);
+  el.card.dataset.scrollTop = String(Math.round(st));
+  el.card.dataset.maxScroll = String(Math.round(max));
+  if (!force && idx === SNS.current) return;
+  const prev = SNS.current;
+  SNS.prev = prev;
+  SNS.current = idx;
+  SNS.direction = prev >= 0 && idx < prev ? 'up' : 'down';
+  if (prev !== idx) SNS.changes++;
+  if (el.num){
+    el.num.textContent = pad2(idx + 1);
+    el.num.dataset.value = String(idx + 1);
+    el.num.classList.remove('is-up', 'is-down');
+    if (prev >= 0 && prev !== idx && animateOn()){
+      void el.num.offsetWidth;
+      el.num.classList.add(SNS.direction === 'up' ? 'is-up' : 'is-down');
+    }
+    el.num.setAttribute('aria-label', T('第 ' + (idx + 1) + ' 步', 'Step ' + (idx + 1)));
+  }
+  if (el.numCol) el.numCol.style.transform = 'none';
+  el.steps.forEach((s, i) => {
+    const on = i === idx;
+    s.classList.toggle('is-current', on);
+    if (on) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current');
+  });
+  if (el.status) el.status.textContent = snsStatus(idx);
+  el.card.dataset.current = String(idx);
+}
+function snsQueue(){
+  if (SNS.raf) return;
+  SNS.raf = raf(() => { SNS.raf = 0; SNS.reduced = reducedMotion(); snsUpdate(false); });
+}
+function snsKey(e){
+  const el = SNS.els; if (!el || !el.scroll) return;
+  let delta = 0;
+  if (e.key === 'PageDown') delta = SNS.stepH;
+  else if (e.key === 'PageUp') delta = -SNS.stepH;
+  else if (e.key === 'Home'){ e.preventDefault(); SNS.keys++; el.scroll.scrollTop = 0; snsUpdate(false); return; }
+  else if (e.key === 'End'){ e.preventDefault(); SNS.keys++; el.scroll.scrollTop = el.scroll.scrollHeight; snsUpdate(false); return; }
+  else return;
+  e.preventDefault();
+  SNS.keys++;
+  const max = Math.max(0, el.scroll.scrollHeight - el.scroll.clientHeight);
+  el.scroll.scrollTop = clamp(el.scroll.scrollTop + delta, 0, max);
+  snsUpdate(false);
+}
+function snsConfigure(opts, silent){
+  if (!opts) return;
+  if (opts.steps != null) SNS.steps = clamp(round(Number(opts.steps) || 3), 1, 6);
+  if (opts.threshold != null) SNS.threshold = clamp(Number(opts.threshold) || 0.5, 0.1, 0.9);
+  if (opts.transition != null) SNS.transition = clamp(Number(opts.transition) || 280, 0, 1000);
+  const el = SNS.els;
+  if (!el) return;
+  el.card.style.setProperty('--ys271-sns-trans', SNS.transition + 'ms');
+  snsRenderSteps();
+  snsUpdate(true);
+}
+function bindScrollNumberSteps(card){
+  const numCol = card.querySelector('.ys271-sns-numcol');
+  const num = card.querySelector('#ys271SnsNum');
+  const scroll = card.querySelector('#ys271SnsScroll');
+  const status = card.querySelector('#ys271SnsStatus');
+  if (!numCol || !num || !scroll) return;
+  SNS.els = { card, numCol, num, scroll, status, steps:[] };
+  SNS.reduced = reducedMotion();
+  if (bindOnce(card, 'sns')){
+    scroll.addEventListener('scroll', snsQueue, { passive:true });
+    scroll.addEventListener('keydown', snsKey);
+    SNS.bound = true;
+  }
+  SNS.stepH = 96; SNS.steps = 3; SNS.threshold = 0.5; SNS.transition = 280;
+  snsConfigure({}, true);
+  later(() => snsUpdate(true), 30);
+}
+function snsState(){
+  const max = SNS.els && SNS.els.scroll ? Math.max(0, SNS.els.scroll.scrollHeight - SNS.els.scroll.clientHeight) : 0;
+  const st = SNS.els && SNS.els.scroll ? SNS.els.scroll.scrollTop : 0;
+  return { steps:SNS.steps, threshold:SNS.threshold, transition:SNS.transition, stepH:SNS.stepH, current:Math.max(0, SNS.current), index:Math.max(0, SNS.current), prev:SNS.prev, direction:SNS.direction, numText:pad2(Math.max(0, SNS.current) + 1), changes:SNS.changes, keys:SNS.keys, scrollTop:round(st), maxScroll:round(max), status:SNS.els && SNS.els.status ? SNS.els.status.textContent : '', reduced:SNS.reduced, mounted:!!SNS.els };
+}
+
+/* ── help mount ── */
+function ensureHelp271(){
+  const panel = $('#drawerPanel');
+  if (!panel || panel.hidden) return;
+  if (!panel.querySelector('.help-tabs')) return;
+  safe(() => win.__YS270 && win.__YS270.ensure && win.__YS270.ensure());
+  const fb = panel.querySelector('#ys270Feedback');
+  if (fb){
+    let rd = panel.querySelector('#ys271RdCard');
+    if (!rd){
+      rd = doc.createElement('section');
+      rd.id = 'ys271RdCard'; rd.className = 'ys271-rd-card';
+      rd.setAttribute('aria-label', T('星级分布与评论预览', 'Rating distribution and review preview'));
+      rd.innerHTML = `
+        <div class="ys271-rd-head"><b>${T('星级分布', 'Rating distribution')}</b><span id="ys271RdSummary" aria-live="polite">${T('共 20 条评论', '20 reviews total')}</span></div>
+        <div class="ys271-rd-bars">
+          ${RD.counts.map((c, i) => '<button type="button" class="ys271-rd-row" data-star="' + (5 - i) + '" aria-pressed="false" aria-label="">' +
+            '<span class="ys271-rd-star">' + (5 - i) + '★</span>' +
+            '<span class="ys271-rd-track"><i class="ys271-rd-bar" style="width:' + rdPct(c) + '%;height:3px"></i></span>' +
+            '<span class="ys271-rd-count">' + c + '</span></button>').join('')}
+        </div>
+        <div class="ys271-rd-preview" id="ys271RdPreview" aria-live="polite"><span class="ys271-rd-hint">${T('点按星级筛选评论预览，再点一次恢复总览。', 'Tap a rating to filter reviews; tap again to restore the overview.')}</span></div>`;
+      fb.parentElement.insertBefore(rd, fb);
+      isolateEnter(rd);
+      bindRatingDistribution(rd);
+    } else if (RD.boundHost !== rd){
+      bindRatingDistribution(rd);
+    }
+  }
+  const guideBody = panel.querySelector('.panel-body.guide');
+  if (guideBody){
+    let ex = guideBody.querySelector('#ys271HelpExtras');
+    if (!ex){
+      ex = doc.createElement('div');
+      ex.id = 'ys271HelpExtras'; ex.className = 'ys271-help-extras';
+      ex.innerHTML = `
+        <section class="ys271-pt-card" aria-label="${T('文字粒子聚散', 'Particle text')}">
+          <div class="ys271-st-head"><b>${T('文字粒子聚散', 'Particle text')}</b><span>${T('点按散开再聚拢', 'Tap to scatter & gather')}</span></div>
+          <div class="ys271-pt-row">
+            <button type="button" id="ys271PtStage" class="ys271-pt-stage" aria-label="${T('粒子文字 YUNSHU，点按向外散开并在 1000ms 内重新聚拢', 'Particle text YUNSHU. Press to scatter and regather within 1000ms')}">
+              <canvas id="ys271PtCanvas" width="320" height="180" aria-hidden="true" tabindex="-1"></canvas>
+            </button>
+            <div class="ys271-pt-copy"><span class="ys271-pt-kicker">${T('可读原文', 'Readable text')}</span><b class="ys271-pt-label">YUNSHU</b><span class="ys271-hint">${T('100 粒子 · 半径 2.2px · 散开上限 80px · 聚合 1000ms', '100 particles · r 2.2px · 80px scatter · 1000ms gather')}</span></div>
+          </div>
+        </section>
+        <section class="ys271-sns-card" id="ys271SnsCard" aria-label="${T('滚动数字步骤', 'Scroll number steps')}">
+          <div class="ys271-st-head"><b>${T('滚动数字步骤', 'Scroll number steps')}</b><span>${T('三步归档', '3 steps')}</span></div>
+          <div class="ys271-sns-panel">
+            <div class="ys271-sns-numcol" aria-hidden="true"><span class="ys271-sns-num" id="ys271SnsNum">01</span><small>STEPS</small></div>
+            <div class="ys271-sns-scroll" id="ys271SnsScroll" tabindex="0" role="region" aria-label="${T('三步归档说明，PageDown 与 PageUp 逐步滚动', 'Three-step archiving guide. PageDown and PageUp scroll step by step')}"></div>
+          </div>
+          <div class="ys271-sns-status" id="ys271SnsStatus" aria-live="polite">${T('第 1 步 / 共 3 步 · 选择文件', 'Step 1 / 3 · Select files')}</div>
+        </section>`;
+      guideBody.appendChild(ex);
+      isolateEnter(ex);
+      bindParticleText(ex);
+      bindScrollNumberSteps(ex.querySelector('#ys271SnsCard'));
+    }
+    const ft = panel.querySelector('.ys267-faq-title');
+    if (ft) ensureFallingLetters(ft);
+  }
+}
+
+function help271State(){
+  return { ratingDistribution: rdState(), particleText: ptState(), fallingLetters: flState(), scrollNumberSteps: snsState() };
+}
+/* ════════════════════════════════════════════════════════════
+   E171 · 分享面板扩展（2 项）
+   permission-matrix / reply-thread
+   ════════════════════════════════════════════════════════════ */
+const PM = { bound:false, size:16, duration:320, stagger:80, burst:20, cells:[[true, true], [false, true]], rowLabels:['可查看','可下载'], colLabels:['访客','成员'], colClicks:0, cellClicks:0, bursts:0, changes:0, ops:0, reduced:false, els:null, timers:[] };
+function pmColState(c){
+  const a = PM.cells[0][c] ? 1 : 0, b = PM.cells[1][c] ? 1 : 0;
+  const n = a + b;
+  return n === 2 ? 'all' : n === 1 ? 'partial' : 'none';
+}
+function pmStateName(s){ return s === 'all' ? T('全部', 'All') : s === 'partial' ? T('部分', 'Partial') : T('未选', 'None'); }
+function pmBurst(cell){
+  if (!cell) return;
+  PM.bursts++;
+  cell.classList.remove('is-bursting');
+  void cell.offsetWidth;
+  cell.classList.add('is-bursting');
+  const t = setTimeout(() => cell.classList.remove('is-bursting'), PM.duration + PM.stagger * 2 + 80);
+  PM.timers.push(t);
+}
+function pmPaint(animateCol){
+  const el = PM.els; if (!el) return;
+  el.cells.forEach((btn, ri) => {
+    PM.cells[ri].forEach((on, ci) => {
+      const b = btn[ci]; if (!b) return;
+      b.classList.toggle('is-checked', !!on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.dataset.checked = on ? '1' : '0';
+      if (animateCol != null){
+        const delay = animateCol ? (on ? ri : (1 - ri)) * PM.stagger : 0;
+        b.style.setProperty('--ys271-pm-delay', delay + 'ms');
+      }
+    });
+  });
+  el.cols.forEach((btn, ci) => {
+    const st = pmColState(ci);
+    btn.dataset.state = st;
+    btn.classList.toggle('is-all', st === 'all');
+    btn.classList.toggle('is-partial', st === 'partial');
+    btn.classList.toggle('is-none', st === 'none');
+    btn.setAttribute('aria-pressed', st === 'all' ? 'true' : 'false');
+    btn.setAttribute('aria-label', T(el.colLabels[ci] + '列：' + pmStateName(st) + '，点按' + (st === 'all' ? '取消整列' : '选中整列'), el.colLabelsEn[ci] + ' column: ' + pmStateName(st) + ', activate to ' + (st === 'all' ? 'clear column' : 'select column')));
+    const ico = btn.querySelector('.ys271-pm-colico');
+    if (ico){
+      ico.dataset.state = st;
+      ico.innerHTML = st === 'all' ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : st === 'partial' ? '<i></i>' : '';
+    }
+  });
+  const total = PM.cells.reduce((a, row) => a + row.filter(Boolean).length, 0);
+  if (el.total) el.total.textContent = T('已选 ' + total + ' / 4 项权限', total + ' / 4 permissions');
+  el.card.dataset.total = String(total);
+  el.card.style.setProperty('--ys271-pm-size', PM.size + 'px');
+  el.card.style.setProperty('--ys271-pm-dur', PM.duration + 'ms');
+  el.card.style.setProperty('--ys271-pm-stagger', PM.stagger + 'ms');
+  el.card.style.setProperty('--ys271-pm-burst', PM.burst + 'px');
+}
+function pmToggleCol(c){
+  const st = pmColState(c);
+  const target = st === 'all' ? false : true;
+  const order = target ? [0, 1] : [1, 0];
+  PM.colClicks++; PM.ops++; PM.changes++;
+  for (let k = 0; k < order.length; k++){
+    const ri = order[k];
+    PM.cells[ri][c] = target;
+    safe(() => pmBurst(PM.els && PM.els.cells[ri] && PM.els.cells[ri][c]));
+  }
+  pmPaint(true);
+  PM.els && PM.els.card && PM.els.card.classList.toggle('is-col-op', true);
+  later(() => { PM.els && PM.els.card && PM.els.card.classList.remove('is-col-op'); }, PM.duration + PM.stagger * 2 + 40);
+}
+function pmToggleCell(r, c){
+  PM.cells[r][c] = !PM.cells[r][c];
+  PM.cellClicks++; PM.changes++;
+  pmBurst(PM.els && PM.els.cells[r] && PM.els.cells[r][c]);
+  pmPaint(false);
+}
+function bindPermissionMatrix(card){
+  const cols = $$('.ys271-pm-col', card);
+  const cells = [[], []];
+  $$('.ys271-pm-cell', card).forEach((b, i) => {
+    const r = i < 2 ? 0 : 1, c = i % 2;
+    cells[r][c] = b;
+  });
+  PM.els = {
+    card, cols, cells,
+    colLabels: ['访客','成员'], colLabelsEn: ['Visitor','Member'],
+    total: card.querySelector('#ys271PmTotal')
+  };
+  PM.reduced = reducedMotion();
+  if (bindOnce(card, 'pm')){
+    cols.forEach((btn, ci) => btn.addEventListener('click', e => { e.preventDefault(); pmToggleCol(ci); }));
+    cells.forEach((row, ri) => row.forEach((btn, ci) => btn.addEventListener('click', e => { e.preventDefault(); pmToggleCell(ri, ci); })));
+    PM.bound = true;
+  }
+  PM.cells = [[true, true], [false, true]];
+  PM.colClicks = 0; PM.cellClicks = 0; PM.bursts = 0; PM.changes = 0;
+  pmPaint(null);
+}
+function pmState(){
+  return { size:PM.size, duration:PM.duration, stagger:PM.stagger, burst:PM.burst, cells:PM.cells.map(r => r.slice()), colStates:[pmColState(0), pmColState(1)], totalSelected:PM.cells.reduce((a, r) => a + r.filter(Boolean).length, 0), colClicks:PM.colClicks, cellClicks:PM.cellClicks, bursts:PM.bursts, changes:PM.changes, ops:PM.ops, reduced:PM.reduced, mounted:!!PM.els };
+}
+
+/* ── reply-thread ── */
+const RT = { bound:false, travel:16, duration:320, expanded:false, parent:{ author:'林清', time:'今天 09:12', text:'链接和提取码都收到了，手机端打开也很顺。' }, replies:[{ author:'周越', time:'今天 09:20', text:'补充：建议把有效期设为 7 天。', fresh:false }], toggles:0, sent:0, cancels:0, reduced:false, els:null };
+function rtReplyHTML(r, idx){
+  return '<div class="ys271-rt-reply' + (r.fresh ? ' is-new' : '') + '" data-reply="' + idx + '">' +
+    '<div class="ys271-rt-rhead"><b>' + escH(r.author) + '</b><span>' + escH(r.time) + '</span></div>' +
+    '<div class="ys271-rt-rtext">' + escH(r.text) + '</div></div>';
+}
+function rtPaint(animate){
+  const el = RT.els; if (!el) return;
+  el.thread.classList.toggle('is-expanded', RT.expanded);
+  el.replies.hidden = !RT.expanded;
+  el.replies.innerHTML = RT.replies.map((r, i) => rtReplyHTML(r, i)).join('');
+  el.replies.style.setProperty('--ys271-rt-travel', RT.travel + 'px');
+  el.replies.style.setProperty('--ys271-rt-dur', RT.duration + 'ms');
+  el.toggle.setAttribute('aria-expanded', RT.expanded ? 'true' : 'false');
+  el.toggle.setAttribute('aria-label', RT.expanded ? T('收起回复，共 ' + RT.replies.length + ' 条', 'Collapse replies, ' + RT.replies.length + ' total') : T('展开 ' + RT.replies.length + ' 条回复', 'Expand ' + RT.replies.length + ' replies'));
+  el.toggle.textContent = RT.expanded ? T('收起回复', 'Collapse replies') : T('展开 ' + RT.replies.length + ' 条回复', 'Expand ' + RT.replies.length + ' replies');
+  el.count.textContent = T(RT.replies.length + ' 条回复', RT.replies.length + ' replies');
+  el.thread.dataset.expanded = RT.expanded ? '1' : '0';
+  el.thread.dataset.replies = String(RT.replies.length);
+  el.live.textContent = RT.expanded ? T('已展开，共 ' + RT.replies.length + ' 条回复', 'Expanded, ' + RT.replies.length + ' replies') : T('已折叠，保留父内容和连接线', 'Collapsed, parent and connector kept');
+}
+function rtToggle(){
+  RT.expanded = !RT.expanded;
+  RT.toggles++;
+  rtPaint(true);
+}
+function rtSend(){
+  const el = RT.els; if (!el) return;
+  const text = (el.input.value || '').trim();
+  if (!text){ el.input.focus(); return; }
+  RT.replies.forEach(r => { r.fresh = false; });
+  RT.replies.push({ author: T('我', 'Me'), time: T('刚刚', 'Just now'), text, fresh: true });
+  RT.sent++;
+  RT.expanded = true;
+  el.input.value = '';
+  rtPaint(true);
+  el.live.textContent = T('已追加回复，共 ' + RT.replies.length + ' 条', 'Reply added, ' + RT.replies.length + ' total');
+  safe(() => el.input.focus({ preventScroll:true }));
+}
+function bindReplyThread(card){
+  const thread = card.querySelector('#ys271RtThread');
+  const toggle = card.querySelector('#ys271RtToggle');
+  const replies = card.querySelector('#ys271RtReplies');
+  const input = card.querySelector('#ys271RtInput');
+  const send = card.querySelector('#ys271RtSend');
+  const count = card.querySelector('#ys271RtCount');
+  const live = card.querySelector('#ys271RtLive');
+  if (!thread || !toggle || !replies || !input || !send) return;
+  RT.els = { card, thread, toggle, replies, input, send, count, live };
+  RT.reduced = reducedMotion();
+  if (bindOnce(card, 'rt')){
+    toggle.addEventListener('click', e => { e.preventDefault(); rtToggle(); });
+    send.addEventListener('click', e => { e.preventDefault(); rtSend(); });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); rtSend(); }
+      if (e.key === 'Escape' && RT.expanded){ e.preventDefault(); e.stopPropagation(); RT.cancels++; RT.expanded = false; rtPaint(true); safe(() => toggle.focus({ preventScroll:true })); }
+    });
+    RT.bound = true;
+  }
+  RT.expanded = false;
+  RT.parent = { author:'林清', time:T('今天 09:12', 'Today 09:12'), text:T('链接和提取码都收到了，手机端打开也很顺。', 'Got the link and code; works smoothly on mobile.') };
+  RT.replies = [{ author:T('周越', 'Zhou Yue'), time:T('今天 09:20', 'Today 09:20'), text:T('补充：建议把有效期设为 7 天。', 'One more note: 7-day expiry works best.'), fresh:false }];
+  RT.toggles = 0; RT.sent = 0; RT.cancels = 0;
+  input.value = '';
+  // rebuild parent content for current language
+  const pAuthor = card.querySelector('.ys271-rt-pa'), pTime = card.querySelector('.ys271-rt-ptime'), pText = card.querySelector('.ys271-rt-ptext');
+  if (pAuthor) pAuthor.textContent = RT.parent.author;
+  if (pTime) pTime.textContent = RT.parent.time;
+  if (pText) pText.textContent = RT.parent.text;
+  rtPaint(false);
+}
+function rtState(){
+  const hidden = RT.els && RT.els.replies ? !!RT.els.replies.hidden : true;
+  return { travel:RT.travel, duration:RT.duration, expanded:RT.expanded, hidden, parent:RT.parent.text, replies:RT.replies.map(r => r.text), replyCount:RT.replies.length, toggles:RT.toggles, sent:RT.sent, cancels:RT.cancels, reduced:RT.reduced, mounted:!!RT.els };
+}
+
+/* ── share mount ── */
+function ensureShare271(){
+  const panel = $('#drawerPanel');
+  if (!panel || panel.hidden) return;
+  const link = panel.querySelector('#shareLink');
+  if (!link) return;
+  const body = link.closest('.panel-body');
+  if (!body) return;
+  if (!panel.__ys271ShareObs){
+    try{
+      panel.__ys271ShareObs = new MutationObserver(() => {
+        const lk = panel.querySelector('#shareLink');
+        const b = lk && lk.closest('.panel-body');
+        const ex = b && b.querySelector('#ys271ShareExt');
+        if (b && ex && b.lastElementChild !== ex) b.appendChild(ex);
+      });
+      panel.__ys271ShareObs.observe(panel, { childList:true, subtree:true });
+    }catch(_){}
+  }
+  const existing = body.querySelector('#ys271ShareExt');
+  if (existing){
+    if (existing.isConnected && body.lastElementChild !== existing) body.appendChild(existing);
+    return;
+  }
+  const ext = doc.createElement('section');
+  ext.id = 'ys271ShareExt'; ext.className = 'ys271-share-ext';
+  ext.setAttribute('aria-label', T('分享权限与回复扩展', 'Share permission and reply extensions'));
+  ext.innerHTML = `
+    <section class="ys271-share-card ys271-pm-card" id="ys271PmCard" aria-label="${T('权限矩阵', 'Permission matrix')}">
+      <div class="ys271-st-head"><b>${T('权限矩阵', 'Permission matrix')}</b><span id="ys271PmTotal">${T('已选 3 / 4 项权限', '3 / 4 permissions')}</span></div>
+      <div class="ys271-pm-table" role="group" aria-label="${T('角色与权限矩阵，两行两列', 'Role and permission matrix, 2 by 2')}">
+        <span class="ys271-pm-corner" aria-hidden="true"></span>
+        <button type="button" class="ys271-pm-col" data-col="0" aria-label="${T('访客列', 'Visitor column')}"><span class="ys271-pm-colico" aria-hidden="true"></span><span>${T('访客', 'Visitor')}</span></button>
+        <button type="button" class="ys271-pm-col" data-col="1" aria-label="${T('成员列', 'Member column')}"><span class="ys271-pm-colico" aria-hidden="true"></span><span>${T('成员', 'Member')}</span></button>
+        <span class="ys271-pm-rowlabel">${T('可查看', 'View')}</span>
+        <button type="button" class="ys271-pm-cell" role="checkbox" aria-checked="true" aria-label="${T('访客可查看权限', 'Visitor can view')}"><span class="ys271-pm-box"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="ys271-pm-check" d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ys271-pm-burst" aria-hidden="true"></span></button>
+        <button type="button" class="ys271-pm-cell" role="checkbox" aria-checked="true" aria-label="${T('成员可查看权限', 'Member can view')}"><span class="ys271-pm-box"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="ys271-pm-check" d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ys271-pm-burst" aria-hidden="true"></span></button>
+        <span class="ys271-pm-rowlabel">${T('可下载', 'Download')}</span>
+        <button type="button" class="ys271-pm-cell" role="checkbox" aria-checked="false" aria-label="${T('访客可下载权限', 'Visitor can download')}"><span class="ys271-pm-box"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="ys271-pm-check" d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ys271-pm-burst" aria-hidden="true"></span></button>
+        <button type="button" class="ys271-pm-cell" role="checkbox" aria-checked="true" aria-label="${T('成员可下载权限', 'Member can download')}"><span class="ys271-pm-box"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="ys271-pm-check" d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ys271-pm-burst" aria-hidden="true"></span></button>
+      </div>
+      <div class="ys271-hint">${T('列标题整列勾选 · 单格逐项切换 · 勾号 320ms 描出 · 波纹扩散 20px', 'Column headers toggle all · cells toggle one · 320ms check draw · 20px ripple')}</div>
+    </section>
+
+    <section class="ys271-share-card ys271-rt-card" aria-label="${T('嵌套回复树', 'Nested reply thread')}">
+      <div class="ys271-st-head"><b>${T('嵌套回复树', 'Reply thread')}</b><span id="ys271RtCount">${T('1 条回复', '1 reply')}</span></div>
+      <div class="ys271-rt-thread" id="ys271RtThread" data-expanded="0">
+        <div class="ys271-rt-parent">
+          <div class="ys271-rt-head"><b class="ys271-rt-pa">${T('林清', 'Lin Qing')}</b><span class="ys271-rt-ptime">${T('今天 09:12', 'Today 09:12')}</span></div>
+          <div class="ys271-rt-ptext">${T('链接和提取码都收到了，手机端打开也很顺。', 'Got the link and code; works smoothly on mobile.')}</div>
+          <button type="button" id="ys271RtToggle" class="ys271-mini-btn ys271-rt-toggle" aria-expanded="false" aria-controls="ys271RtReplies">${T('展开 1 条回复', 'Expand 1 reply')}</button>
+        </div>
+        <div class="ys271-rt-replies" id="ys271RtReplies" hidden></div>
+      </div>
+      <div class="ys271-rt-form">
+        <label class="ys271-sr" for="ys271RtInput">${T('回复内容', 'Reply text')}</label>
+        <textarea id="ys271RtInput" rows="2" maxlength="200" placeholder="${T('写下回复…（Ctrl+Enter 发送）', 'Write a reply… (Ctrl+Enter to send)')}"></textarea>
+        <button type="button" id="ys271RtSend" class="ys271-mini-btn ys271-rt-send">${T('回复', 'Reply')}</button>
+      </div>
+      <div class="ys271-sr" id="ys271RtLive" aria-live="polite"></div>
+    </section>`;
+  body.appendChild(ext);
+  isolateEnter(ext);
+  bindPermissionMatrix(ext.querySelector('#ys271PmCard'));
+  bindReplyThread(ext);
+}
+
+function share271State(){
+  return { permissionMatrix: pmState(), replyThread: rtState() };
+}
+/* ════════════════════════════════════════════════════════════
+   E171 · 删除飞入回收站（fly-to-cart 产品化映射）
+   fly-700ms / lift-70px / item-size-12px
+   ════════════════════════════════════════════════════════════ */
+const YSF = { flightMs:700, lift:70, scale:0.4, itemSize:12, calls:0, counted:0, ghosts:0, skipped:0, offscreen:0, reducedSkips:0, active:0, mounted:false, installed:false, prevDelete:null, live:null, ghostsEl:null, timers:[] };
+function ysfEnsureLive(){
+  if (YSF.live && document.body.contains(YSF.live)) return YSF.live;
+  let live = $('#ys271FlyLive');
+  if (!live){
+    live = doc.createElement('div');
+    live.id = 'ys271FlyLive';
+    live.className = 'ys271-sr';
+    live.setAttribute('aria-live', 'polite');
+    live.setAttribute('aria-atomic', 'true');
+    document.body.appendChild(live);
+  }
+  YSF.live = live;
+  return live;
+}
+function ysfAnnounce(text){
+  const live = ysfEnsureLive();
+  live.textContent = '';
+  later(() => { live.textContent = text; }, 20);
+}
+function ysfVisibleRect(el){
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 1 || r.height < 1) return null;
+  const vw = win.innerWidth || document.documentElement.clientWidth;
+  const vh = win.innerHeight || document.documentElement.clientHeight;
+  if (r.bottom <= 0 || r.right <= 0 || r.top >= vh || r.left >= vw) return null;
+  return r;
+}
+function ysfDestRect(){
+  const dest = $('.nav-item[data-view="trash"]');
+  if (!dest) return null;
+  const r = dest.getBoundingClientRect();
+  if (r.width < 1 || r.height < 1) return null;
+  const vw = win.innerWidth || document.documentElement.clientWidth;
+  const vh = win.innerHeight || document.documentElement.clientHeight;
+  // 手机端侧栏收起时 nav-item 位于视口左侧外，跳过飞行
+  if (r.right <= 0 || r.left >= vw || r.bottom <= 0 || r.top >= vh) return null;
+  return { x: r.left + Math.min(r.width, 44) * 0.5, y: r.top + r.height * 0.5 };
+}
+function ysfNormalizeIds(ids){
+  if (ids == null){
+    const out = [];
+    $$('#list .row [data-check]').forEach(ck => {
+      if (ck.checked){
+        const row = ck.closest('[data-id]');
+        if (row && row.dataset.id != null) out.push(row.dataset.id);
+      }
+    });
+    return out;
+  }
+  if (typeof ids === 'string' || typeof ids === 'number') return [String(ids)];
+  if (Array.isArray(ids)) return ids.map(x => String(x));
+  if (typeof ids === 'object' && ids.id != null) return [String(ids.id)];
+  return [];
+}
+function ysfFindOrigin(id){
+  const list = $('#list');
+  if (!list) return null;
+  const nodes = $$('[data-id]', list);
+  for (let i = 0; i < nodes.length; i++){
+    if (String(nodes[i].dataset.id) === String(id)){
+      const row = nodes[i].closest('.row') || nodes[i];
+      return row;
+    }
+  }
+  return null;
+}
+function ysfGhost(id, origin, dest){
+  const ox = origin.left + origin.width / 2;
+  const oy = origin.top + origin.height / 2;
+  const w = Math.max(YSF.itemSize, origin.width * YSF.scale);
+  const h = Math.max(YSF.itemSize, origin.height * YSF.scale);
+  const g = doc.createElement('div');
+  g.className = 'ys271-fly-ghost';
+  g.dataset.item = String(id);
+  g.setAttribute('aria-hidden', 'true');
+  g.style.width = w.toFixed(1) + 'px';
+  g.style.height = h.toFixed(1) + 'px';
+  const dx = dest.x - ox;
+  const dy = dest.y - oy;
+  const lift = YSF.lift;
+  const midX = dx * 0.56, midY = dy * 0.42 - lift;
+  const nearX = dx * 0.9, nearY = dy * 0.86 - lift * 0.18;
+  const base = 'translate(-50%, -50%) ';
+  document.body.appendChild(g);
+  YSF.ghosts++; YSF.active++;
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    YSF.active = Math.max(0, YSF.active - 1);
+    if (g && g.parentNode) g.parentNode.removeChild(g);
+  };
+  if (typeof g.animate === 'function'){
+    // 起点在原点中心，通过 left/top 定位后改用相对位移
+    g.style.left = '0px'; g.style.top = '0px';
+    let anim;
+    try{
+      anim = g.animate([
+        { transform: base + 'translate(' + ox.toFixed(1) + 'px,' + oy.toFixed(1) + 'px) scale(1)', opacity: 1 },
+        { transform: base + 'translate(' + (ox + midX).toFixed(1) + 'px,' + (oy + midY).toFixed(1) + 'px) scale(0.9)', opacity: 1, offset: 0.36 },
+        { transform: base + 'translate(' + (ox + nearX).toFixed(1) + 'px,' + (oy + nearY).toFixed(1) + 'px) scale(0.58)', opacity: 1, offset: 0.78 },
+        { transform: base + 'translate(' + dest.x.toFixed(1) + 'px,' + dest.y.toFixed(1) + 'px) scale(0.3)', opacity: 0.25 }
+      ], { duration: YSF.flightMs, easing: 'cubic-bezier(.24,.78,.3,1)', fill: 'forwards' });
+      anim.onfinish = cleanup;
+      anim.oncancel = cleanup;
+    }catch(_){
+      g.style.left = ox.toFixed(1) + 'px'; g.style.top = oy.toFixed(1) + 'px';
+      g.style.left = dest.x.toFixed(1) + 'px'; g.style.top = dest.y.toFixed(1) + 'px';
+      const t = setTimeout(cleanup, YSF.flightMs);
+      YSF.timers.push(t);
+    }
+  } else {
+    g.style.left = ox.toFixed(1) + 'px'; g.style.top = oy.toFixed(1) + 'px';
+    g.style.left = dest.x.toFixed(1) + 'px'; g.style.top = dest.y.toFixed(1) + 'px';
+  }
+  const fallback = setTimeout(cleanup, YSF.flightMs + 140);
+  YSF.timers.push(fallback);
+  void dx; void dy;
+}
+function ysfRunDelete(ids){
+  const args = Array.prototype.slice.call(arguments);
+  YSF.calls++;
+  YSF.mounted = true;
+  const list = ysfNormalizeIds(ids);
+  // 必须在删除前采样起点与终点：prev 会立即移除列表行
+  const items = list.map(id => {
+    const originEl = ysfFindOrigin(id);
+    const rect = ysfVisibleRect(originEl);
+    return { id, el: originEl, rect };
+  });
+  const dest = ysfDestRect();
+  const prev = YSF.prevDelete;
+  let result;
+  if (typeof prev === 'function') result = prev.apply(win, args);
+  const n = list.length;
+  if (!n) return result;
+  // 每次删除调用按条目只计数一次，无论是否跳过飞行
+  YSF.counted += n;
+  YSF.reduced = reducedMotion();
+  const ro = (typeof win.E61_RO === 'function') && safe(() => win.E61_RO()) === true;
+  if (YSF.reduced || ro || !dest){
+    YSF.reducedSkips += YSF.reduced ? n : 0;
+    YSF.skipped += n;
+    YSF.offscreen += (YSF.reduced || ro) ? 0 : n;
+    ysfAnnounce(T('已移入回收站：' + n + ' 项', 'Moved to trash: ' + n + ' item(s)'));
+    return result;
+  }
+  let launched = 0;
+  const seen = {};
+  items.forEach((item, idx) => {
+    if (seen[item.id]){ YSF.skipped++; return; }
+    seen[item.id] = true;
+    if (!item.rect){
+      YSF.skipped++; YSF.offscreen++;
+      return;
+    }
+    const startDelay = Math.min(idx * 18, 90);
+    const r0 = { left:item.rect.left, top:item.rect.top, width:item.rect.width, height:item.rect.height };
+    if (startDelay > 0){
+      const t = setTimeout(() => { ysfGhost(item.id, r0, dest); }, startDelay);
+      YSF.timers.push(t);
+    } else {
+      ysfGhost(item.id, r0, dest);
+    }
+    launched++;
+  });
+  YSF.lastLaunched = launched;
+  ysfAnnounce(T('已移入回收站：' + n + ' 项', 'Moved to trash: ' + n + ' item(s)'));
+  return result;
+}
+function initFly271(){
+  if (YSF.installed) return;
+  if (typeof win.deleteItems !== 'function') return;
+  YSF.prevDelete = win.deleteItems;
+  const wrapped = function(ids){
+    return ysfRunDelete.apply(null, arguments);
+  };
+  try{
+    win.deleteItems = wrapped;
+    YSF.installed = (win.deleteItems === wrapped);
+    YSF.mounted = YSF.installed;
+  }catch(_){}
+  ysfEnsureLive();
+}
+function flyState(){
+  return { flightMs:YSF.flightMs, lift:YSF.lift, scale:YSF.scale, itemSize:YSF.itemSize, calls:YSF.calls, counted:YSF.counted, ghosts:YSF.ghosts, skipped:YSF.skipped, offscreen:YSF.offscreen, reducedSkips:YSF.reducedSkips, active:YSF.active, lastLaunched:YSF.lastLaunched || 0, installed:YSF.installed, mounted:YSF.mounted, live:YSF.live ? YSF.live.textContent : '', domGhosts:$$('.ys271-fly-ghost').length };
+}
+/* ════════════════════════════════════════════════════════════
+   E171 · 扫描循环与 API
+   ════════════════════════════════════════════════════════════ */
+function scan271(){
+  E.scans++;
+  safe(ensureTheme271);
+  safe(ensureStorage271);
+  safe(ensureHelp271);
+  safe(ensureShare271);
+  safe(initFly271);
+}
+function allState271(){
+  return {
+    ready: !!E.ready,
+    scans: E.scans,
+    theme: theme271State(),
+    storage: storage271State(),
+    help: help271State(),
+    share: share271State(),
+    fly: flyState()
+  };
+}
+E.scan = scan271;
+E.state = allState271;
+E.theme = { ensure: ensureTheme271, state: theme271State };
+E.storage = { ensure: ensureStorage271, state: storage271State };
+E.help = { ensure: ensureHelp271, state: help271State };
+E.share = { ensure: ensureShare271, state: share271State };
+E.fly = { state: flyState };
+
+function init271(){
+  if (scanBound) return;
+  scanBound = true;
+  doc.addEventListener(LANG_EVT, () => {
+    later(() => safe(scan271), 40);
+    later(() => safe(scan271), 220);
+  });
+  win.addEventListener('resize', () => {
+    safe(sqQueueUpdate);
+    later(() => safe(scan271), 80);
+  });
+  doc.addEventListener('dragend', () => { later(() => safe(scan271), 80); }, true);
+  // Escape 取消拖拽时先于 E62 面板关闭拦截，避免拖拽取消连带关掉存储面板
+  doc.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (ES.dragging && ES.cancelDrag){ e.preventDefault(); e.stopImmediatePropagation(); safe(ES.cancelDrag); return; }
+    if (RS.dragging && RS.cancelDrag){ e.preventDefault(); e.stopImmediatePropagation(); safe(RS.cancelDrag); return; }
+  }, true);
+  scan271();
+  later(() => safe(scan271), 180);
+  later(() => safe(scan271), 620);
+  setInterval(() => {
+    if (doc.hidden) return;
+    safe(scan271);
+  }, SCAN_MS);
+}
+win.__YS271 = {
+  version: 'E171', ready: false, E: E,
+  scan: scan271,
+  state: allState271,
+  ensure: () => { scan271(); return true; },
+  theme: E.theme, storage: E.storage, help: E.help, share: E.share, fly: E.fly,
+  scenePresets: { state: () => theme271State().scenePresets },
+  aperture: { state: () => theme271State().aperture },
+  sunriseClock: { state: () => theme271State().sunriseClock },
+  timeAdjuster: { state: () => theme271State().timeAdjuster },
+  noiseDissolve: { state: () => theme271State().noiseDissolve },
+  elasticSlider: { state: () => storage271State().elastic },
+  rangeSlider: { state: () => storage271State().range },
+  bubbleCollisions: { state: () => storage271State().bubbles },
+  periodBars: { state: () => storage271State().periodBars },
+  radarSweep: { state: () => storage271State().radar },
+  gooeyMenu: { state: () => storage271State().gooey },
+  cardShuffle: { state: () => storage271State().cardShuffle },
+  scrollSquiggle: { state: () => storage271State().squiggle },
+  ratingDistribution: { state: () => help271State().ratingDistribution },
+  particleText: { state: () => help271State().particleText },
+  fallingLetters: { state: () => help271State().fallingLetters },
+  scrollNumberSteps: { state: () => help271State().scrollNumberSteps, configure: snsConfigure },
+  permissionMatrix: { state: () => share271State().permissionMatrix },
+  replyThread: { state: () => share271State().replyThread },
+  flyToCart: { state: flyState }
+};
+init271();
+E.ready = true;
+win.__YS271.ready = true;
+})();
+
 </script>
 <style id="design-polish-20261229">
 /* ============================================================
@@ -56332,6 +59493,418 @@ html[data-anim="off"] .ys268-ring-timer circle{ animation:none !important; }
 .ys270-eye{ position:relative; display:block; width:11px; height:11px; border-radius:50%; background:#fff; border:1px solid rgba(28,24,20,.38); box-shadow:inset 0 1px 1.5px rgba(0,0,0,.14), 0 0 0 2px rgba(255,255,255,.16); overflow:hidden; }
 .ys270-pupil{ position:absolute; left:50%; top:50%; display:block; width:5px; height:5px; margin:-2.5px 0 0 -2.5px; border-radius:50%; background:#2a201c; will-change:transform; }
 :root[data-anim="off"] .ys270-pupil{ will-change:auto; }
+
+</style>
+
+<style id="ys271-feel-style">
+/* ============================================================
+   E171 · FeelCurve 官方规格增强批次（20 项）
+   全部颜色走应用主题令牌；深色 / 夜读 / 四皮肤与减弱动效均兜底。
+   ============================================================ */
+:root{ --ys271-ease: cubic-bezier(.22,1,.36,1); }
+.ys271-sr{ position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; border:0; }
+.ys271-mini-btn{ height:26px; padding:0 10px; border-radius:8px; border:1px solid var(--rule-2); background:var(--paper-2); color:var(--ink); font-size:10.5px; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; }
+.ys271-mini-btn:hover{ background:var(--paper-3); }
+.ys271-mini-btn:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.ys271-hint{ font-size:9.5px; line-height:1.45; color:var(--ink-3); }
+.ys271-st-head{ display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin-bottom:5px; min-width:0; }
+.ys271-st-head b{ font-family:var(--font-display); font-size:12px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ys271-st-head span{ font-size:9.5px; color:var(--ink-3); white-space:nowrap; flex:none; }
+.ys271-cell-head{ display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin-bottom:5px; min-width:0; }
+.ys271-cell-head b{ font-size:11.5px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ys271-cell-head span{ font-family:var(--font-mono,ui-monospace,monospace); font-size:9.5px; color:var(--ink-3); white-space:nowrap; flex:none; }
+
+/* ── 1) 主题工坊扩展（5 项） ── */
+.ys271-theme-ext{ display:flex; flex-direction:column; gap:9px; margin-top:9px; padding:10px; border:1px solid var(--rule); border-radius:14px; background:var(--paper-2); min-width:0; }
+.ys271-te-head{ display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; }
+.ys271-te-head b{ font-family:var(--font-display); font-size:12px; font-weight:600; color:var(--ink); letter-spacing:.02em; }
+.ys271-te-head em{ font-style:normal; font-family:var(--font-mono,ui-monospace,monospace); font-size:8.5px; letter-spacing:.12em; color:var(--ink-3); }
+.ys271-te-head span{ margin-left:auto; font-family:var(--font-mono,ui-monospace,monospace); font-size:10px; color:var(--seal-deep); white-space:nowrap; }
+.ys271-te-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; min-width:0; }
+.ys271-te-card{ min-width:0; padding:9px 10px 8px; border:1px solid var(--rule); border-radius:12px; background:var(--paper); display:flex; flex-direction:column; }
+.ys271-sp-card, .ys271-sc-card, .ys271-nd-card{ grid-column:1/-1; }
+
+/* scene-presets */
+.ys271-sp-window{ position:relative; height:104px; border-radius:11px; overflow:hidden; margin-bottom:8px; background:linear-gradient(180deg, #9cc9ec, #f4d9b4); transition:background 320ms linear; isolation:isolate; }
+.ys271-sp-window[data-scene="focus"]{ background:linear-gradient(180deg, #a9d4f2, #e6eef2); }
+.ys271-sp-window[data-scene="night"]{ background:linear-gradient(180deg, #121c33, #26344e); }
+.ys271-sp-sky{ position:absolute; inset:0; opacity:.55; background:radial-gradient(90% 70% at 76% 18%, rgba(255,255,255,.55), transparent 60%); pointer-events:none; }
+.ys271-sp-window[data-scene="night"] .ys271-sp-sky{ opacity:.25; background:radial-gradient(60% 50% at 78% 20%, rgba(200,220,255,.5), transparent 65%); }
+.ys271-sp-sun{ position:absolute; left:74%; top:20%; width:26px; height:26px; border-radius:50%; background:radial-gradient(circle at 38% 36%, #fff6cf, #f4bd5c 72%); box-shadow:0 0 22px rgba(255,196,104,.5); transition:transform 320ms var(--ys271-ease), opacity 320ms linear; }
+.ys271-sp-window[data-scene="night"] .ys271-sp-sun{ transform:translateY(60px); opacity:.12; }
+.ys271-sp-window.is-fan .ys271-sp-cloud{ animation:ys271SpCloud 26s linear infinite; }
+.ys271-sp-cloud{ position:absolute; left:14%; top:22%; width:42px; height:12px; border-radius:99px; background:rgba(255,255,255,.78); box-shadow:14px 4px 0 -1px rgba(255,255,255,.66); }
+.ys271-sp-cloud.c1{ left:14%; top:22%; }
+.ys271-sp-cloud.c2{ left:52%; top:36%; width:30px; height:9px; opacity:.65; }
+@keyframes ys271SpCloud{ 0%{ transform:translateX(0); } 50%{ transform:translateX(16px); } 100%{ transform:translateX(0); } }
+.ys271-sp-glow{ position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(255,196,124,.22)); opacity:.7; pointer-events:none; }
+.ys271-sp-window.is-light .ys271-sp-glow{ opacity:1; }
+.ys271-sp-lamp{ position:absolute; left:16px; bottom:12px; width:22px; height:34px; pointer-events:none; }
+.ys271-sp-lamp i{ position:absolute; left:8px; top:0; width:6px; height:20px; border-radius:3px; background:#5c6472; display:block; }
+.ys271-sp-lamp::before{ content:''; position:absolute; left:0; top:-4px; width:22px; height:22px; border-radius:50%; background:radial-gradient(circle, rgba(255,224,150,.9), transparent 68%); opacity:0; transition:opacity 320ms linear; }
+.ys271-sp-window.is-light .ys271-sp-lamp::before{ opacity:1; }
+.ys271-sp-lamp::after{ content:''; position:absolute; left:0; bottom:0; width:22px; height:5px; border-radius:3px; background:#4a5260; }
+.ys271-sp-fan{ position:absolute; right:14px; bottom:10px; width:38px; height:38px; pointer-events:none; }
+.ys271-sp-fan svg{ display:block; width:38px; height:38px; }
+.ys271-sp-fan .fan-ring{ fill:rgba(255,255,255,.4); stroke:rgba(40,46,60,.35); stroke-width:1.5; }
+.ys271-sp-fan .fan-blades{ fill:rgba(52,60,78,.72); transform-origin:22px 22px; }
+.ys271-sp-window.is-fan .fan-blades{ animation:ys271SpFan 1.5s linear infinite; }
+.ys271-sp-window.is-offscreen .fan-blades, .ys271-sp-window:not(.is-fan) .fan-blades{ animation-play-state:paused; }
+@keyframes ys271SpFan{ to{ transform:rotate(360deg); } }
+.ys271-sp-scenes{ display:flex; gap:4px; margin-bottom:7px; }
+.ys271-sp-scenes button{ flex:1; height:25px; border-radius:8px; border:1px solid var(--rule-2); background:var(--paper-2); color:var(--ink-2); font-size:10px; cursor:pointer; }
+.ys271-sp-scenes button:hover{ color:var(--ink); background:var(--paper-3); }
+.ys271-sp-scenes button.is-on{ background:var(--seal); border-color:var(--seal); color:var(--btn-fg); }
+.ys271-sp-scenes button:focus-visible{ outline:2px solid var(--seal-deep); outline-offset:1px; }
+.ys271-sp-toggles{ display:flex; gap:10px; flex-wrap:wrap; }
+.ys271-sp-switch{ display:inline-flex; align-items:center; gap:6px; padding:0; border:0; background:transparent; color:var(--ink-2); font-size:10.5px; cursor:pointer; }
+.ys271-sp-switch:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; border-radius:6px; }
+.ys271-sp-track{ position:relative; width:36px; height:20px; border-radius:99px; background:var(--paper-3); border:1px solid var(--rule-2); display:block; transition:background 320ms linear, border-color 320ms linear; }
+.ys271-sp-switch.is-on .ys271-sp-track{ background:var(--seal); border-color:var(--seal); }
+.ys271-sp-thumb{ position:absolute; left:2px; top:2px; width:14px; height:14px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(15,20,30,.28); transition:transform 320ms var(--ys271-ease); }
+
+/* aperture-control */
+.ys271-ap-wrap{ display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; flex-wrap:wrap; }
+.ys271-ap-stage{ width:122px; height:122px; flex:none; touch-action:none; cursor:ew-resize; outline:none; user-select:none; }
+.ys271-ap-stage:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; border-radius:50%; }
+.ys271-ap-stage svg{ display:block; width:100%; height:100%; }
+.ys271-ap-ring{ fill:none; stroke:var(--rule-2); stroke-width:2; }
+.ys271-ap-disc{ fill:#161b24; }
+.ys271-ap-blades{ transition:transform 320ms var(--ys271-ease); }
+.ys271-ap-blades.is-immediate{ transition:none; }
+.ys271-ap-blade{ fill:#2b3340; stroke:rgba(255,255,255,.14); stroke-width:.6; }
+.ys271-ap-blade.b1{ fill:#232a36; }
+.ys271-ap-ticks line{ stroke:var(--ink-3); stroke-width:1.4; stroke-linecap:round; opacity:.55; }
+.ys271-ap-ticks line:nth-child(1), .ys271-ap-ticks line:nth-child(7){ stroke:var(--seal); opacity:.9; }
+.ys271-ap-mark{ fill:var(--seal); stroke:var(--paper); stroke-width:1; transition:cx 320ms var(--ys271-ease), cy 320ms var(--ys271-ease); }
+.ys271-ap-preview{ display:flex; flex-direction:column; align-items:center; gap:4px; flex:none; }
+.ys271-ap-preview span{ display:block; width:52px; height:52px; border-radius:50%; background:radial-gradient(circle at 42% 40%, #f6d27a 0 10%, #e28f58 26%, #365a7d 62%, #141d2c 100%); filter:blur(var(--ys271-ap-blur,1.33px)); transition:filter 320ms linear; }
+.ys271-ap-preview i{ font-style:normal; font-size:8.5px; color:var(--ink-3); white-space:nowrap; }
+.ys271-ap-range-wrap{ display:block; margin-top:6px; }
+.ys271-ap-range-wrap input[type="range"]{ width:100%; height:20px; margin:0; accent-color:var(--seal); cursor:ew-resize; }
+.ys271-ap-scale{ display:flex; justify-content:space-between; align-items:baseline; gap:4px; font-size:8.5px; color:var(--ink-3); }
+.ys271-ap-scale span:nth-child(2){ color:var(--ink-2); font-family:var(--font-mono,ui-monospace,monospace); font-size:8.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* sunrise-clock */
+.ys271-sc-stage{ position:relative; height:110px; border-radius:11px; overflow:hidden; touch-action:none; background:linear-gradient(180deg, var(--ys271-sc-top, #eeac80), var(--ys271-sc-bot, #fae0ba)); transition:background 320ms linear; }
+.ys271-sc-svg{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+.ys271-sc-arc{ fill:none; stroke:rgba(255,255,255,.5); stroke-width:1.2; stroke-dasharray:3 4; }
+.ys271-sc-horizon{ stroke:rgba(255,255,255,.55); stroke-width:1; }
+.ys271-sc-clouds{ fill:rgba(255,255,255,.56); }
+.ys271-sc-refl{ fill:rgba(255,238,196,.5); transition:opacity 320ms linear; }
+.ys271-sc-arcdot{ fill:rgba(255,255,255,.86); }
+.ys271-sc-sun{ position:absolute; left:58px; top:56px; width:30px; height:30px; margin:-15px 0 0 -15px; padding:0; border:0; border-radius:50%; background:transparent; cursor:grab; touch-action:none; outline:none; -webkit-tap-highlight-color:transparent; }
+.ys271-sc-sun i{ display:block; width:30px; height:30px; border-radius:50%; background:radial-gradient(circle at 36% 34%, #fffbe6, #ffd166 58%, #f08c3a); box-shadow:0 0 0 5px rgba(255,214,122,.28), 0 0 24px rgba(255,196,92,.6); transition:transform 140ms var(--ys271-ease); }
+.ys271-sc-sun.is-dragging{ cursor:grabbing; }
+.ys271-sc-sun.is-dragging i{ transform:scale(1.12); }
+.ys271-sc-sun.is-snapping{ transition:left 320ms var(--ys271-ease), top 320ms var(--ys271-ease); }
+.ys271-sc-sun:focus-visible i{ outline:2px solid var(--ink); outline-offset:3px; }
+.ys271-sc-card .ys271-hint{ margin-top:5px; }
+
+/* time-adjuster */
+.ys271-ta{ display:flex; align-items:center; justify-content:center; gap:4px; padding:4px 0 2px; }
+.ys271-ta-col{ display:flex; flex-direction:column; align-items:center; gap:2px; }
+.ys271-ta-btn{ width:44px; height:20px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--ink-3); font-size:9px; line-height:1; cursor:pointer; }
+.ys271-ta-btn:hover{ color:var(--seal-deep); background:var(--paper-2); }
+.ys271-ta-btn:focus-visible{ outline:2px solid var(--seal); outline-offset:0; }
+.ys271-ta-vals{ display:flex; align-items:center; justify-content:center; width:50px; height:38px; border-radius:9px; border:1px solid var(--rule-2); background:var(--paper-2); cursor:ns-resize; touch-action:none; user-select:none; overflow:hidden; outline:none; }
+.ys271-ta-vals.is-dragging{ border-color:var(--seal); }
+.ys271-ta-vals:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.ys271-ta-digit{ display:inline-block; width:17px; text-align:center; font-family:var(--font-mono,ui-monospace,monospace); font-size:21px; font-weight:600; line-height:1; color:var(--ink); font-variant-numeric:tabular-nums; }
+.ys271-ta-colon{ font-family:var(--font-mono,ui-monospace,monospace); font-size:19px; font-weight:600; color:var(--ink-3); margin-top:2px; }
+.ys271-ta-card .ys271-hint{ margin-top:4px; }
+
+/* noise-dissolve */
+.ys271-nd-stage{ display:block; width:100%; padding:0; border:1px solid var(--rule); border-radius:10px; overflow:hidden; background:var(--paper-2); cursor:crosshair; touch-action:none; outline:none; -webkit-tap-highlight-color:transparent; }
+.ys271-nd-stage canvas{ display:block; width:100%; height:auto; aspect-ratio:16/9; }
+.ys271-nd-stage:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.ys271-nd-card .ys271-hint{ margin-top:5px; }
+
+/* ── 2) 存储清理扩展（8 项） ── */
+.ys271-st-ext{ min-width:0; }
+.ys271-st-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; align-items:stretch; }
+.ys271-st-card{ min-width:0; padding:.65rem .7rem .6rem; border:1px solid var(--rule); border-radius:11px; background:var(--paper-2); display:flex; flex-direction:column; }
+.ys271-sq-card{ grid-column:1/-1; }
+
+/* scroll-squiggle-progress */
+#e62StBody:focus-visible{ outline:2px solid var(--seal); outline-offset:-2px; }
+.ys271-sq-progress{ margin:2px 0 4px; }
+.ys271-sq-svg{ display:block; width:100%; height:70px; overflow:visible; }
+.ys271-sq-track{ fill:none; stroke:var(--rule-2); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.ys271-sq-fill{ fill:none; stroke:var(--seal); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.ys271-sq-dot{ fill:var(--seal); stroke:var(--paper-2); stroke-width:1.5; }
+
+/* elastic-slider */
+.ys271-es-wrap{ position:relative; height:36px; display:flex; align-items:center; margin:1px 0; }
+.ys271-es-wrap::before{ content:''; position:absolute; left:0; right:0; top:50%; height:6px; margin-top:-3px; border-radius:99px; background:var(--paper-3); box-shadow:inset 0 0 0 1px var(--rule); pointer-events:none; }
+.ys271-es-wrap.is-dragging::before{ box-shadow:inset 0 0 0 1px var(--seal); background:color-mix(in oklab, var(--seal) 14%, var(--paper-3)); }
+.ys271-es-range{ -webkit-appearance:none; appearance:none; width:100%; height:28px; margin:0; padding:0; background:transparent; accent-color:var(--seal); cursor:ew-resize; display:block; touch-action:none; position:relative; z-index:1; }
+.ys271-es-range.is-returning{ transition:width 280ms var(--ys271-ease), transform 280ms var(--ys271-ease); }
+.ys271-es-range.is-immediate{ transition:none !important; }
+.ys271-es-range::-webkit-slider-runnable-track{ height:6px; border-radius:99px; background:linear-gradient(90deg, var(--seal), color-mix(in oklab, var(--seal) 55%, var(--gold))); }
+.ys271-es-range::-webkit-slider-thumb{ -webkit-appearance:none; width:22px; height:22px; margin-top:-8px; border-radius:50%; background:var(--paper); border:2px solid var(--seal); box-shadow:0 2px 6px rgba(20,22,34,.22); }
+.ys271-es-range::-moz-range-track{ height:6px; border-radius:99px; background:var(--seal); }
+.ys271-es-range::-moz-range-thumb{ width:20px; height:20px; border-radius:50%; background:var(--paper); border:2px solid var(--seal); }
+.ys271-es-range:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; border-radius:8px; }
+.ys271-es-scale{ display:flex; justify-content:space-between; align-items:baseline; gap:4px; font-size:8.5px; color:var(--ink-3); }
+.ys271-es-scale span:nth-child(2){ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ys271-es-card .ys271-hint{ margin-top:4px; }
+
+/* range-slider */
+.ys271-rs-wrap{ position:relative; height:44px; margin:2px 0; touch-action:none; }
+.ys271-rs-rail{ position:absolute; left:0; right:0; top:50%; height:6px; margin-top:-3px; border-radius:99px; background:var(--paper-3); box-shadow:inset 0 0 0 1px var(--rule); pointer-events:none; }
+.ys271-rs-rail i{ position:absolute; top:0; bottom:0; left:25%; width:50%; border-radius:99px; background:var(--seal); display:block; }
+.ys271-rs-input{ -webkit-appearance:none; appearance:none; position:absolute; left:0; top:50%; width:100%; height:28px; margin:-14px 0 0; padding:0; background:transparent; pointer-events:auto; cursor:pointer; z-index:2; }
+.ys271-rs-input::-webkit-slider-runnable-track{ height:6px; background:transparent; }
+.ys271-rs-input::-webkit-slider-thumb{ -webkit-appearance:none; width:22px; height:22px; margin-top:-8px; border-radius:50%; background:var(--paper); border:3px solid var(--seal); box-shadow:0 2px 6px rgba(20,22,34,.22); transition:transform 180ms var(--ys271-ease), box-shadow 180ms var(--ys271-ease); }
+.ys271-rs-input.is-active::-webkit-slider-thumb{ transform:scale(1.12); box-shadow:0 0 0 4px color-mix(in oklab, var(--seal) 20%, transparent), 0 3px 8px rgba(20,22,34,.25); }
+.ys271-rs-input::-moz-range-track{ height:6px; background:transparent; }
+.ys271-rs-input::-moz-range-thumb{ width:20px; height:20px; border-radius:50%; background:var(--paper); border:3px solid var(--seal); }
+.ys271-rs-input:focus-visible{ outline:none; }
+.ys271-rs-input:focus-visible::-webkit-slider-thumb{ box-shadow:0 0 0 2px var(--paper-2), 0 0 0 4px var(--seal-deep); }
+.ys271-rs-scale{ display:flex; justify-content:space-between; font-size:8.5px; color:var(--ink-3); }
+.ys271-rs-card .ys271-hint{ margin-top:4px; }
+
+/* bubble-collisions */
+.ys271-bc-stage{ position:relative; width:100%; height:150px; border-radius:11px; border:1px solid var(--rule); background:radial-gradient(120% 100% at 20% 12%, color-mix(in oklab, var(--seal) 8%, var(--paper)), var(--paper)); overflow:hidden; touch-action:none; }
+.ys271-bc-bubble{ position:absolute; width:36px; height:36px; padding:0; border-radius:50%; border:0; display:grid; place-items:center; font-size:7.5px; font-weight:600; line-height:1; color:#fff; background:var(--ys271-bc-color, var(--seal)); box-shadow:0 4px 10px -6px rgba(15,20,30,.5), inset 0 1px 0 rgba(255,255,255,.25); cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; outline:none; will-change:left, top; }
+.ys271-bc-bubble.is-dragging{ cursor:grabbing; box-shadow:0 8px 16px -6px rgba(15,20,30,.55), 0 0 0 3px color-mix(in oklab, var(--ys271-bc-color, var(--seal)) 26%, transparent); }
+.ys271-bc-bubble:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
+.ys271-bc-card .ys271-hint{ margin-top:5px; }
+
+/* period-bars */
+.ys271-pb-periods{ display:flex; gap:4px; margin-bottom:4px; }
+.ys271-pb-periods button{ height:23px; padding:0 7px; border-radius:7px; border:1px solid var(--rule-2); background:var(--paper); color:var(--ink-2); font-size:9.5px; cursor:pointer; }
+.ys271-pb-periods button.is-on{ background:var(--seal); border-color:var(--seal); color:var(--btn-fg); }
+.ys271-pb-periods button:focus-visible{ outline:2px solid var(--seal-deep); outline-offset:1px; }
+.ys271-pb-chart{ display:flex; align-items:flex-end; gap:3px; height:94px; padding-top:2px; }
+.ys271-pb-bar{ flex:1; min-width:0; height:100%; padding:0; border:0; background:transparent; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; cursor:pointer; border-radius:6px; outline:none; }
+.ys271-pb-val{ font-family:var(--font-mono,ui-monospace,monospace); font-size:8.5px; line-height:1; color:var(--ink-3); }
+.ys271-pb-track{ width:100%; max-width:16px; height:60px; display:flex; align-items:flex-end; justify-content:center; }
+.ys271-pb-fill{ display:block; width:100%; height:0; border-radius:4px 4px 2px 2px; background:color-mix(in oklab, var(--seal) 72%, var(--paper)); transition:height 320ms var(--ys271-ease), background 180ms linear; }
+.ys271-pb-fill.is-immediate{ transition:none; }
+.ys271-pb-bar.is-peak .ys271-pb-fill{ background:var(--seal-deep); }
+.ys271-pb-bar.is-preview .ys271-pb-fill{ background:var(--seal); filter:saturate(1.2); }
+.ys271-pb-bar.is-peak .ys271-pb-val, .ys271-pb-bar.is-preview .ys271-pb-val{ color:var(--seal-deep); font-weight:700; }
+.ys271-pb-day{ font-size:8.5px; line-height:1; color:var(--ink-3); white-space:nowrap; }
+.ys271-pb-bar:focus-visible{ box-shadow:0 0 0 2px color-mix(in oklab, var(--seal) 40%, transparent); }
+.ys271-pb-card .ys271-hint{ margin-top:4px; }
+
+/* radar-sweep */
+.ys271-rsw-wrap{ display:flex; justify-content:center; padding:2px 0 5px; }
+.ys271-rsw-canvas{ display:block; width:100%; max-width:220px; height:160px; border-radius:14px; }
+.ys271-rsw-row{ display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.ys271-rsw-row .ys271-hint{ text-align:right; }
+
+/* gooey-menu */
+.ys271-gm-stage{ position:relative; height:152px; border-radius:11px; border:1px solid var(--rule); background:radial-gradient(110% 90% at 50% 100%, color-mix(in oklab, var(--seal) 10%, var(--paper)), var(--paper)); overflow:hidden; }
+.ys271-gm-goo{ position:absolute; inset:0; pointer-events:none; filter:blur(var(--ys271-gm-blur,10px)); opacity:.9; }
+.ys271-gm-blob{ position:absolute; left:50%; display:block; border-radius:50%; background:var(--seal); will-change:transform; }
+.ys271-gm-blob-main{ bottom:14px; width:52px; height:52px; margin-left:-26px; transform:scale(1); }
+.ys271-gm-blob[data-gm-child]{ bottom:18px; width:44px; height:44px; margin-left:-22px; transform:translate(0,0) scale(.6); opacity:.4; transition:transform var(--ys271-gm-open-ms,360ms) var(--ys271-ease), opacity var(--ys271-gm-open-ms,360ms) linear; }
+.ys271-gm-stage.is-open .ys271-gm-blob[data-gm-child]{ transform:translate(var(--ys271-gm-tx,0px), var(--ys271-gm-ty,0px)) scale(1); opacity:1; }
+.ys271-gm-main, .ys271-gm-child{ position:absolute; left:50%; padding:0; border:0; border-radius:50%; display:grid; place-items:center; cursor:pointer; outline:none; filter:none; -webkit-tap-highlight-color:transparent; }
+.ys271-gm-main{ bottom:14px; width:52px; height:52px; margin-left:-26px; background:var(--seal); color:var(--btn-fg); box-shadow:0 10px 22px -10px rgba(15,20,30,.5); transition:transform 180ms var(--ys271-ease), background 180ms linear; z-index:3; }
+.ys271-gm-main:hover{ background:var(--seal-deep); }
+.ys271-gm-main.is-open svg{ transform:rotate(45deg); }
+.ys271-gm-main svg{ transition:transform var(--ys271-gm-open-ms,360ms) var(--ys271-ease); }
+.ys271-gm-child{ bottom:18px; width:44px; height:44px; margin-left:-22px; background:var(--paper); color:var(--seal-deep); border:1px solid var(--rule-2); box-shadow:0 6px 14px -8px rgba(15,20,30,.45); opacity:0; pointer-events:none; transform:translate(0,0) scale(.5); transition:transform var(--ys271-gm-open-ms,360ms) var(--ys271-ease), opacity calc(var(--ys271-gm-open-ms,360ms) * .75) linear; z-index:4; }
+/* 存储面板位于 #e62SwipeSheet .e62-sheet-acts 内，隔离该容器的通用按钮按压过渡，保住 360ms 扇形展开 */
+:root[data-skin] #ys271StorageExt .ys271-gm-child{ transition:transform var(--ys271-gm-open-ms,360ms) var(--ys271-ease), opacity calc(var(--ys271-gm-open-ms,360ms) * .75) linear; }
+:root[data-skin] #ys271StorageExt .ys271-gm-child:active:not(:disabled){ transform:translate(var(--ys271-gm-tx,0px), var(--ys271-gm-ty,0px)) scale(1); transition-duration:var(--ys271-gm-open-ms,360ms), calc(var(--ys271-gm-open-ms,360ms) * .75); }
+.ys271-gm-stage.is-open .ys271-gm-child{ opacity:1; pointer-events:auto; transform:translate(var(--ys271-gm-tx,0px), var(--ys271-gm-ty,0px)) scale(1); }
+.ys271-gm-child:hover{ background:var(--seal-wash, var(--paper-2)); }
+.ys271-gm-main:focus-visible, .ys271-gm-child:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
+.ys271-gm-card .ys271-hint{ margin-top:5px; }
+
+/* card-shuffle */
+.ys271-cs-body{ display:flex; align-items:center; gap:10px; min-width:0; }
+.ys271-cs-deck{ position:relative; width:118px; height:98px; flex:none; padding:0; border:0; background:transparent; cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent; }
+.ys271-cs-deck:focus-visible{ outline:2px solid var(--seal); outline-offset:3px; border-radius:12px; }
+.ys271-cs-item{ position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; gap:3px; padding:8px 9px; border-radius:11px; border:1px solid var(--rule-2); background:var(--paper); box-shadow:0 7px 16px -12px rgba(20,22,34,.4); text-align:left; transition:transform 520ms var(--ys271-ease), opacity 320ms linear; will-change:transform; pointer-events:none; }
+.ys271-cs-item[data-pos="0"]{ z-index:3; transform:translate(0,0) rotate(0deg); opacity:1; }
+.ys271-cs-item[data-pos="1"]{ z-index:2; transform:translateY(6px) scale(.95) rotate(-1.4deg); opacity:.86; }
+.ys271-cs-item[data-pos="2"]{ z-index:1; transform:translateY(12px) scale(.9) rotate(1.2deg); opacity:.66; }
+.ys271-cs-top{ display:flex; align-items:baseline; justify-content:space-between; gap:4px; min-width:0; }
+.ys271-cs-name{ font-family:var(--font-display); font-size:9.5px; font-weight:600; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ys271-cs-tag{ font-style:normal; font-size:7.5px; color:var(--seal-deep); background:var(--seal-wash, var(--paper-2)); border-radius:4px; padding:1px 3px; flex:none; }
+.ys271-cs-meta{ font-size:8.5px; color:var(--ink-3); line-height:1.3; }
+.ys271-cs-foot{ display:flex; justify-content:space-between; gap:4px; font-size:7.5px; color:var(--ink-3); border-top:1px dashed var(--rule); padding-top:3px; }
+.ys271-cs-side{ flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.ys271-cs-side b{ font-size:10px; color:var(--ink); line-height:1.35; }
+.ys271-cs-side span{ font-size:9px; color:var(--ink-3); line-height:1.45; }
+
+/* ── 3) 帮助与反馈扩展（4 项） ── */
+.ys271-rd-card{ margin:0 var(--sp-5) var(--sp-4); padding:10px 11px 9px; border:1px solid var(--rule); border-radius:14px; background:var(--paper); box-shadow:0 8px 22px -18px rgba(24,26,38,.35); display:flex; flex-direction:column; gap:7px; min-width:0; }
+.ys271-rd-head{ display:flex; align-items:baseline; justify-content:space-between; gap:6px; min-width:0; }
+.ys271-rd-head b{ font-family:var(--font-display); font-size:12.5px; font-weight:600; color:var(--ink); }
+.ys271-rd-head span{ font-size:9.5px; color:var(--ink-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ys271-rd-bars{ display:flex; flex-direction:column; gap:2px; }
+.ys271-rd-row{ display:grid; grid-template-columns:25px minmax(0,1fr) 22px; align-items:center; gap:6px; padding:3px 4px; border:0; border-radius:7px; background:transparent; cursor:pointer; text-align:left; outline:none; }
+.ys271-rd-row:hover{ background:var(--paper-2); }
+.ys271-rd-row:focus-visible{ outline:2px solid var(--seal); outline-offset:0; }
+.ys271-rd-star{ font-size:9.5px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+.ys271-rd-track{ height:8px; display:flex; align-items:center; border-radius:99px; background:var(--paper-3); overflow:hidden; }
+.ys271-rd-bar{ display:block; border-radius:99px; background:color-mix(in oklab, var(--seal) 58%, var(--paper)); transition:height 320ms var(--ys271-ease), background 180ms linear; max-width:100%; }
+.ys271-rd-row.is-selected .ys271-rd-star{ color:var(--seal-deep); font-weight:700; }
+.ys271-rd-row.is-selected .ys271-rd-bar{ background:var(--seal); }
+.ys271-rd-count{ font-family:var(--font-mono,ui-monospace,monospace); font-size:9.5px; color:var(--ink-3); text-align:right; }
+.ys271-rd-preview{ min-height:30px; border-top:1px dashed var(--rule); padding-top:6px; }
+.ys271-rd-hint{ font-size:9.5px; line-height:1.45; color:var(--ink-3); }
+.ys271-rd-preview.is-in{ animation:ys271RdIn 320ms var(--ys271-ease) both; }
+@keyframes ys271RdIn{ from{ opacity:0; transform:translateY(12px); } to{ opacity:1; transform:translateY(0); } }
+.ys271-rd-phead{ display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin-bottom:3px; }
+.ys271-rd-phead b{ font-size:10.5px; color:var(--ink); }
+.ys271-rd-phead span{ font-size:9px; color:var(--seal-deep); }
+.ys271-rd-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; max-height:86px; overflow-y:auto; }
+.ys271-rd-list li{ position:relative; padding-left:9px; font-size:9.5px; line-height:1.45; color:var(--ink-2); }
+.ys271-rd-list li::before{ content:''; position:absolute; left:0; top:.55em; width:3px; height:3px; border-radius:50%; background:var(--seal); }
+
+.ys271-help-extras{ display:flex; flex-direction:column; gap:10px; margin-top:10px; min-width:0; }
+.ys271-pt-card, .ys271-sns-card{ min-width:0; padding:10px 11px 9px; border:1px solid var(--rule); border-radius:12px; background:var(--paper-2); display:flex; flex-direction:column; }
+.ys271-pt-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; }
+.ys271-pt-stage{ flex:1 1 190px; min-width:0; max-width:320px; aspect-ratio:16/9; padding:0; border:1px solid var(--rule); border-radius:10px; background:radial-gradient(110% 110% at 30% 18%, var(--paper), var(--paper-2)); overflow:hidden; cursor:pointer; display:block; color:var(--seal); outline:none; -webkit-tap-highlight-color:transparent; }
+.ys271-pt-stage canvas{ display:block; width:100%; height:100%; }
+.ys271-pt-stage:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.ys271-pt-copy{ flex:1 1 96px; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.ys271-pt-kicker{ font-size:8.5px; letter-spacing:.08em; color:var(--ink-3); text-transform:uppercase; }
+.ys271-pt-label{ font-family:var(--font-display); font-size:20px; font-weight:700; letter-spacing:.06em; color:var(--ink); line-height:1.1; }
+
+.ys271-fl{ appearance:none; -webkit-appearance:none; display:block; width:auto; max-width:100%; padding:0; margin:0 0 2px; border:0; border-radius:4px; background:transparent; font-family:var(--font-display); font-size:.84rem; font-weight:600; color:var(--ink); text-align:left; cursor:pointer; line-height:1.4; }
+.ys271-fl:hover{ color:var(--seal-deep); }
+.ys271-fl:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.ys271-fl-ch{ display:inline-block; white-space:pre; will-change:transform; animation:ys271FlDrop var(--ys271-fl-dur,640ms) cubic-bezier(.42,0,.68,1) both; animation-delay:var(--ys271-fl-delay,0ms); animation-play-state:paused; }
+.ys271-fl.is-falling .ys271-fl-ch{ animation-play-state:running; }
+@keyframes ys271FlDrop{ 0%{ transform:translateY(0); } 55%{ transform:translateY(var(--ys271-fl-drop,44px)); } 68%{ transform:translateY(calc(var(--ys271-fl-drop,44px) * .75)); } 80%{ transform:translateY(var(--ys271-fl-drop,44px)); } 91%{ transform:translateY(calc(var(--ys271-fl-drop,44px) * .92)); } 100%{ transform:translateY(var(--ys271-fl-drop,44px)); } }
+
+.ys271-sns-panel{ display:flex; align-items:stretch; gap:8px; min-height:116px; padding:10px 11px; border:1px solid var(--rule); border-radius:11px; background:var(--paper); min-width:0; }
+.ys271-sns-numcol{ width:78px; flex:0 0 78px; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:2px; border-right:1px solid var(--rule); box-sizing:border-box; }
+.ys271-sns-num{ display:inline-block; font-family:var(--font-display); font-size:42px; line-height:1; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; }
+.ys271-sns-num.is-up{ animation:ys271SnsUp var(--ys271-sns-trans,280ms) var(--ys271-ease) both; }
+.ys271-sns-num.is-down{ animation:ys271SnsDown var(--ys271-sns-trans,280ms) var(--ys271-ease) both; }
+@keyframes ys271SnsUp{ from{ opacity:0; transform:translateY(14px); } to{ opacity:1; transform:translateY(0); } }
+@keyframes ys271SnsDown{ from{ opacity:0; transform:translateY(-14px); } to{ opacity:1; transform:translateY(0); } }
+.ys271-sns-numcol small{ font-family:var(--font-mono,ui-monospace,monospace); font-size:8px; letter-spacing:.14em; color:var(--ink-3); }
+.ys271-sns-scroll{ height:96px; flex:1; min-width:0; overflow-y:auto; overscroll-behavior:contain; scroll-snap-type:y mandatory; border-radius:9px; outline:none; padding:0 2px 0 0; scrollbar-width:thin; touch-action:pan-y; }
+.ys271-sns-scroll:focus-visible{ box-shadow:inset 0 0 0 2px var(--seal); }
+.ys271-sns-step{ height:96px; box-sizing:border-box; scroll-snap-align:start; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:10px 12px; border-radius:9px; opacity:.42; transition:opacity 280ms linear, background 280ms linear; }
+.ys271-sns-step.is-current{ opacity:1; background:var(--paper-2); }
+.ys271-sns-title{ font-family:var(--font-display); font-size:13px; font-weight:600; color:var(--ink); line-height:1.3; }
+.ys271-sns-desc{ font-size:10.5px; line-height:1.5; color:var(--ink-3); }
+.ys271-sns-status{ margin-top:5px; font-size:9.5px; color:var(--ink-3); }
+
+/* ── 4) 分享面板扩展（2 项） ── */
+.ys271-share-ext{ display:flex; flex-direction:column; gap:10px; margin-top:10px; min-width:0; }
+.ys271-share-card{ min-width:0; padding:10px 11px 9px; border:1px solid var(--rule); border-radius:12px; background:var(--paper-2); display:flex; flex-direction:column; }
+.ys271-pm-table{ display:grid; grid-template-columns:auto minmax(56px,1fr) minmax(56px,1fr); gap:6px; align-items:center; max-width:300px; }
+.ys271-pm-corner{ width:42px; height:1px; }
+.ys271-pm-col{ height:34px; min-width:0; padding:0 6px; border-radius:9px; border:1px solid var(--rule-2); background:var(--paper); color:var(--ink-2); font-size:10.5px; display:flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; outline:none; }
+.ys271-pm-col:hover{ background:var(--paper-3); color:var(--ink); }
+.ys271-pm-col.is-all{ color:var(--seal-deep); border-color:color-mix(in oklab, var(--seal) 36%, var(--rule-2)); background:var(--seal-wash, var(--paper)); }
+.ys271-pm-col.is-partial{ color:var(--ink); }
+.ys271-pm-col:focus-visible{ outline:2px solid var(--seal); outline-offset:1px; }
+.ys271-pm-colico{ width:13px; height:13px; display:inline-grid; place-items:center; flex:none; color:currentColor; }
+.ys271-pm-colico svg{ display:block; width:13px; height:13px; }
+.ys271-pm-colico i{ display:block; width:8px; height:2px; border-radius:2px; background:currentColor; }
+.ys271-pm-rowlabel{ width:42px; font-size:10px; color:var(--ink-3); line-height:1.2; }
+.ys271-pm-cell{ position:relative; height:36px; padding:0; border:1px solid var(--rule-2); border-radius:9px; background:var(--paper); display:grid; place-items:center; cursor:pointer; outline:none; overflow:visible; }
+.ys271-pm-cell:hover{ background:var(--paper-3); }
+.ys271-pm-cell:focus-visible{ outline:2px solid var(--seal); outline-offset:1px; }
+.ys271-pm-box{ width:var(--ys271-pm-size,16px); height:var(--ys271-pm-size,16px); border-radius:5px; border:1.5px solid var(--rule-2); background:transparent; color:#fff; display:grid; place-items:center; box-sizing:border-box; transition:background var(--ys271-pm-dur,320ms) linear, border-color var(--ys271-pm-dur,320ms) linear; }
+.ys271-pm-cell.is-checked .ys271-pm-box{ background:var(--seal); border-color:var(--seal); }
+.ys271-pm-box svg{ display:block; width:100%; height:100%; }
+.ys271-pm-check{ stroke-dasharray:24; stroke-dashoffset:24; transition:stroke-dashoffset var(--ys271-pm-dur,320ms) var(--ys271-ease); transition-delay:var(--ys271-pm-delay,0ms); }
+.ys271-pm-cell.is-checked .ys271-pm-check{ stroke-dashoffset:0; }
+.ys271-pm-burst{ position:absolute; inset:0; border-radius:50%; pointer-events:none; opacity:0; }
+.ys271-pm-cell.is-bursting .ys271-pm-burst{ opacity:1; animation:ys271PmBurst var(--ys271-pm-dur,320ms) ease-out both; animation-delay:var(--ys271-pm-delay,0ms); }
+@keyframes ys271PmBurst{ 0%{ box-shadow:0 0 0 0 color-mix(in oklab, var(--seal) 46%, transparent); opacity:1; } 100%{ box-shadow:0 0 0 var(--ys271-pm-burst,20px) transparent; opacity:0; } }
+.ys271-pm-card .ys271-hint{ margin-top:6px; }
+
+.ys271-rt-thread{ position:relative; }
+.ys271-rt-thread::before{ content:''; position:absolute; left:16px; top:48px; bottom:10px; width:2px; border-radius:1px; background:var(--rule-2); pointer-events:none; }
+.ys271-rt-parent{ padding:8px 10px; border:1px solid var(--rule); border-radius:10px; background:var(--paper); }
+.ys271-rt-head, .ys271-rt-rhead{ display:flex; align-items:baseline; gap:6px; margin-bottom:3px; }
+.ys271-rt-head b, .ys271-rt-rhead b{ font-size:10.5px; font-weight:600; color:var(--ink); }
+.ys271-rt-head span, .ys271-rt-rhead span{ font-size:9px; color:var(--ink-3); }
+.ys271-rt-ptext, .ys271-rt-rtext{ font-size:10.5px; line-height:1.5; color:var(--ink-2); overflow-wrap:anywhere; }
+.ys271-rt-toggle{ margin-top:6px; height:24px; font-size:9.5px; padding:0 8px; }
+.ys271-rt-replies{ display:flex; flex-direction:column; gap:6px; margin:6px 0 0 16px; padding-left:12px; }
+.ys271-rt-replies[hidden]{ display:none !important; }
+.ys271-rt-reply{ padding:7px 9px; border:1px solid var(--rule); border-radius:9px; background:var(--paper); }
+.ys271-rt-reply.is-new{ animation:ys271RtIn var(--ys271-rt-dur,320ms) var(--ys271-ease) both; }
+@keyframes ys271RtIn{ from{ opacity:0; transform:translateY(var(--ys271-rt-travel,16px)); } to{ opacity:1; transform:translateY(0); } }
+.ys271-rt-form{ display:flex; align-items:flex-end; gap:6px; margin-top:8px; }
+.ys271-rt-form textarea{ flex:1; min-width:0; min-height:46px; max-height:110px; resize:vertical; padding:7px 8px; border-radius:9px; border:1px solid var(--rule-2); background:var(--paper); color:var(--ink); font-family:inherit; font-size:10.5px; line-height:1.45; outline:none; }
+.ys271-rt-form textarea:focus-visible{ border-color:var(--seal); box-shadow:0 0 0 2px color-mix(in oklab, var(--seal) 20%, transparent); }
+.ys271-rt-send{ flex:none; height:30px; }
+
+/* ── 5) 删除飞入回收站（fly-to-cart 产品化映射） ── */
+.ys271-fly-ghost{ position:fixed; left:0; top:0; z-index:9000; pointer-events:none; border-radius:8px; background:linear-gradient(135deg, color-mix(in oklab, var(--seal) 72%, #fff), var(--seal)); box-shadow:0 10px 22px -12px rgba(15,20,30,.55), inset 0 1px 0 rgba(255,255,255,.28); opacity:.95; will-change:transform; }
+
+/* ── 深色主题微调 ── */
+:root[data-scheme="dark"] .ys271-theme-ext,
+:root[data-scheme="dark"] .ys271-rd-card,
+:root[data-scheme="dark"] .ys271-share-card,
+:root[data-scheme="dark"] .ys271-pt-card,
+:root[data-scheme="dark"] .ys271-sns-card{ border-color:color-mix(in oklab, var(--rule-2) 80%, transparent); }
+:root[data-scheme="dark"] .ys271-sp-window{ filter:saturate(.92) brightness(.92); }
+:root[data-scheme="dark"] .ys271-ap-preview span{ background:radial-gradient(circle at 42% 40%, #f6d27a 0 10%, #d98552 26%, #2c4a68 62%, #0d1420 100%); }
+
+/* ── 响应式 ── */
+@media (max-width:760px){
+  .ys271-st-grid{ grid-template-columns:1fr; }
+  .ys271-sq-card{ grid-column:auto; }
+  .ys271-rd-card{ margin-left:var(--sp-4); margin-right:var(--sp-4); }
+}
+@media (max-width:460px){
+  .ys271-te-grid{ grid-template-columns:1fr; }
+  .ys271-sp-card, .ys271-sc-card, .ys271-nd-card{ grid-column:auto; }
+}
+
+/* ── 减弱动效：跳过动画，静态可读 ── */
+:root[data-anim="off"] .ys271-sp-cloud,
+:root[data-anim="off"] .ys271-sp-fan .fan-blades,
+:root[data-anim="off"] .ys271-sp-sun,
+:root[data-anim="off"] .ys271-sp-lamp::before,
+:root[data-anim="off"] .ys271-sp-thumb,
+:root[data-anim="off"] .ys271-ap-blades,
+:root[data-anim="off"] .ys271-ap-mark,
+:root[data-anim="off"] .ys271-ap-preview span,
+:root[data-anim="off"] .ys271-sc-sun,
+:root[data-anim="off"] .ys271-sc-sun i,
+:root[data-anim="off"] .ys271-sc-stage,
+:root[data-anim="off"] .ys271-sc-refl,
+:root[data-anim="off"] .ys271-es-range,
+:root[data-anim="off"] .ys271-rs-input::-webkit-slider-thumb,
+:root[data-anim="off"] .ys271-pb-fill,
+:root[data-anim="off"] .ys271-gm-blob,
+:root[data-anim="off"] .ys271-gm-main,
+:root[data-anim="off"] .ys271-gm-main svg,
+:root[data-anim="off"] .ys271-gm-child,
+:root[data-anim="off"] .ys271-cs-item,
+:root[data-anim="off"] .ys271-rd-bar,
+:root[data-anim="off"] .ys271-rd-preview,
+:root[data-anim="off"] .ys271-sns-num,
+:root[data-anim="off"] .ys271-sns-step,
+:root[data-anim="off"] .ys271-pm-box,
+:root[data-anim="off"] .ys271-pm-check,
+:root[data-anim="off"] .ys271-pm-burst,
+:root[data-anim="off"] .ys271-rt-reply{ transition:none !important; animation:none !important; }
+:root[data-anim="off"] .ys271-fl-ch{ animation:none !important; transform:none !important; }
+:root[data-anim="off"] .ys271-rd-preview.is-in{ animation:none !important; }
+@media (prefers-reduced-motion: reduce){
+  .ys271-sp-cloud, .ys271-sp-fan .fan-blades, .ys271-sp-sun, .ys271-sp-lamp::before, .ys271-sp-thumb,
+  .ys271-ap-blades, .ys271-ap-mark, .ys271-ap-preview span, .ys271-sc-sun, .ys271-sc-sun i, .ys271-sc-stage,
+  .ys271-sc-refl, .ys271-es-range, .ys271-pb-fill, .ys271-gm-blob, .ys271-gm-main, .ys271-gm-main svg,
+  .ys271-gm-child, .ys271-cs-item, .ys271-rd-bar, .ys271-rd-preview, .ys271-sns-num, .ys271-sns-step,
+  .ys271-pm-box, .ys271-pm-check, .ys271-pm-burst, .ys271-rt-reply{ transition:none !important; animation:none !important; }
+  .ys271-fl-ch{ animation:none !important; transform:none !important; }
+  .ys271-rd-preview.is-in{ animation:none !important; }
+  .ys271-rs-input::-webkit-slider-thumb{ transition:none !important; }
+}
+
+/* 粒子画布不抢焦点，点击由外层原生按钮接收 */
+.ys271-pt-stage canvas{ pointer-events:none; }
 
 </style>
 </body>
