@@ -39482,6 +39482,335 @@ function applyPreviewOnly(kind, value){
 
   window.__YS261 = api;
 })();
+
+/* ============================================================
+   E163 · FeelCurve 动效增强（第三批，MCP 直连取官方规格）
+   — skeleton-shimmer：启动 / 文件列表 / 分享读取骨架 1400ms · 90ms · sheen .08
+   — stagger-list：文件列表新增行错落入场 320ms · 30ms · 12px · cap 8
+   — scroll-progress-line：详情抽屉阅读进度线 3px · smooth .2 · glow .3
+   — spring-tooltip：顶栏图标工具栏弹性提示 240ms · 10px · arrow 6px
+   说明：不改脚本段数（仍 59 段），零第三方依赖。
+   ============================================================ */
+(function(){
+  'use strict';
+  if (window.__YS263) return;
+  const api = { version: 'E163' };
+  const root = document.documentElement;
+  const reduce = () => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) || root.dataset.anim === 'off';
+  const isEn = () => { try { return root.getAttribute('data-ys-lang') === 'en' || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en'); } catch(_) { return false; } };
+
+  /* ── 1. skeleton-shimmer：现有骨架块改为官方 200% 高光扫过 ── */
+  (function initSkeleton(){
+    let raf = 0;
+    function stamp(el, i){
+      if (!el || el.dataset.ys263Sk === '1') return;
+      el.dataset.ys263Sk = '1';
+      el.style.setProperty('--ys263-sk-delay', (Math.min(i, 7) * 90) + 'ms');
+      el.setAttribute('aria-hidden', 'true');
+    }
+    function decorate(){
+      raf = 0;
+      document.querySelectorAll('.sk-list').forEach(box => {
+        [...box.querySelectorAll('.sk')].forEach((el, i) => stamp(el, i));
+      });
+      document.querySelectorAll('.e13-skel').forEach(box => {
+        [...box.querySelectorAll('.e13-skel-row i')].forEach((el, i) => stamp(el, i));
+      });
+      const e12 = [...document.querySelectorAll('.e12-skel-row i')];
+      e12.forEach((el, i) => stamp(el, i));
+    }
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(decorate); };
+    const related = node => {
+      if (!node || node.nodeType !== 1) return false;
+      if (node.matches && node.matches('.sk-list, .sk-list *, .e13-skel, .e13-skel *, .e12-skel-row, .e12-skel-row *')) return true;
+      return !!(node.querySelector && node.querySelector('.sk-list, .e13-skel, .e12-skel-row'));
+    };
+    new MutationObserver(muts => {
+      for (const m of muts){
+        for (const n of m.addedNodes){ if (related(n)){ schedule(); return; } }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+    decorate();
+    api.skeleton = { decorate: schedule };
+  })();
+
+  /* ── 2. stagger-list：通知中心列表新增项错落入场（旧 ID 不重播，关闭面板后重置） ── */
+  (function initStagger(){
+    let list = null, prevIds = new Set(), raf = 0, bound = false;
+    const clearItem = el => { if (!el) return; el.classList.remove('ys263-stagger'); el.style.removeProperty('animation-delay'); };
+    function scan(){
+      raf = 0;
+      if (!list) return;
+      const items = [...list.querySelectorAll('.e66-np-item')];
+      const previous = prevIds;
+      prevIds = new Set(items.map(b => b.dataset.e66n || ''));
+      if (reduce()){ items.forEach(clearItem); return; }
+      let addedOrder = 0;
+      items.forEach(el => {
+        const id = el.dataset.e66n;
+        if (!id || previous.has(id)) return;
+        const delay = Math.min(addedOrder, 8) * 30;
+        addedOrder++;
+        clearItem(el);
+        el.style.animationDelay = delay + 'ms';
+        el.classList.add('ys263-stagger');
+      });
+    }
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(scan); };
+    function bind(target){
+      if (!target || bound) return;
+      bound = true; list = target;
+      list.addEventListener('animationend', e => { if (e.animationName === 'ys263-stagger-in') clearItem(e.target); });
+      list.addEventListener('animationcancel', e => { if (e.animationName === 'ys263-stagger-in') clearItem(e.target); });
+      new MutationObserver(schedule).observe(list, { childList: true });
+      const panel = document.getElementById('e66NotifPanel');
+      if (panel){
+        new MutationObserver(() => {
+          if (panel.hidden){
+            prevIds = new Set();
+            list.querySelectorAll('.ys263-stagger').forEach(clearItem);
+          }
+        }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+      }
+      if (typeof matchMedia === 'function'){
+        const mm = matchMedia('(prefers-reduced-motion: reduce)');
+        const onChange = () => { if (mm.matches) list.querySelectorAll('.ys263-stagger').forEach(clearItem); };
+        if (mm.addEventListener) mm.addEventListener('change', onChange); else if (mm.addListener) mm.addListener(onChange);
+      }
+      scan();
+    }
+    bind(document.getElementById('e66NpList'));
+    if (!bound){
+      const mo = new MutationObserver(() => {
+        const el = document.getElementById('e66NpList');
+        if (el){ bind(el); mo.disconnect(); }
+      });
+      mo.observe(document.documentElement, { childList: true, subtree: true });
+    }
+    window.addEventListener('ys:langchange', schedule);
+    api.stagger = { scan, known: () => [...prevIds], ready: () => !!list };
+  })();
+
+  /* ── 3. scroll-progress-line：#drawer 文件详情顶部阅读进度线 ── */
+  (function initProgress(){
+    const drawer = document.getElementById('drawer');
+    if (!drawer) return;
+    const HEIGHT = 3, SMOOTH = 0.2, GLOW = 0.3;
+    const bar = document.createElement('div');
+    bar.className = 'ys263-spl';
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('data-ys-no-i18n', '');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', '100');
+    bar.setAttribute('aria-valuenow', '0');
+    bar.style.setProperty('--ys263-spl-height', HEIGHT + 'px');
+    bar.style.setProperty('--ys263-spl-glow', (12 * GLOW) + 'px');
+    bar.style.setProperty('--ys263-spl-glow-a', String(0.7 * GLOW));
+    const fill = document.createElement('i');
+    bar.appendChild(fill);
+    const syncLabel = () => bar.setAttribute('aria-label', isEn() ? 'Reading progress' : '阅读进度');
+    syncLabel();
+    window.addEventListener('ys:langchange', syncLabel);
+    drawer.insertBefore(bar, drawer.firstChild);
+
+    let target = 0, current = 0, raf = 0, maxScroll = 1, syncRaf = 0;
+    const clamp01 = v => Math.max(0, Math.min(1, v));
+    const measure = () => { maxScroll = Math.max(1, drawer.scrollHeight - drawer.clientHeight); };
+    const value = () => {
+      const st = drawer.scrollTop;
+      if (st <= 0) return 0;
+      if (st >= maxScroll - 1) return 1;
+      return clamp01(st / maxScroll);
+    };
+    const paint = () => {
+      fill.style.transform = 'scaleX(' + current.toFixed(4) + ')';
+      bar.setAttribute('aria-valuenow', String(Math.round(current * 100)));
+    };
+    function tick(){
+      raf = 0;
+      const diff = target - current;
+      if (Math.abs(diff) < 0.001){ current = target; paint(); return; }
+      current += diff * SMOOTH;
+      paint();
+      if (!document.hidden) raf = requestAnimationFrame(tick);
+    }
+    function sync(forceInstant){
+      measure();
+      target = value();
+      if (forceInstant || reduce()){
+        if (raf) cancelAnimationFrame(raf); raf = 0;
+        current = target; paint(); return;
+      }
+      if (!raf && !document.hidden) raf = requestAnimationFrame(tick);
+    }
+    function onScroll(){
+      target = value();
+      if (reduce()){
+        if (raf) cancelAnimationFrame(raf); raf = 0;
+        current = target; paint(); return;
+      }
+      if (!raf && !document.hidden) raf = requestAnimationFrame(tick);
+    }
+    const scheduleSync = inst => {
+      if (syncRaf) return;
+      syncRaf = requestAnimationFrame(() => { syncRaf = 0; measure(); if (drawer.scrollTop <= 0 && inst){ if (raf) cancelAnimationFrame(raf); raf = 0; target = current = 0; paint(); } else sync(!!inst); });
+    };
+    drawer.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden){ if (raf) cancelAnimationFrame(raf); raf = 0; return; }
+      measure(); target = current = value(); paint();
+    });
+    if (typeof ResizeObserver === 'function'){
+      const ro = new ResizeObserver(() => { measure(); scheduleSync(false); });
+      ro.observe(drawer);
+      const head = drawer.querySelector('.drawer-head'); if (head) ro.observe(head);
+      const detail = document.getElementById('drawerDetail'); if (detail) ro.observe(detail);
+      const panel = document.getElementById('drawerPanel'); if (panel) ro.observe(panel);
+    }
+    new MutationObserver(() => scheduleSync(true)).observe(drawer, { childList: true, subtree: true });
+    drawer.addEventListener('keydown', e => {
+      if (e.target !== drawer || e.altKey || e.ctrlKey || e.metaKey) return;
+      const max = Math.max(0, drawer.scrollHeight - drawer.clientHeight);
+      let top = null;
+      if (e.key === 'PageDown') top = Math.min(max, drawer.scrollTop + drawer.clientHeight * 0.9);
+      else if (e.key === 'PageUp') top = Math.max(0, drawer.scrollTop - drawer.clientHeight * 0.9);
+      else if (e.key === 'Home') top = 0;
+      else if (e.key === 'End') top = max;
+      if (top === null) return;
+      e.preventDefault(); e.stopPropagation();
+      try{ drawer.scrollTo({ top, behavior: reduce() ? 'auto' : 'smooth' }); }
+      catch(_){ drawer.scrollTop = top; }
+    });
+    measure(); paint();
+    api.progress = {
+      el: bar,
+      state: () => ({ target, current, maxScroll, aria: bar.getAttribute('aria-valuenow') }),
+      sync: () => sync(false)
+    };
+  })();
+
+  /* ── 4. spring-tooltip：顶栏图标按钮的弹性跟随提示 ── */
+  (function initTooltip(){
+    if (typeof matchMedia !== 'function' || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const ids = ['siteSwitchBtn', 'themeBtn', 'themePickerBtn', 'helpBtn'];
+    const btns = ids.map(id => document.getElementById(id)).filter(Boolean);
+    if (!btns.length) return;
+    const OFFSET = 10, ARROW = 6, SPRING = 240, H = 30;
+    const tip = document.createElement('div');
+    tip.className = 'ys263-tip';
+    tip.id = 'ys263Tip';
+    tip.setAttribute('role', 'tooltip');
+    tip.setAttribute('aria-hidden', 'true');
+    tip.setAttribute('data-ys-no-i18n', '');
+    const label = document.createElement('span');
+    label.className = 'ys263-tip-label';
+    const arrow = document.createElement('span');
+    arrow.className = 'ys263-tip-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    tip.append(label, arrow);
+    document.body.appendChild(tip);
+    const savedTitles = new WeakMap();
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    let current = null, shown = false;
+    const textOf = b => String(b.getAttribute('aria-label') || b.getAttribute('title') || b.textContent || '').trim();
+    function stripTitle(b){
+      if (b.hasAttribute('title')){
+        if (!savedTitles.has(b)) savedTitles.set(b, b.getAttribute('title'));
+        b.removeAttribute('title');
+      }
+    }
+    function restoreTitle(b){
+      if (b && savedTitles.has(b)){
+        const t = savedTitles.get(b);
+        savedTitles.delete(b);
+        if (!b.hasAttribute('title')) b.setAttribute('title', t);
+      }
+    }
+    function place(b){
+      const t = textOf(b);
+      if (!t) return;
+      label.textContent = t;
+      const lw = Math.ceil(label.getBoundingClientRect().width);
+      const bw = lw + 26;
+      const r = b.getBoundingClientRect();
+      const center = r.left + r.width / 2;
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1;
+      const left = clamp(center - bw / 2, 4, Math.max(4, vw - bw - 4));
+      const above = (r.top - OFFSET - ARROW - H) >= 4;
+      const top = above ? (r.top - OFFSET - ARROW - H) : (r.bottom + OFFSET + ARROW);
+      tip.style.width = bw + 'px';
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+      arrow.style.left = clamp(center - left - ARROW / 2, 5, Math.max(5, bw - ARROW - 5)) + 'px';
+      arrow.style.top = (above ? (H - ARROW / 2) : (-ARROW / 2)) + 'px';
+      tip.dataset.side = above ? 'top' : 'bottom';
+    }
+    function show(b){
+      if (!b || !b.isConnected) return;
+      if (current && current !== b){
+        current.removeAttribute('aria-describedby');
+        restoreTitle(current);
+      }
+      if (!current || current !== b) b.setAttribute('aria-describedby', tip.id);
+      stripTitle(b);
+      current = b;
+      const first = !shown;
+      if (first) tip.style.transition = 'none';
+      place(b);
+      tip.classList.add('is-on');
+      tip.setAttribute('aria-hidden', 'false');
+      if (first){
+        void tip.offsetWidth;
+        tip.style.transition = reduce() ? 'none' : '';
+      }
+      shown = true;
+    }
+    function hide(restore){
+      if (restore && current) restoreTitle(current);
+      if (current) current.removeAttribute('aria-describedby');
+      current = null; shown = false;
+      tip.classList.remove('is-on');
+      tip.setAttribute('aria-hidden', 'true');
+    }
+    btns.forEach((b, idx) => {
+      b.addEventListener('pointerenter', () => show(b));
+      b.addEventListener('pointerleave', e => {
+        restoreTitle(b);
+        if (e.relatedTarget && btns.includes(e.relatedTarget)) return;
+        setTimeout(() => {
+          if (current !== null && current !== b) return;
+          if (btns.some(x => x.matches(':hover'))) return;
+          if (document.activeElement === b && b.matches(':focus-visible')) return;
+          if (current === b) hide(true);
+        }, 0);
+      });
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(b); });
+      b.addEventListener('blur', () => {
+        if (!b.matches(':hover')) restoreTitle(b);
+        setTimeout(() => {
+          const hov = btns.find(x => x.matches(':hover'));
+          if (hov){ show(hov); return; }
+          if (!btns.includes(document.activeElement)) hide(true);
+        }, 0);
+      });
+      b.addEventListener('click', () => hide(false));
+      b.addEventListener('keydown', e => {
+        if (e.key === 'Escape'){ hide(true); e.preventDefault(); e.stopPropagation(); return; }
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){
+          e.preventDefault(); e.stopPropagation();
+          const next = btns[(idx + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length];
+          if (next){ next.focus(); show(next); }
+        }
+      });
+    });
+    window.addEventListener('ys:langchange', () => hide(true));
+    window.addEventListener('resize', () => { if (shown || current) hide(true); }, { passive: true });
+    window.addEventListener('scroll', () => { if (shown || current) hide(true); }, true);
+    api.tooltip = { show: id => show(document.getElementById(id)), hide: () => hide(true), active: () => (current ? current.id : null) };
+  })();
+
+  window.__YS263 = api;
+})();
 </script>
 <style id="design-polish-20261229">
 /* ============================================================
@@ -40359,6 +40688,135 @@ html[data-anim="off"].ys260-vt::view-transition-new(root){ animation: none !impo
   #e61DrawerTabs.ys261-et > .ys261-et-ind{ transition: none !important; }
 }
 :root[data-anim="off"] #e61DrawerTabs.ys261-et > .ys261-et-ind{ transition: none !important; }
+</style>
+
+<style id="ys263-feel-style">
+/* ============================================================
+   E163 · FeelCurve 动效增强（第三批，MCP 直连取官方规格）
+   — skeleton-shimmer：1400ms linear / 200% sheen / 90ms stagger / base+sheen
+   — stagger-list：320ms cubic-bezier(.2,.8,.2,1) / 12px 上浮
+   — scroll-progress-line：3px / #0ca896→#5ae0be / glow .3
+   — spring-tooltip：240ms cubic-bezier(.3,1.25,.4,1) / arrow 6px
+   ============================================================ */
+
+/* 1) skeleton-shimmer：启动 / 列表 / 分享骨架块套用官方扫光 */
+@keyframes ys263-sk-sweep{ from{ background-position: 200% 0; } to{ background-position: -200% 0; } }
+.sk-list .sk,
+.e13-skel-row i,
+.e12-skel-row i{
+  --ys263-sk-base: rgba(9, 11, 16, .09);
+  --ys263-sk-sheen: rgba(255, 255, 255, .16);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--ys263-sk-base) !important;
+  border-radius: 6px;
+  animation: none !important;
+}
+.sk-list .sk::after,
+.e13-skel-row i::after,
+.e12-skel-row i::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(90deg, transparent 0%, var(--ys263-sk-sheen) 50%, transparent 100%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: ys263-sk-sweep 1400ms linear infinite both;
+  animation-delay: var(--ys263-sk-delay, 0ms);
+}
+:root[data-scheme="dark"] .sk-list .sk,
+:root[data-scheme="dark"] .e13-skel-row i,
+:root[data-scheme="dark"] .e12-skel-row i{
+  --ys263-sk-base: rgba(255, 255, 255, .06);
+  --ys263-sk-sheen: rgba(255, 255, 255, .08);
+}
+
+/* 2) stagger-list：通知中心新增项错落入场（旧 ID 不重播，关闭面板重置） */
+@keyframes ys263-stagger-in{
+  from{ opacity: 0; transform: translateY(12px); }
+  to{ opacity: 1; transform: translateY(0); }
+}
+.e66-np-item.ys263-stagger{
+  opacity: 0;
+  animation: ys263-stagger-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* 3) scroll-progress-line：详情抽屉顶部阅读进度线 */
+.ys263-spl{
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  display: block;
+  flex: none;
+  align-self: stretch;
+  height: var(--ys263-spl-height, 3px);
+  margin-bottom: calc(var(--ys263-spl-height, 3px) * -1);
+  pointer-events: none;
+  background: transparent;
+}
+.ys263-spl > i{
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #0ca896, #5ae0be);
+  box-shadow: 0 0 var(--ys263-spl-glow, 3.6px) rgba(99, 102, 241, var(--ys263-spl-glow-a, .21));
+  will-change: transform;
+}
+
+/* 4) spring-tooltip：顶栏图标按钮的弹性跟随提示 */
+.ys263-tip{
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 12000;
+  box-sizing: border-box;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+  opacity: 0;
+  visibility: hidden;
+  transition: left 240ms cubic-bezier(.3, 1.25, .4, 1), top 240ms ease, width 240ms ease, opacity 120ms ease;
+}
+.ys263-tip.is-on{ opacity: 1; visibility: visible; }
+.ys263-tip-label{ position: relative; z-index: 2; width: max-content; }
+.ys263-tip-arrow{
+  position: absolute;
+  z-index: 1;
+  width: 6px;
+  height: 6px;
+  background: var(--ink);
+  transform: rotate(45deg);
+  transition: left 240ms cubic-bezier(.3, 1.25, .4, 1);
+}
+
+/* 降级：减弱动效 / 用户关闭动效 */
+@media (prefers-reduced-motion: reduce){
+  .sk-list .sk::after,
+  .e13-skel-row i::after,
+  .e12-skel-row i::after{ animation: none !important; opacity: 0 !important; }
+  .e66-np-item.ys263-stagger{ animation: none !important; opacity: 1 !important; transform: none !important; }
+  .ys263-tip, .ys263-tip-arrow{ transition: none !important; }
+}
+:root[data-anim="off"] .sk-list .sk::after,
+:root[data-anim="off"] .e13-skel-row i::after,
+:root[data-anim="off"] .e12-skel-row i::after{ animation: none !important; opacity: 0 !important; }
+:root[data-anim="off"] .e66-np-item.ys263-stagger{ animation: none !important; opacity: 1 !important; transform: none !important; }
+:root[data-anim="off"] .ys263-tip,
+:root[data-anim="off"] .ys263-tip-arrow{ transition: none !important; }
 </style>
 </body>
 </html>
