@@ -346,7 +346,8 @@ def main():
             def t_media_magnifier():
                 btn = pg.locator('#sidebar button', has_text='照片').first; e80.ok(btn.count() == 1, 'photos nav button')
                 btn.click(); pg.wait_for_timeout(900)
-                pg.evaluate("() => { const s=document.querySelector('#scroll'); s.scrollTop=0; s.dispatchEvent(new Event('scroll')); }"); pg.wait_for_timeout(280)
+                # E169 在照片视图顶部新增横向画廊；把照片列表滚到视口内再验证 E168 的按距视口中心模糊
+                pg.evaluate("() => { const s=document.querySelector('#scroll'), l=document.querySelector('#list'); s.scrollTop=Math.max(0, (l ? l.offsetTop : 0) - 360); s.dispatchEvent(new Event('scroll')); }"); pg.wait_for_timeout(320)
                 mv = pg.evaluate("() => { const b=Array.from({length:document.querySelectorAll('#list .e15-photo').length}, (_,i)=>__YS268.scrollFocus.blurAt(i)); return {photos:document.querySelectorAll('#list .e15-photo').length, imgs:document.querySelectorAll('#list .e15-photo img').length, sf:__YS268.scrollFocus.count(), active:__YS268.scrollFocus.active(), blurs:b, min:Math.min(...b), max:Math.max(...b), cls:document.querySelector('#list')?.className}; }")
                 e80.ok(mv['photos'] == 8 and mv['imgs'] == 8 and 1 <= mv['sf'] < 8 and mv['active'] and mv['max'] > 0.3 and mv['min'] < 0.05, 'scroll focus finds photos and computes blur gradient: %s' % mv)
                 img = pg.locator('#list .e15-photo img').first; ib = img.bounding_box(); e80.ok(ib is not None, 'photo image box')
