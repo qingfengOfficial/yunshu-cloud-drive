@@ -35937,12 +35937,16 @@ function renderStatic(){
 }
 
 function pickTheme(pref, el){
-  const before = state.theme;
-  setThemePref(pref, { toast: !isOpen, silent:true });
-  syncPickers(pref, ysResolveTheme(pref));
-  if (before !== pref){
-    try{ window.dispatchEvent(new CustomEvent('ys:themechange', { detail:{ pref, resolved: ysResolveTheme(pref) } })); }catch(e){}
-  }
+  const run = () => {
+    const before = state.theme;
+    setThemePref(pref, { toast: !isOpen, silent:true });
+    syncPickers(pref, ysResolveTheme(pref));
+    if (before !== pref){
+      try{ window.dispatchEvent(new CustomEvent('ys:themechange', { detail:{ pref, resolved: ysResolveTheme(pref) } })); }catch(e){}
+    }
+  };
+  if (el && typeof window.ys260RevealTheme === 'function') window.ys260RevealTheme(run, el);
+  else run();
 }
 
 /* 捕获阶段接管：顶栏入口、样本卡、关闭按钮、遮罩，先于其它全局委托执行 */
@@ -38698,7 +38702,9 @@ document.addEventListener('click', function(e){
   if (!el) return;
   e.preventDefault();
   const fromSettings = !pop.contains(el);
-  applyOption(el.dataset.esKind, el.dataset.esValue, fromSettings);
+  const run = () => applyOption(el.dataset.esKind, el.dataset.esValue, fromSettings);
+  if (typeof window.ys260RevealTheme === 'function') window.ys260RevealTheme(run, el);
+  else run();
 }, false);
 
 /* 悬停 / 聚焦预览（仅弹层内） */
@@ -38910,6 +38916,571 @@ function applyPreviewOnly(kind, value){
   document.addEventListener('click', schedule, true);
   document.addEventListener('change', schedule, true);
   window.addEventListener('ys:langchange', schedule);
+})();
+
+/* ============================================================
+   E161 · FeelCurve 动效增强（MCP 直连取官方规格，零依赖）
+   — nav-indicator：工具栏筛选芯片 2px 滑动指示条（260ms）
+   — animated-number：存储/摘要数字滚动（420ms，贝塞尔 .2,.8,.2,1）
+   — sortable-table：列表排序换行滑动（320ms）
+   — theme-reveal：主题卡片/主题工坊点击圆形揭示（350ms ease-out）
+   — input-error-shake：登录错误输入壳抖动（3 次 / 10px / 420ms）
+   说明：不改脚本段数（仍 59 段），不增加第三方依赖。
+   ============================================================ */
+(function(){
+  'use strict';
+  if (window.__YS260) return;
+  const api = { version: 'E161' };
+  const root = document.documentElement;
+  const reduce = () => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) || root.dataset.anim === 'off';
+
+  let lastPtr = { x: 0, y: 0, t: 0, target: null };
+  document.addEventListener('pointerdown', e => {
+    lastPtr = { x: e.clientX, y: e.clientY, t: Date.now(), target: e.target };
+  }, { capture: true, passive: true });
+
+  /* ── 1. nav-indicator：筛选芯片底部 2px 滑动指示条 ── */
+  (function initChips(){
+    const host = document.getElementById('chips');
+    if (!host) return;
+    const ind = document.createElement('span');
+    ind.className = 'ys260-ni';
+    ind.setAttribute('aria-hidden', 'true');
+    host.appendChild(ind);
+    host.classList.add('ys260-ni-host');
+    let cur = null, settleTimer = 0, measureRaf = 0;
+
+    function writeVars(left, width, top){
+      host.style.setProperty('--ys260-ni-left', left + 'px');
+      host.style.setProperty('--ys260-ni-width', width + 'px');
+      host.style.setProperty('--ys260-ni-top', top + 'px');
+    }
+    function box(active){
+      const ar = active.getBoundingClientRect(), hr = host.getBoundingClientRect();
+      /* 用布局尺寸 + 变换中心反推未缩放坐标：避免 ChipPop / 按压缩放时量到过渡中的宽度 */
+      const w = active.offsetWidth, h = active.offsetHeight;
+      const cx = ar.left + ar.width / 2, cy = ar.top + ar.height / 2;
+      const ul = cx - w / 2, ub = cy + h / 2;
+      return {
+        left: ul - hr.left - host.clientLeft + host.scrollLeft,
+        width: w,
+        top: ub - hr.top - host.clientTop + host.scrollTop
+      };
+    }
+    function instant(active){
+      const { left, width, top } = box(active);
+      clearTimeout(settleTimer); settleTimer = 0;
+      ind.classList.add('ys260-ni-instant');
+      ind.style.transition = 'none';
+      ind.style.left = '';
+      ind.style.width = '';
+      writeVars(left, width, top);
+      host.classList.add('ys260-ni-ready');
+      void ind.offsetWidth;
+      ind.classList.remove('ys260-ni-instant');
+      ind.style.transition = '';
+      cur = active;
+    }
+    function measure(animate){
+      const active = host.querySelector('.chip.is-on');
+      if (!active){ ind.style.opacity = '0'; cur = null; return; }
+      let multi = false, top0 = -1;
+      host.querySelectorAll('.chip').forEach(c => {
+        if (top0 < 0) top0 = c.offsetTop;
+        else if (c.offsetTop !== top0) multi = true;
+      });
+      if (!animate || multi || active === cur || reduce()){ instant(active); return; }
+      const { left, width, top } = box(active);
+      clearTimeout(settleTimer);
+      host.style.setProperty('--ys260-ni-top', top + 'px');
+      ind.style.transition = '';
+      ind.style.left = left + 'px';
+      ind.style.width = width + 'px';
+      host.classList.add('ys260-ni-ready');
+      cur = active;
+      let done = false;
+      const onEnd = e => {
+        if (e.target === ind && (e.propertyName === 'left' || e.propertyName === 'width')) settle();
+      };
+      const settle = () => {
+        if (done) return; done = true;
+        clearTimeout(settleTimer); settleTimer = 0;
+        ind.removeEventListener('transitionend', onEnd);
+        if (cur !== active) return;
+        writeVars(left, width, top);
+        ind.style.left = '';
+        ind.style.width = '';
+        ind.style.transition = '';
+      };
+      ind.addEventListener('transitionend', onEnd);
+      settleTimer = setTimeout(settle, 360);
+    }
+    function schedule(animate){
+      if (measureRaf) return;
+      measureRaf = requestAnimationFrame(() => { measureRaf = 0; measure(animate !== false); });
+    }
+    host.addEventListener('click', e => { if (e.target.closest && e.target.closest('.chip')) schedule(true); });
+    new MutationObserver(muts => {
+      for (const m of muts){
+        if (m.type === 'attributes' && m.target.classList && m.target.classList.contains('chip')){ schedule(true); return; }
+        if (m.type === 'childList' || m.type === 'characterData'){
+          if (m.target !== ind && !ind.contains(m.target)){ schedule(true); return; }
+        }
+      }
+    }).observe(host, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => measure(false)).observe(host);
+    window.addEventListener('resize', () => measure(false), { passive: true });
+    window.addEventListener('ys:langchange', () => schedule(false));
+    measure(false);
+    api.chips = { measure: () => measure(false), active: () => (cur ? cur.textContent.trim() : '') };
+  })();
+
+  /* ── 2. animated-number：摘要/存储数字滚动（伪元素叠加，正文文本保持终值） ── */
+  (function initNumbers(){
+    const SEL = '.storage-head > span > .num:first-child, #lbCount, #lbWeek, #lbFolders, #lbShared, #lbTrash, #fbCount, #fbSize, #fbToday, #fbSub, #fbShare, #vbCount, #vbSize, #vbF1, #vbF2, #vbF3';
+    const states = new WeakMap();
+    let scanRaf = 0;
+
+    function cubicY(x){
+      x = Math.max(0, Math.min(1, x));
+      const bx = t => 3 * (1 - t) * (1 - t) * t * 0.2 + 3 * (1 - t) * t * t * 0.2 + t * t * t;
+      const by = t => 3 * (1 - t) * (1 - t) * t * 0.8 + 3 * (1 - t) * t * t + t * t * t;
+      const dx = t => 0.6 * (1 - t) * (1 - t) + 2.4 * t * t;
+      let t = x;
+      for (let i = 0; i < 6; i++){
+        const d = bx(t) - x;
+        if (Math.abs(d) < 1e-6) break;
+        const slope = dx(t);
+        if (Math.abs(slope) < 1e-6) break;
+        t -= d / slope;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+      }
+      return Math.max(0, Math.min(1, by(t)));
+    }
+    function parseNum(text){
+      const s = String(text == null ? '' : text);
+      if (!s || /[<…—]/.test(s)) return null;
+      const m = s.match(/^(\s*)(-?\d[\d,]*(?:\.\d+)?)([\s\S]*)$/);
+      if (!m) return null;
+      const raw = Number(m[2].replace(/,/g, ''));
+      if (!Number.isFinite(raw)) return null;
+      return { pre: m[1], raw, suffix: m[3], dec: (m[2].split('.')[1] || '').length, grouped: m[2].indexOf(',') >= 0, text: s };
+    }
+    function format(v, p){
+      let s = v.toFixed(p.dec);
+      if (p.grouped){
+        const parts = s.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        s = parts.join('.');
+      }
+      return p.pre + s + p.suffix;
+    }
+    function finish(el, st){
+      if (st.raf) cancelAnimationFrame(st.raf);
+      st.raf = 0;
+      st.shown = st.target === null ? null : st.to;
+      el.classList.remove('ys260-num-roll');
+      el.removeAttribute('data-ys260-roll');
+      el.style.removeProperty('--ys260-num-color');
+    }
+    function animateTo(el){
+      const text = el.textContent;
+      if (text == null) return;
+      const p = parseNum(text);
+      let st = states.get(el);
+      if (!p){
+        if (st && (st.raf || el.classList.contains('ys260-num-roll'))){
+          st.target = null; st.shown = null; finish(el, st);
+        }
+        return;
+      }
+      if (!st){ st = { shown: null, to: 0, from: 0, start: 0, raf: 0, target: null, p: null }; states.set(el, st); }
+      if (st.target === p.text) return;
+      const from = st.shown === null ? 0 : st.shown;
+      st.target = p.text; st.p = p; st.from = from; st.to = p.raw; st.start = performance.now();
+      if (st.raf) cancelAnimationFrame(st.raf);
+      st.raf = 0;
+      if (reduce() || Math.abs(st.to - st.from) < 1e-9){ finish(el, st); return; }
+      if (!el.classList.contains('ys260-num-roll')){
+        try{ el.style.setProperty('--ys260-num-color', getComputedStyle(el).color); }catch(_){}
+        el.classList.add('ys260-num-roll');
+      }
+      st.shown = st.from;
+      el.setAttribute('data-ys260-roll', format(st.from, p));
+      const tick = now => {
+        if (!el.isConnected){ st.raf = 0; return; }
+        if (reduce()){ finish(el, st); return; }
+        const t = Math.min(1, Math.max(0, (now - st.start) / 420));
+        const cur = t >= 1 ? st.to : st.from + (st.to - st.from) * cubicY(t);
+        st.shown = cur;
+        el.setAttribute('data-ys260-roll', format(cur, st.p));
+        if (t >= 1){ finish(el, st); return; }
+        st.raf = requestAnimationFrame(tick);
+      };
+      st.raf = requestAnimationFrame(tick);
+    }
+    function scan(){ document.querySelectorAll(SEL).forEach(animateTo); }
+    function schedule(){
+      if (scanRaf) return;
+      scanRaf = requestAnimationFrame(() => { scanRaf = 0; scan(); });
+    }
+    const obsRoots = ['ledgerBrief', 'folderBrief', 'viewBrief'].map(id => document.getElementById(id)).filter(Boolean);
+    const storageRoot = document.querySelector('.storage');
+    if (storageRoot) obsRoots.push(storageRoot);
+    const mo = new MutationObserver(schedule);
+    obsRoots.forEach(r => mo.observe(r, { childList: true, subtree: true, characterData: true }));
+    scan();
+    api.num = { scan, cubicY, activeCount: () => document.querySelectorAll('.ys260-num-roll').length };
+  })();
+
+  /* ── 3. sortable-table：列表视图排序换位 FLIP ── */
+  (function initFlip(){
+    let snap = null;
+    let active = [];
+    function isSortTarget(t){ return !!(t && t.closest && t.closest('#sorts .sort-btn, #thead .sortable')); }
+    function finishAll(){
+      const list = active.slice(0);
+      active = [];
+      list.forEach(fn => { try{ fn(); }catch(_){} });
+    }
+    function snapshot(e){
+      snap = null;
+      if (!isSortTarget(e.target)) return;
+      if (typeof state === 'undefined' || !state || state.mode !== 'list' || reduce()) return;
+      const list = document.getElementById('list');
+      if (!list) return;
+      const rows = list.querySelectorAll('.row[data-id]');
+      if (rows.length < 2) return;
+      finishAll();
+      const map = new Map();
+      rows.forEach(r => map.set(r.dataset.id, r.getBoundingClientRect()));
+      snap = map;
+    }
+    function flip(e){
+      if (!snap || !isSortTarget(e.target)){ snap = null; return; }
+      const old = snap; snap = null;
+      const list = document.getElementById('list');
+      if (!list) return;
+      const items = [];
+      list.querySelectorAll('.row[data-id]').forEach(row => {
+        const o = old.get(row.dataset.id);
+        if (!o) return;
+        const n = row.getBoundingClientRect();
+        const dy = o.top - n.top;
+        if (Math.abs(dy) >= 1) items.push({ row, dy });
+      });
+      if (!items.length) return;
+      items.forEach(({ row, dy }) => {
+        row.classList.add('ys260-flip');
+        row.style.transition = 'none';
+        row.style.transform = 'translateY(' + dy.toFixed(2) + 'px)';
+      });
+      void list.offsetHeight;
+      let cleaned = false, timer = 0;
+      const done = () => {
+        if (cleaned) return; cleaned = true;
+        clearTimeout(timer);
+        items.forEach(({ row }) => {
+          row.classList.remove('ys260-flip');
+          row.style.transition = '';
+          row.style.transform = '';
+        });
+        active = active.filter(x => x !== done);
+      };
+      items.forEach(({ row }) => row.addEventListener('transitionend', ev => {
+        if (ev.target === row && ev.propertyName === 'transform') done();
+      }));
+      timer = setTimeout(done, 380);
+      active.push(done);
+      requestAnimationFrame(() => {
+        items.forEach(({ row }) => {
+          if (!row.isConnected) return;
+          row.style.transition = 'transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          row.style.transform = 'translateY(0px)';
+        });
+      });
+    }
+    document.addEventListener('click', snapshot, true);
+    document.addEventListener('click', flip, false);
+    api.flip = { busy: () => active.length > 0 };
+  })();
+
+  /* ── 4. theme-reveal：主题卡片 / 主题工坊点击圆形揭示 ── */
+  let vtSeq = 0, curVt = null, vtTimer = 0;
+  function ys260RevealTheme(mutate, originEl){
+    if (typeof mutate !== 'function') return null;
+    if (reduce() || typeof document.startViewTransition !== 'function' || root.classList.contains('e56-theme-vt')){
+      mutate(); return null;
+    }
+    const seq = ++vtSeq;
+    try{ if (curVt && typeof curVt.skipTransition === 'function') curVt.skipTransition(); }catch(_){}
+    clearTimeout(vtTimer); vtTimer = 0;
+    let x = (innerWidth || 1) / 2, y = (innerHeight || 1) / 2;
+    if (originEl && originEl.getBoundingClientRect){
+      const r = originEl.getBoundingClientRect();
+      if (r.width || r.height){ x = r.left + r.width / 2; y = r.top + r.height / 2; }
+      if (lastPtr.t && Date.now() - lastPtr.t < 900 && lastPtr.target && originEl.contains && originEl.contains(lastPtr.target)){
+        x = lastPtr.x; y = lastPtr.y;
+      }
+    }
+    const W = innerWidth || 1, H = innerHeight || 1;
+    x = Math.max(0, Math.min(W, x)); y = Math.max(0, Math.min(H, y));
+    const radius = Math.hypot(Math.max(x, W - x), Math.max(y, H - y));
+    root.style.setProperty('--ys260-tx', Math.round(x) + 'px');
+    root.style.setProperty('--ys260-ty', Math.round(y) + 'px');
+    root.style.setProperty('--ys260-r', Math.ceil(radius) + 'px');
+    root.classList.add('ys260-vt');
+    let vt = null;
+    try{
+      vt = document.startViewTransition(() => { if (seq === vtSeq) mutate(); });
+    }catch(_){
+      root.classList.remove('ys260-vt');
+      mutate(); return null;
+    }
+    curVt = vt;
+    const done = () => {
+      if (seq !== vtSeq) return;
+      clearTimeout(vtTimer); vtTimer = 0;
+      root.classList.remove('ys260-vt');
+      if (curVt === vt) curVt = null;
+    };
+    vtTimer = setTimeout(done, 820);
+    if (vt && vt.finished && vt.finished.then) vt.finished.then(done, done);
+    if (vt && vt.ready && vt.ready.catch) vt.ready.catch(() => {});
+    return vt;
+  }
+  window.ys260RevealTheme = ys260RevealTheme;
+  api.reveal = ys260RevealTheme;
+
+  /* ── 5. input-error-shake：登录错误输入壳抖动 ── */
+  (function initLoginShake(){
+    const seenErr = new WeakSet();
+    function stopWrap(wrap){
+      if (!wrap) return;
+      wrap.classList.remove('ys260-shake');
+      clearTimeout(wrap.__ys260ShakeTimer); wrap.__ys260ShakeTimer = 0;
+    }
+    function shakeField(input){
+      if (!input || !input.closest) return;
+      const wrap = input.closest('.e57-input-wrap, .e17-code-row');
+      if (!wrap) return;
+      input.setAttribute('aria-invalid', 'true');
+      const err = document.getElementById('e17Err');
+      if (err && !err.hidden) input.setAttribute('aria-describedby', err.id);
+      if (reduce()) return;
+      stopWrap(wrap);
+      void wrap.offsetWidth;
+      wrap.classList.add('ys260-shake');
+      const onEnd = e => { if (e.target === wrap){ wrap.removeEventListener('animationend', onEnd); wrap.classList.remove('ys260-shake'); } };
+      wrap.addEventListener('animationend', onEnd);
+      wrap.__ys260ShakeTimer = setTimeout(() => { wrap.removeEventListener('animationend', onEnd); wrap.classList.remove('ys260-shake'); }, 560);
+    }
+    function shakeFromMessage(msg){
+      const form = document.getElementById('e17AuthForm');
+      if (!form) return;
+      const email = form.querySelector('#e17Email'), pass = form.querySelector('#e17Pass');
+      const code = form.querySelector('#e17Code'), totp = form.querySelector('#e73Totp');
+      const fields = [];
+      const add = el => { if (el && fields.indexOf(el) < 0 && el.offsetParent !== null) fields.push(el); };
+      if (/邮箱|账号|邮件|email|user/i.test(msg)) add(email);
+      if (/密码|口令|password|token|凭据|凭证/i.test(msg)) add(pass);
+      if (/验证码|动态码|人机|验证|captcha|code|totp/i.test(msg)){
+        if (code && code.offsetParent !== null) add(code);
+        else if (totp && totp.offsetParent !== null) add(totp);
+      }
+      if (!fields.length){
+        if (email && !email.value.trim()) add(email);
+        else if (pass && pass.offsetParent !== null) add(pass);
+        else add(email);
+      }
+      if (!fields.length) add(pass);
+      fields.forEach(shakeField);
+    }
+    function watchErr(err){
+      if (!err || seenErr.has(err)) return;
+      seenErr.add(err);
+      new MutationObserver(() => {
+        if (err.hidden) return;
+        const msg = (err.textContent || '').trim();
+        if (msg) shakeFromMessage(msg);
+      }).observe(err, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true, characterData: true });
+    }
+    document.addEventListener('input', e => {
+      const t = e.target;
+      if (!t || !t.closest || !t.closest('#e17AuthForm')) return;
+      const wrap = t.closest('.e57-input-wrap, .e17-code-row');
+      stopWrap(wrap);
+      if (t.removeAttribute) t.removeAttribute('aria-invalid');
+      if (t.getAttribute && t.getAttribute('aria-describedby') === 'e17Err') t.removeAttribute('aria-describedby');
+    }, true);
+    document.addEventListener('invalid', e => {
+      const t = e.target;
+      if (!t || !t.closest || !t.closest('#e17AuthForm')) return;
+      shakeField(t);
+    }, true);
+    const err = document.getElementById('e17Err');
+    if (err) watchErr(err);
+    else {
+      const bodyMo = new MutationObserver(() => {
+        const e = document.getElementById('e17Err');
+        if (e){ bodyMo.disconnect(); watchErr(e); }
+      });
+      bodyMo.observe(document.body, { childList: true, subtree: true });
+    }
+    api.shake = { field: shakeField, stop: stopWrap };
+  })();
+
+  window.__YS260 = api;
+})();
+
+/* ============================================================
+   E162 · FeelCurve 动效增强（第二批，MCP 直连取官方规格）
+   — elastic-tabs：文件详情抽屉页签弹性指示条（360ms / stretch 10px）
+   — highlight-search：搜索结果命中词逐处亮起（320ms / lift 10px）
+   说明：不改脚本段数（仍 59 段），零第三方依赖。
+   ============================================================ */
+(function(){
+  'use strict';
+  if (window.__YS261) return;
+  const api = { version: 'E162' };
+  const root = document.documentElement;
+  const reduce = () => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) || root.dataset.anim === 'off';
+
+  /* ── 1. elastic-tabs：E61 详情页签的弹性指示条 ── */
+  (function initElasticTabs(){
+    const DURATION = 360, STRETCH = 10;
+    function enhance(tabs){
+      if (!tabs || tabs.dataset.ys261Et === '1') return;
+      tabs.dataset.ys261Et = '1';
+      tabs.classList.add('ys261-et');
+      const ind = document.createElement('span');
+      ind.className = 'ys261-et-ind';
+      ind.setAttribute('aria-hidden', 'true');
+      tabs.appendChild(ind);
+      let cur = null, timers = [];
+      const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+      const targetOf = btn => {
+        const tr = tabs.getBoundingClientRect(), br = btn.getBoundingClientRect();
+        const w = btn.offsetWidth || br.width;
+        const cx = br.left + br.width / 2;
+        return { left: cx - w / 2 - tr.left - tabs.clientLeft + tabs.scrollLeft, width: w };
+      };
+      const setInstant = btn => {
+        clearTimers();
+        const t = targetOf(btn);
+        ind.style.transition = 'none';
+        ind.style.left = t.left + 'px';
+        ind.style.width = t.width + 'px';
+        ind.style.opacity = '1';
+        void ind.offsetWidth;
+        cur = btn;
+      };
+      const moveTo = (btn, animate) => {
+        if (!btn){ ind.style.opacity = '0'; cur = null; return; }
+        if (!animate || reduce() || !cur || cur === btn || !tabs.clientWidth){ setInstant(btn); return; }
+        clearTimers();
+        const t = targetOf(btn);
+        const W = tabs.clientWidth;
+        const expandedWidth = Math.min(Math.max(t.width + STRETCH, 0), W);
+        const expandedLeft = Math.min(Math.max(t.left - (expandedWidth - t.width) / 2, 0), Math.max(0, W - expandedWidth));
+        const split = Math.round(DURATION * 0.45);
+        const rest = Math.max(1, DURATION - split);
+        ind.style.opacity = '1';
+        ind.style.transition = 'left ' + split + 'ms cubic-bezier(.3,1,.4,1), width ' + split + 'ms cubic-bezier(.3,1,.4,1)';
+        ind.style.left = expandedLeft + 'px';
+        ind.style.width = expandedWidth + 'px';
+        timers.push(setTimeout(() => {
+          timers = [];
+          ind.style.transition = 'left ' + rest + 'ms cubic-bezier(.3,1,.4,1), width ' + rest + 'ms cubic-bezier(.3,1,.4,1)';
+          ind.style.left = t.left + 'px';
+          ind.style.width = t.width + 'px';
+          cur = btn;
+        }, split));
+        cur = btn;
+      };
+      let raf = 0;
+      const schedule = (animate) => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          if (!tabs.isConnected) return;
+          moveTo(tabs.querySelector('.e61-dtab.is-on'), animate !== false);
+        });
+      };
+      tabs.addEventListener('keydown', e => {
+        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+        if (!keys.includes(e.key)) return;
+        const btns = [...tabs.querySelectorAll('.e61-dtab')].filter(b => b.getAttribute('aria-disabled') !== 'true' && !b.disabled);
+        if (!btns.length) return;
+        let idx = btns.indexOf(document.activeElement);
+        if (e.key === 'ArrowRight') idx = idx < 0 ? 0 : (idx + 1) % btns.length;
+        else if (e.key === 'ArrowLeft') idx = idx < 0 ? btns.length - 1 : (idx - 1 + btns.length) % btns.length;
+        else if (e.key === 'Home') idx = 0;
+        else if (e.key === 'End') idx = btns.length - 1;
+        e.preventDefault();
+        btns[idx].focus();
+        btns[idx].click();
+      });
+      new MutationObserver(muts => {
+        for (const m of muts){
+          if (m.type === 'attributes'){
+            if (m.target.matches && m.target.matches('.e61-dtab')){ schedule(true); return; }
+            if (m.target === tabs && m.attributeName === 'hidden' && !tabs.hidden){ schedule(false); return; }
+          } else if (m.type === 'childList'){
+            let touches = false;
+            m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.matches && n.matches('.e61-dtab')) touches = true; });
+            if (touches){ cur = null; schedule(false); return; }
+          }
+        }
+      }).observe(tabs, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'hidden'] });
+      if (typeof ResizeObserver === 'function'){
+        new ResizeObserver(() => { if (tabs.isConnected && !tabs.hidden && tabs.offsetWidth) schedule(false); }).observe(tabs);
+      }
+      window.addEventListener('resize', () => { if (tabs.isConnected && !tabs.hidden) schedule(false); }, { passive: true });
+      const active = tabs.querySelector('.e61-dtab.is-on');
+      if (active) setInstant(active);
+      tabs.__ys261State = () => ({ active: cur && cur.dataset.e61Tab, left: ind.style.left, width: ind.style.width, transition: ind.style.transition, count: tabs.querySelectorAll('.e61-dtab').length });
+    }
+    const find = () => { const tabs = document.getElementById('e61DrawerTabs'); if (tabs) enhance(tabs); };
+    find();
+    new MutationObserver(find).observe(document.documentElement, { childList: true, subtree: true });
+    api.elastic = { enhance, state: () => { const tabs = document.getElementById('e61DrawerTabs'); return tabs && tabs.__ys261State ? tabs.__ys261State() : null; } };
+  })();
+
+  /* ── 2. highlight-search：文件搜索命中词的逐处亮起 ── */
+  (function initHighlightSearch(){
+    const list = document.getElementById('list');
+    if (!list) return;
+    let lastQ = null, seen = new WeakSet(), raf = 0, armUntil = 0;
+    function scan(){
+      raf = 0;
+      const q = String((typeof state !== 'undefined' && state && state.query) || '').trim();
+      const changed = q !== lastQ;
+      if (changed){ lastQ = q; seen = new WeakSet(); armUntil = q ? performance.now() + 1000 : 0; }
+      if (!q) return;
+      const marks = [...list.querySelectorAll('.row .fname mark, .tile .tname mark')];
+      if (!marks.length) return;
+      const canAnimate = performance.now() <= armUntil;
+      marks.forEach((el, i) => {
+        if (seen.has(el)) return;
+        seen.add(el);
+        if (!canAnimate || reduce()) return;
+        try{
+          el.animate([
+            { transform: 'translateY(10px)', opacity: 0 },
+            { transform: 'none', opacity: 1 }
+          ], { duration: 320, delay: Math.min(i, 6) * 18, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'both' });
+        }catch(_){}
+      });
+    }
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(scan); };
+    new MutationObserver(schedule).observe(list, { childList: true, subtree: true });
+    window.addEventListener('ys:langchange', () => { lastQ = null; schedule(); });
+    schedule();
+    api.highlight = { scan, lastQuery: () => lastQ };
+  })();
+
+  window.__YS261 = api;
 })();
 </script>
 <style id="design-polish-20261229">
@@ -39673,6 +40244,121 @@ html[data-yunshu-record="1"] #syncDot{ display:none !important; }
 }
 .ys-demo-empty b{ font-size:.95rem; font-weight:600; color:var(--ink); letter-spacing:-.01em; }
 .ys-demo-empty p{ margin:0; max-width:300px; font-size:.78rem; line-height:1.65; color:var(--ink-3); }
+</style>
+
+<style id="ys260-feel-style">
+/* ============================================================
+   E161 · FeelCurve 动效增强（规格来自 FeelCurve MCP 直连）
+   — nav-indicator / animated-number / sortable-table /
+     theme-reveal / input-error-shake
+   — 全部支持 prefers-reduced-motion 与 :root[data-anim="off"]
+   ============================================================ */
+
+/* 1) 筛选芯片 2px 滑动指示条（260ms，cubic-bezier(.2,.8,.2,1)） */
+#chips.ys260-ni-host{ position: relative; }
+.ys260-ni{
+  position: absolute; z-index: 2;
+  left: var(--ys260-ni-left, 0px);
+  top: var(--ys260-ni-top, 37px);
+  width: var(--ys260-ni-width, 0px);
+  height: 2px; border-radius: 2px;
+  background: var(--seal);
+  box-shadow: 0 0 8px color-mix(in oklab, var(--seal) 50%, transparent);
+  pointer-events: none; opacity: 0;
+  transition: left .26s cubic-bezier(.2,.8,.2,1), width .26s cubic-bezier(.2,.8,.2,1), opacity .16s linear;
+}
+#chips.ys260-ni-ready .ys260-ni{ opacity: .95; }
+.ys260-ni.ys260-ni-instant{ transition: none !important; }
+
+/* 2) 数字滚动：正文保留目标值，伪元素叠加显示补间数值，避免布局位移 */
+.ys260-num-roll{ position: relative; color: transparent !important; text-shadow: none !important; }
+.ys260-num-roll::after{
+  content: attr(data-ys260-roll);
+  position: absolute; left: 0; right: 0; top: 0; text-align: inherit;
+  color: var(--ys260-num-color, var(--ink));
+  font: inherit; letter-spacing: inherit; line-height: inherit;
+  white-space: nowrap; pointer-events: none;
+}
+#lbCount, #lbWeek, #lbFolders, #lbShared, #lbTrash,
+#fbCount, #fbSize, #fbToday, #fbSub, #fbShare,
+#vbCount, #vbSize, #vbF1, #vbF2, #vbF3,
+.storage-head .num{ font-variant-numeric: tabular-nums; }
+
+/* 3) 排序换位 FLIP 行层级 */
+#list .row.ys260-flip{ position: relative; z-index: 1; will-change: transform; }
+
+/* 4) 主题圆形揭示（350ms ease-out，clip-path 从点击点扩散） */
+html.ys260-vt #list{ view-transition-name: none; }
+html.ys260-vt::view-transition-old(root),
+html.ys260-vt::view-transition-new(root){ animation: none; mix-blend-mode: normal; }
+html.ys260-vt::view-transition-new(root){ animation: ys260ThemeReveal .35s ease-out both; }
+@keyframes ys260ThemeReveal{
+  from{ clip-path: circle(0px at var(--ys260-tx, 50vw) var(--ys260-ty, 50vh)); }
+  to{ clip-path: circle(var(--ys260-r, 150vmax) at var(--ys260-tx, 50vw) var(--ys260-ty, 50vh)); }
+}
+
+/* 5) 输入错误抖动：3 次 / 幅度 10px / 420ms，只动输入壳 */
+@keyframes ys260Shake{
+  0%{ transform: translateX(0); }
+  6%{ transform: translateX(-10px); }
+  20%{ transform: translateX(10px); }
+  32%{ transform: translateX(-7px); }
+  45%{ transform: translateX(7px); }
+  57%{ transform: translateX(-4px); }
+  70%{ transform: translateX(4px); }
+  84%{ transform: translateX(-1.5px); }
+  100%{ transform: translateX(0); }
+}
+.e57-input-wrap.ys260-shake,
+.e17-code-row.ys260-shake{ animation: ys260Shake 420ms cubic-bezier(.36,.07,.19,.97) both; }
+
+@media (prefers-reduced-motion: reduce){
+  .ys260-ni{ transition: none !important; }
+  html.ys260-vt::view-transition-new(root){ animation: none !important; }
+  .e57-input-wrap.ys260-shake,
+  .e17-code-row.ys260-shake{ animation: none !important; }
+}
+:root[data-anim="off"] .ys260-ni{ transition: none !important; }
+html[data-anim="off"].ys260-vt::view-transition-new(root){ animation: none !important; }
+:root[data-anim="off"] .e57-input-wrap.ys260-shake,
+:root[data-anim="off"] .e17-code-row.ys260-shake{ animation: none !important; }
+</style>
+
+<style id="ys261-feel-style">
+/* ============================================================
+   E162 · FeelCurve 动效增强（第二批，MCP 直连取官方规格）
+   — elastic-tabs：详情抽屉页签弹性指示条（360ms / stretch 10px / 4px 高）
+   — highlight-search：搜索命中 mark（#ffce61 / #33250b / 4px 圆角 / 10px 上浮）
+   — 支持 prefers-reduced-motion 与 :root[data-anim="off"]
+   ============================================================ */
+
+/* 1) 详情抽屉页签：弹性指示条（替代原先每个页签各自的 ::after 下划线） */
+#e61DrawerTabs.ys261-et{ gap: 4px; }
+#e61DrawerTabs.ys261-et > .e61-dtab.is-on::after{ content: none; display: none; }
+#e61DrawerTabs.ys261-et > .ys261-et-ind{
+  position: absolute; left: 0; bottom: -1px; z-index: 2;
+  height: 4px; width: 0; border-radius: 2px;
+  background: var(--pine, #3c6a55);
+  pointer-events: none; opacity: 0;
+}
+
+/* 2) 搜索命中高亮：官方数值色与圆角（仅文件列表/网格里的名称 mark） */
+#list .row .fname mark,
+#list .tile .tname mark{
+  display: inline-block;
+  background: #ffce61;
+  color: #33250b;
+  border-radius: 4px;
+  padding: 0 .12em;
+  font-weight: 600;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@media (prefers-reduced-motion: reduce){
+  #e61DrawerTabs.ys261-et > .ys261-et-ind{ transition: none !important; }
+}
+:root[data-anim="off"] #e61DrawerTabs.ys261-et > .ys261-et-ind{ transition: none !important; }
 </style>
 </body>
 </html>
