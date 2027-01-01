@@ -6753,7 +6753,7 @@ button,a,input,select,textarea{ touch-action:manipulation; }
     <h1 class="sr-only" id="srPageTitle">我的文件</h1>
     <header class="topbar">
       <button class="icon-btn menu-btn" id="menuBtn" aria-label="打开导航" aria-controls="sidebar" aria-expanded="false">
-        <svg viewBox="0 0 24 24"><use href="#i-menu"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><line class="ys265-menu-line top" x1="4.5" y1="7" x2="19.5" y2="7"/><line class="ys265-menu-line mid" x1="4.5" y1="12" x2="19.5" y2="12"/><line class="ys265-menu-line bot" x1="4.5" y1="17" x2="19.5" y2="17"/></svg>
       </button>
       <nav class="crumbs" id="crumbs" aria-label="路径"></nav>
       <span class="crumb-stat" id="viewStat" aria-live="polite"></span>
@@ -8349,7 +8349,11 @@ function handlePanel(act, el){
       break;
     case 'copy': {
       const linkVal = $('#shareLink')?.value || '';
-      copyText(linkVal).then(ok => toast(ok ? '分享链接已复制到剪贴板' : '复制失败，请手动全选链接后复制'));
+      const ysTry = (window.__YS265 && window.__YS265.copy) ? window.__YS265.copy.start(el) : 0;
+      copyText(linkVal).then(ok => {
+        toast(ok ? '分享链接已复制到剪贴板' : '复制失败，请手动全选链接后复制');
+        if (window.__YS265 && window.__YS265.copy) window.__YS265.copy.confirm(el, ok, ysTry);
+      });
       break;
     }
     case 'moveConfirm': doMove(state.moveIds, state.moveTarget); break;
@@ -12359,8 +12363,12 @@ handlePanel = function(act, el){
     const input = $('#shareLink');
     const v = input ? String(input.value || '').trim() : '';
     if (v && /^https?:\/\/\S+$/.test(v)){
+      const ysTry = (window.__YS265 && window.__YS265.copy) ? window.__YS265.copy.start(el) : 0;
       copyText(v)
-        .then(ok => toast(ok ? ('分享链接已复制到剪贴板' + (typeof ysShareCopyWarn === 'function' ? ysShareCopyWarn() : '')) : '复制失败，请手动全选链接后复制'));
+        .then(ok => {
+          toast(ok ? ('分享链接已复制到剪贴板' + (typeof ysShareCopyWarn === 'function' ? ysShareCopyWarn() : '')) : '复制失败，请手动全选链接后复制');
+          if (window.__YS265 && window.__YS265.copy) window.__YS265.copy.confirm(el, ok, ysTry);
+        });
     } else {
       toast(v.indexOf('失败') >= 0 ? v : '正在生成分享链接…');
     }
@@ -40095,6 +40103,371 @@ function applyPreviewOnly(kind, value){
 
     window.__YS264 = api;
   })();
+
+  /* E165 · FeelCurve 动效增强（第五批，MCP 直连取官方规格）
+     icon-morph / click-ripple / copy-confirmation / like-burst（收藏星标） */
+  (function(){
+    'use strict';
+    if (window.__YS265) return;
+    const root = document.documentElement;
+    const reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    function motionOn(){
+      if (root.getAttribute('data-anim') === 'off') return false;
+      return !(reduceMQ && reduceMQ.matches);
+    }
+    const api = { version: 'E165' };
+
+    /* ── 1. icon-morph：45° / 320ms，三横线 ↔ 关闭 X（CSS 状态由 body.nav-open 驱动） ── */
+    api.iconMorph = { angle: 45, duration: 320, selector: '#menuBtn .ys265-menu-line' };
+
+    /* ── 2. click-ripple：220px / 320ms，落点扩散、键盘中心、裁切在按钮内 ── */
+    (function(){
+      const SIZE = 220, DURATION = 320, EASE = 'cubic-bezier(.2, .8, .2, 1)';
+      const SELECTOR = '.btn, .mini-btn, .chip, .sort-btn, .pill, .help-tab';
+      function trigger(t, px, py){
+        if (!motionOn() || !t || t.disabled || t.getAttribute('aria-disabled') === 'true') return;
+        const box = t.getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        if (typeof t.animate !== 'function') return;
+        let span = t.querySelector(':scope > .ys265-ripple');
+        if (!span){
+          span = document.createElement('span');
+          span.className = 'ys265-ripple';
+          span.setAttribute('aria-hidden', 'true');
+          t.appendChild(span);
+        }
+        if (px == null || py == null){ px = box.left + box.width / 2; py = box.top + box.height / 2; }
+        span.style.left = (px - box.left - SIZE / 2) + 'px';
+        span.style.top = (py - box.top - SIZE / 2) + 'px';
+        if (span._ys265Anim){
+          try { span._ys265Anim.cancel(); } catch (_){}
+          span._ys265Anim = null;
+        }
+        if (typeof span.animate !== 'function') return;
+        const anim = span.animate(
+          [
+            { transform: 'scale(0)', opacity: .65 },
+            { transform: 'scale(1)', opacity: 0 }
+          ],
+          { duration: DURATION, easing: EASE, fill: 'none' }
+        );
+        span._ys265Anim = anim;
+        const done = () => {
+          if (span._ys265Anim === anim){
+            span._ys265Anim = null;
+            span.style.opacity = '0';
+          }
+        };
+        anim.onfinish = done;
+        anim.oncancel = done;
+      }
+      /* 指针点击在 pointerdown 扩散（不占用 click 派发，避免干扰排序 FLIP 等同步逻辑）；键盘/读屏 click（detail=0）从按钮中心扩散 */
+      document.addEventListener('pointerdown', e => {
+        if (e.isPrimary === false) return;
+        if (typeof e.button === 'number' && e.button !== 0) return;
+        const t = e.target && e.target.closest ? e.target.closest(SELECTOR) : null;
+        if (t) trigger(t, e.clientX, e.clientY);
+      }, true);
+      document.addEventListener('click', e => {
+        if (e.detail !== 0) return;
+        const t = e.target && e.target.closest ? e.target.closest(SELECTOR) : null;
+        if (t) trigger(t, null, null);
+      }, true);
+      api.ripple = { size: SIZE, duration: DURATION, selector: SELECTOR };
+    })();
+
+    /* ── 3. copy-confirmation：分享面板复制按钮（hold 1200ms / morph 280ms / icon 20px） ── */
+    (function(){
+      const HOLD = 1200, MORPH = 280, ICON = 20, EASE = 'cubic-bezier(.2, .8, .2, 1)';
+      const timers = new WeakMap();
+      const attempts = new WeakMap();
+      const pulses = new WeakMap();
+
+      function clearTimer(el){
+        const t = timers.get(el);
+        if (t){
+          clearTimeout(t);
+          timers.delete(el);
+        }
+      }
+      function cancelPulse(el){
+        const p = pulses.get(el);
+        if (p){
+          try { p.cancel(); } catch (_){}
+          pulses.delete(el);
+        }
+      }
+      function ensureMarkup(el){
+        if (!el) return false;
+        if (el.dataset.ys265Copy === '1') return true;
+        const label = (el.textContent || '').trim();
+        const svgNS = 'http://www.w3.org/2000/svg';
+        el.dataset.ys265Copy = '1';
+        el.dataset.ys265Label = el.getAttribute('aria-label') || '';
+        el.classList.add('ys265-copy-btn');
+        el.innerHTML = '';
+
+        const icon = document.createElement('span');
+        icon.className = 'ys265-copy-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        const copy = document.createElementNS(svgNS, 'svg');
+        copy.setAttribute('class', 'ys265-ic ys265-ic-copy');
+        copy.setAttribute('viewBox', '0 0 24 24');
+        copy.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS(svgNS, 'use');
+        use.setAttribute('href', '#i-link');
+        copy.appendChild(use);
+        const check = document.createElementNS(svgNS, 'svg');
+        check.setAttribute('class', 'ys265-ic ys265-ic-check');
+        check.setAttribute('viewBox', '0 0 24 24');
+        check.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS(svgNS, 'path');
+        path.setAttribute('pathLength', '1');
+        path.setAttribute('d', 'M5 12.5 10 17.5 19 7.5');
+        check.appendChild(path);
+        icon.appendChild(copy);
+        icon.appendChild(check);
+
+        const text = document.createElement('span');
+        text.className = 'ys265-copy-label';
+        text.textContent = label;
+        el.appendChild(icon);
+        el.appendChild(text);
+        return true;
+      }
+      function restore(el, instant){
+        el.classList.remove('is-copied');
+        el.dataset.ys265CopyState = 'idle';
+        const orig = el.dataset.ys265Label || '';
+        if (orig) el.setAttribute('aria-label', orig);
+        else el.removeAttribute('aria-label');
+        if (instant){
+          el.classList.add('ys265-copy-instant');
+          requestAnimationFrame(() => el.classList.remove('ys265-copy-instant'));
+        }
+      }
+      function copyStart(el){
+        if (!ensureMarkup(el)) return 0;
+        const n = (attempts.get(el) || 0) + 1;
+        attempts.set(el, n);
+        return n;
+      }
+      function copyConfirm(el, ok, token){
+        if (!ensureMarkup(el)) return;
+        if (token !== undefined && attempts.get(el) !== token) return;
+        clearTimer(el);
+        cancelPulse(el);
+        if (!ok){
+          restore(el, true);
+          return;
+        }
+        el.classList.add('is-copied');
+        el.dataset.ys265CopyState = 'copied';
+        el.setAttribute('aria-label', '已复制分享链接，可再次复制');
+        const check = el.querySelector('.ys265-ic-check');
+        if (motionOn() && check && typeof check.animate === 'function'){
+          const anim = check.animate(
+            [
+              { transform: 'scale(.78) rotate(-10deg)', opacity: .65 },
+              { transform: 'scale(1.1) rotate(2deg)', opacity: 1, offset: .62 },
+              { transform: 'scale(1) rotate(0deg)', opacity: 1 }
+            ],
+            { duration: MORPH, easing: EASE }
+          );
+          pulses.set(el, anim);
+          const done = () => { if (pulses.get(el) === anim) pulses.delete(el); };
+          anim.onfinish = done;
+          anim.oncancel = done;
+        }
+        const timer = setTimeout(() => {
+          timers.delete(el);
+          restore(el, false);
+        }, HOLD);
+        timers.set(el, timer);
+      }
+
+      function scanCopyButtons(){
+        document.querySelectorAll('#drawerPanel button[data-p="copy"]').forEach(ensureMarkup);
+      }
+      scanCopyButtons();
+      const panel = document.getElementById('drawerPanel');
+      if (panel && typeof MutationObserver === 'function'){
+        new MutationObserver(scanCopyButtons).observe(panel, { childList: true, subtree: true });
+      }
+
+      api.copy = {
+        holdMs: HOLD, morphMs: MORPH, iconSize: ICON,
+        start: copyStart, confirm: copyConfirm, scan: scanCopyButtons,
+        ensure: ensureMarkup
+      };
+    })();
+
+    /* ── 4. like-burst（适配收藏星标）：16 颗 / 92px / 1.35× / 640ms ── */
+    (function(){
+      const COUNT = 16, RADIUS = 92, BOUNCE = 1.35, DURATION = 640;
+      const COLORS = ['#F63C63', '#FF9242', '#ED5EA9', '#FF6658'];
+      let layer = null, current = null, clearTimer = 0, bounceAnim = null, burstSeq = 0;
+      let lastSpec = null;
+
+      function ensureLayer(){
+        if (layer && layer.isConnected) return layer;
+        layer = document.getElementById('ys265-burst-layer');
+        if (!layer){
+          layer = document.createElement('div');
+          layer.id = 'ys265-burst-layer';
+          layer.className = 'ys265-burst-layer';
+          layer.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(layer);
+        }
+        return layer;
+      }
+      function clearBurst(){
+        if (clearTimer){ clearTimeout(clearTimer); clearTimer = 0; }
+        if (current){
+          try { current.anims.forEach(a => a.cancel()); } catch (_){}
+          try { current.box.remove(); } catch (_){}
+          current = null;
+        }
+        if (bounceAnim){
+          try { bounceAnim.cancel(); } catch (_){}
+          bounceAnim = null;
+        }
+      }
+      function burstPoint(i, count, radius){
+        const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
+        const distance = i % 2 === 0 ? radius : radius * 0.76;
+        return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance };
+      }
+      function burstAt(cx, cy, opts){
+        opts = opts || {};
+        const count = Math.max(4, Math.min(36, Math.round(opts.count == null ? COUNT : opts.count)));
+        const radius = opts.radius == null ? RADIUS : Number(opts.radius) || RADIUS;
+        const bounce = opts.bounce == null ? BOUNCE : Number(opts.bounce) || BOUNCE;
+        const duration = opts.duration == null ? DURATION : Math.max(120, Number(opts.duration) || DURATION);
+        if (!motionOn() || !document.body || typeof document.body.animate !== 'function') return null;
+        clearBurst();
+        const mySeq = ++burstSeq;
+        const host = ensureLayer();
+        const box = document.createElement('div');
+        box.className = 'ys265-burst';
+        box.style.left = cx + 'px';
+        box.style.top = cy + 'px';
+        host.appendChild(box);
+        const anims = [];
+        const fade = box.animate(
+          [{ opacity: 1 }, { opacity: 1, offset: .68 }, { opacity: 0 }],
+          { duration, easing: 'linear' }
+        );
+        anims.push(fade);
+        for (let i = 0; i < count; i++){
+          const pt = burstPoint(i, count, radius);
+          const size = i % 2 === 0 ? 8 : 5;
+          const p = document.createElement('span');
+          p.className = 'ys265-particle';
+          p.setAttribute('aria-hidden', 'true');
+          const core = document.createElement('i');
+          core.className = 'ys265-particle-core';
+          core.style.width = core.style.height = size + 'px';
+          core.style.margin = (-size / 2) + 'px';
+          core.style.background = COLORS[i % COLORS.length];
+          p.appendChild(core);
+          box.appendChild(p);
+          const travel = p.animate(
+            [
+              { transform: 'translate(0px, 0px)' },
+              { transform: 'translate(' + pt.x.toFixed(2) + 'px, ' + pt.y.toFixed(2) + 'px)' }
+            ],
+            { duration, easing: 'cubic-bezier(.18, .75, .3, 1)', fill: 'none' }
+          );
+          const scale = core.animate(
+            [
+              { transform: 'scale(0)', offset: 0, easing: 'ease-out' },
+              { transform: 'scale(1)', offset: .24, easing: 'ease-in' },
+              { transform: 'scale(0)', offset: 1 }
+            ],
+            { duration, fill: 'none' }
+          );
+          anims.push(travel, scale);
+        }
+        current = { box, anims };
+        lastSpec = { count, radius, bounce, duration, points: Array.from({ length: count }, (_, i) => burstPoint(i, count, radius)) };
+        clearTimer = setTimeout(() => { if (burstSeq === mySeq) clearBurst(); }, duration + 40);
+        return box;
+      }
+      function popIcon(btn, opts){
+        opts = opts || {};
+        if (!motionOn() || !btn) return null;
+        const icon = btn.querySelector && btn.querySelector('svg');
+        if (!icon || typeof icon.animate !== 'function') return null;
+        if (bounceAnim){ try { bounceAnim.cancel(); } catch (_){} bounceAnim = null; }
+        const duration = opts.duration == null ? DURATION : Math.max(120, Number(opts.duration) || DURATION);
+        const bounce = opts.bounce == null ? BOUNCE : Number(opts.bounce) || BOUNCE;
+        const anim = icon.animate(
+          [
+            { transform: 'scale(1)' },
+            { transform: 'scale(.82)', offset: .12 },
+            { transform: 'scale(' + bounce + ')', offset: .36 },
+            { transform: 'scale(.96)', offset: .7 },
+            { transform: 'scale(1)' }
+          ],
+          { duration, easing: 'ease-in-out' }
+        );
+        bounceAnim = anim;
+        const done = () => { if (bounceAnim === anim) bounceAnim = null; };
+        anim.onfinish = done;
+        anim.oncancel = done;
+        return anim;
+      }
+      function starMeta(btn){
+        let ids = [];
+        if (btn.closest('#ctx')){
+          const id = document.getElementById('ctx') && document.getElementById('ctx').dataset.id;
+          if (id) ids = [id];
+        } else if (btn.closest('#drawerQA')){
+          if (typeof state !== 'undefined' && state.detail) ids = [state.detail];
+        } else if (btn.closest('#selectionBar')){
+          if (typeof state !== 'undefined' && state.selection) ids = Array.from(state.selection);
+        }
+        const items = ids.map(id => (typeof byId === 'function' ? byId(id) : null)).filter(Boolean);
+        return { ids, turnOn: items.some(x => !x.star), detail: (typeof state !== 'undefined' ? state.detail : null) };
+      }
+      const STAR_SELECTOR = '#drawerQA [data-qa="star"], #selectionBar [data-act="star"], #ctx [data-act="star"]';
+      document.addEventListener('click', e => {
+        const t = e.target && e.target.closest ? e.target.closest(STAR_SELECTOR) : null;
+        if (!t || t.disabled) return;
+        const meta = starMeta(t);
+        if (!meta.ids.length) return;
+        if (!meta.turnOn){
+          clearBurst();
+          return;
+        }
+        const rect = t.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const source = t.closest('#ctx') ? 'ctx' : (t.closest('#drawerQA') ? 'drawer' : 'selection');
+        const detailAtClick = meta.detail;
+        setTimeout(() => {
+          if (!motionOn()) return;
+          burstAt(cx, cy);
+          let target = t;
+          if (!target.isConnected){
+            if (source === 'drawer' && detailAtClick) target = document.querySelector('#drawerQA [data-qa="star"]');
+            else if (source === 'selection') target = document.querySelector('#selectionBar [data-act="star"]');
+            else target = null;
+          }
+          if (target) popIcon(target);
+        }, 0);
+      }, true);
+
+      api.like = {
+        count: COUNT, radius: RADIUS, bounce: BOUNCE, duration: DURATION, colors: COLORS,
+        point: burstPoint, burstAt, popIcon, clear: clearBurst,
+        last: () => lastSpec
+      };
+    })();
+
+    window.__YS265 = api;
+  })();
 </script>
 <style id="design-polish-20261229">
 /* ============================================================
@@ -41129,6 +41502,131 @@ html[data-anim="off"].ys260-vt::view-transition-new(root){ animation: none !impo
 }
 :root[data-anim="off"] .e15-photo img.ys264-pib-run,
 :root[data-anim="off"] .e71-tile img.ys264-pib-run{ animation: none !important; }
+</style>
+<style id="ys265-feel-style">
+/* ============================================================
+   E165 · FeelCurve 动效增强（第五批，MCP 直连取官方规格）
+   — icon-morph：移动端菜单三横线 ↔ 关闭 X（45° / 320ms spring）
+   — click-ripple：按钮点击水波纹（220px / 320ms / 圆裁切在按钮内）
+   — copy-confirmation：分享复制按钮图标变对勾（1200ms / 280ms / 20px）
+   — like-burst：收藏星标粒子爆发（16 颗 / 92px / 1.35× / 640ms）
+   ============================================================ */
+
+/* 1) icon-morph：三横线上下移中心后分别旋转 ±45°，中线隐藏 */
+#menuBtn svg{ overflow: visible; }
+#menuBtn .ys265-menu-line{
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition: transform 320ms cubic-bezier(.25, 1.48, .45, 1), opacity 320ms ease, stroke 160ms ease;
+}
+body.nav-open #menuBtn .ys265-menu-line.top{ transform: translateY(5px) rotate(-45deg); stroke: var(--seal-text); }
+body.nav-open #menuBtn .ys265-menu-line.mid{ opacity: 0; }
+body.nav-open #menuBtn .ys265-menu-line.bot{ transform: translateY(-5px) rotate(45deg); stroke: var(--seal-text); }
+
+/* 2) click-ripple：落点圆波纹，按钮内裁切，键盘触发从中心扩散 */
+.btn, .mini-btn, .chip, .sort-btn, .pill, .help-tab{
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.ys265-ripple{
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+  background: var(--seal);
+  will-change: transform, opacity;
+}
+.btn-primary > .ys265-ripple,
+.chip.is-on > .ys265-ripple,
+.pill.is-on > .ys265-ripple,
+.help-tab.is-on > .ys265-ripple{
+  background: oklch(100% 0 0 / .82);
+}
+
+/* 3) copy-confirmation：复制图标 ↔ 对勾，图标 20px，间距 8px，按钮尺寸不跳动 */
+.ys265-copy-btn{
+  gap: 8px !important;
+  transition: transform .16s var(--ease), background-color 280ms ease, border-color 280ms ease, color 280ms ease, box-shadow .18s;
+}
+.ys265-copy-btn > .ys265-copy-icon{
+  position: relative;
+  width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.ys265-copy-btn .ys265-copy-icon .ys265-ic{
+  position: absolute;
+  inset: 0;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition: opacity 280ms ease, transform 280ms cubic-bezier(.2, .8, .2, 1);
+}
+.ys265-copy-btn .ys265-ic-check{
+  opacity: 0;
+  transform: scale(.62) rotate(-16deg);
+  stroke-width: 2.2;
+}
+.ys265-copy-btn .ys265-ic-check path{
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 280ms cubic-bezier(.2, .8, .2, 1);
+}
+.ys265-copy-btn.is-copied{
+  background: oklch(48% .11 158);
+  border-color: transparent;
+  color: oklch(100% 0 0);
+}
+.ys265-copy-btn.is-copied .ys265-ic-copy{ opacity: 0; transform: scale(.45) rotate(-32deg); }
+.ys265-copy-btn.is-copied .ys265-ic-check{ opacity: 1; transform: scale(1) rotate(0deg); }
+.ys265-copy-btn.is-copied .ys265-ic-check path{ stroke-dashoffset: 0; }
+.ys265-copy-btn.ys265-copy-instant,
+.ys265-copy-btn.ys265-copy-instant .ys265-copy-icon .ys265-ic,
+.ys265-copy-btn.ys265-copy-instant .ys265-ic-check path{ transition: none !important; }
+:root[data-skin="brutal"] .ys265-copy-btn.is-copied{ background: var(--gold); color: var(--ink); }
+
+/* 4) like-burst：收藏星标粒子层与弹跳（粒子绝对定位、不可点、aria-hidden） */
+.ys265-burst-layer{
+  position: fixed;
+  inset: 0;
+  z-index: 12050;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ys265-burst{ position: absolute; width: 0; height: 0; pointer-events: none; }
+.ys265-particle{ position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.ys265-particle-core{ display: block; position: absolute; left: 0; top: 0; border-radius: 50%; }
+
+/* 降级：减弱动效 / 关闭动效 */
+@media (prefers-reduced-motion: reduce){
+  #menuBtn .ys265-menu-line{ transition: none !important; }
+  .ys265-copy-btn,
+  .ys265-copy-btn .ys265-copy-icon .ys265-ic,
+  .ys265-copy-btn .ys265-ic-check path{ transition: none !important; }
+  .ys265-burst-layer{ display: none !important; }
+}
+:root[data-anim="off"] #menuBtn .ys265-menu-line{ transition: none !important; }
+:root[data-anim="off"] .ys265-copy-btn,
+:root[data-anim="off"] .ys265-copy-btn .ys265-copy-icon .ys265-ic,
+:root[data-anim="off"] .ys265-copy-btn .ys265-ic-check path{ transition: none !important; }
+:root[data-anim="off"] .ys265-burst-layer{ display: none !important; }
 </style>
 </body>
 </html>

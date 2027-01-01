@@ -178,6 +178,8 @@ def main():
                     }""")
                 order0 = page.evaluate("() => [...document.querySelectorAll('#list .row[data-id] .fname')].map(x=>x.textContent.trim())")
                 page.locator('#sorts .sort-btn[data-sort="name"]').click()
+                # FLIP 在下一帧才把 transition 从 none 切到 320ms，等一帧再断言，避免无意义的 rAF 竞态
+                page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
                 s = snap()
                 e80.ok(s['n'] >= 5, 'list has at least 5 rows')
                 e80.eq(s['key'], 'name', 'sort key switched to name')
