@@ -56227,11 +56227,12 @@ function bindThemeReveal(el){
       TR.api.toggleAt(g.x, g.y);
     };
     const trClickGuard = e => {
-      if (performance.now() > trGhost.suppressClickUntil || btn.contains(e.target)) return;
+      if (performance.now() > trGhost.suppressClickUntil || btn.contains(e.target) || !insideStage(e)) return;
       e.preventDefault(); e.stopPropagation();
     };
     doc.addEventListener('pointerdown', trPointerDown, true);
     doc.addEventListener('pointerup', trPointerUp, true);
+    doc.addEventListener('pointercancel', () => { trGhost.down = null; }, true);
     doc.addEventListener('click', trClickGuard, true);
   }
   if (!stage.dataset.theme) stage.dataset.theme = TR.theme || 'light';
@@ -56616,8 +56617,8 @@ function bindAdaptiveDropdown(root){
     if (win.ResizeObserver){
       AD.ro = new ResizeObserver(() => {
         if (!AD.els || !AD.els.root.isConnected) return;
-        const mm = adMeasure(AD.index); AD.left = mm.left; AD.width = mm.width;
-        el.panel.style.left = AD.left + 'px'; el.panel.style.width = AD.width + 'px';
+        const mm = adMeasure(AD.index); AD.left = mm.left; AD.width = mm.width; AD.top = mm.top;
+        el.panel.style.left = AD.left + 'px'; el.panel.style.width = AD.width + 'px'; el.panel.style.top = AD.top + 'px';
       });
       AD.ro.observe(root);
     }
@@ -56786,36 +56787,52 @@ function theme272State(){
   return { themeReveal: trState(), rippleDistortion: ripState(), navIndicator: niState(), adaptiveDropdown: adState(), scrollCurtainReveal: scrState() };
 }
 /* ── 6. animated-number ── */
-const AN = { instance:null, mounted:false };
-function anFormat(v, precision, thousands){
+const AN = { instance:null, el:null, mounted:false };
+function anFormat(v, precision, thousands, separator){
   let s = Number(v).toFixed(precision);
   if (thousands){
     const neg = s.charAt(0) === '-';
     if (neg) s = s.slice(1);
+    const sep = separator === undefined ? ',' : String(separator);
     const parts = s.split('.');
-    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, () => sep);
     s = parts.join('.');
     if (neg) s = '-' + s;
   }
   return s;
 }
+function anParse(text, precision, separator){
+  let raw = String(text || '');
+  const sep = separator === undefined ? ',' : String(separator);
+  if (sep){
+    if (sep === '.'){
+      if (precision > 0){
+        const i = raw.lastIndexOf('.');
+        raw = i >= 0 ? raw.slice(0, i).split('.').join('') + '.' + raw.slice(i + 1) : raw.split('.').join('');
+      } else raw = raw.split('.').join('');
+    } else raw = raw.split(sep).join('');
+  }
+  raw = raw.replace(/[,\s]/g, '');
+  return Number(raw);
+}
 function createAnimatedNumber(el, opts = {}){
-  const st = { el, duration: Number.isFinite(opts.duration) ? opts.duration : 420, p1x:0.2, p1y:0.8, p2x:0.2, p2y:1, precision: clamp(Number.isFinite(opts.precision) ? opts.precision : 0, 0, 2), thousands: opts.thousands !== false, separator: ',', value:0, from:0, progress:0, animating:false, settled:true, sets:0, frames:0, passThrough:0, reducedSkips:0, raf:0, runId:0, destroyed:false };
+  const st = { el, duration: Number.isFinite(opts.duration) ? opts.duration : 420, p1x:0.2, p1y:0.8, p2x:0.2, p2y:1, precision: clamp(Number.isFinite(opts.precision) ? opts.precision : 0, 0, 2), thousands: opts.thousands !== false, separator: typeof opts.separator === 'string' ? opts.separator : ',', value:0, from:0, progress:0, animating:false, settled:true, sets:0, frames:0, passThrough:0, reducedSkips:0, raf:0, runId:0, destroyed:false };
   const initVal = Number.isFinite(opts.initial) ? opts.initial : 128400;
   st.value = initVal; st.from = initVal;
-  el.textContent = anFormat(initVal, st.precision, st.thousands);
+  el.textContent = anFormat(initVal, st.precision, st.thousands, st.separator);
+  el.dataset.animating = '0';
   const parse = () => {
-    const raw = String(el.textContent || '').replace(/[,\s]/g, '');
-    const n = Number(raw);
+    const n = anParse(el.textContent, st.precision, st.separator);
     return Number.isFinite(n) ? n : 0;
   };
-  const write = v => { el.textContent = anFormat(v, st.precision, st.thousands); };
+  const write = v => { el.textContent = anFormat(v, st.precision, st.thousands, st.separator); };
   const stop = () => { if (st.raf){ caf(st.raf); st.raf = 0; } };
   const step = (ts, run, start, from, to) => {
     if (st.destroyed || run !== st.runId) return;
     if (reducedMotion()){
       stop(); st.reducedSkips++;
       write(to); st.value = to; st.progress = 1; st.animating = false; st.settled = true;
+      el.dataset.animating = '0';
       return;
     }
     st.frames++;
@@ -56827,6 +56844,7 @@ function createAnimatedNumber(el, opts = {}){
     st.animating = p < 1; st.settled = p >= 1;
     if (p >= 1){
       write(to); st.value = to; st.raf = 0;
+      el.dataset.animating = '0';
       return;
     }
     st.raf = raf(t => step(t, run, start, from, to));
@@ -56849,12 +56867,14 @@ function createAnimatedNumber(el, opts = {}){
       if (!Number.isFinite(num)){
         st.passThrough++;
         st.value = value; st.animating = false; st.settled = true; st.progress = 1;
+        el.dataset.animating = '0';
         el.textContent = String(value);
         return;
       }
       const cur = parse();
       if (cur === num){
         st.value = num; st.animating = false; st.settled = true; st.progress = 1;
+        el.dataset.animating = '0';
         write(num);
         return;
       }
@@ -56866,23 +56886,22 @@ function createAnimatedNumber(el, opts = {}){
       st.raf = raf(t => step(t, run, start, from, num));
     },
     configure(o = {}){
+      const cur = parse();
       if (o.precision !== undefined) st.precision = clamp(Number(o.precision) || 0, 0, 2);
       if (o.thousands !== undefined) st.thousands = !!o.thousands;
-      if (o.separator !== undefined) st.separator = o.separator;
-      const cur = parse();
-      const num = cur;
-      if (Number.isFinite(num) && !st.animating) write(num);
-      else if (st.animating) write(parse());
+      if (o.separator !== undefined) st.separator = String(o.separator);
+      if (Number.isFinite(cur)) write(cur);
     },
     destroy(){
       st.destroyed = true; st.runId++; stop();
       st.animating = false; st.settled = true;
       el.textContent = '';
+      el.dataset.animating = '';
       if (AN.instance === api) AN.instance = null;
     },
     getState(){
       const shown = String(el.textContent || '');
-      const parsed = Number(shown.replace(/[,\s]/g, ''));
+      const parsed = anParse(shown, st.precision, st.separator);
       return { display:shown, text:shown, target:st.value, displayed:Number.isFinite(parsed) ? parsed : shown, from:st.from, progress:st.progress, duration:st.duration, animating:st.animating, settled:st.settled, precision:st.precision, thousands:st.thousands, separator:st.separator, sets:st.sets, frames:st.frames, passThrough:st.passThrough, reducedSkips:st.reducedSkips, bezier:[st.p1x, st.p1y, st.p2x, st.p2y], reduced:reducedMotion(), mounted:AN.mounted };
     }
   };
@@ -56890,12 +56909,19 @@ function createAnimatedNumber(el, opts = {}){
 }
 function bindAnimatedNumber(host){
   const val = host.querySelector('#ys272AnValue'); if (!val) return;
-  if (!AN.instance) AN.instance = createAnimatedNumber(val, { duration:420, initial:128400, precision:0, thousands:true });
+  if (AN.instance && AN.el !== val){
+    safe(() => AN.instance.destroy());
+    AN.instance = null;
+  }
+  if (!AN.instance){
+    AN.instance = createAnimatedNumber(val, { duration:420, initial:128400, precision:0, thousands:true });
+    AN.el = val;
+  }
   AN.mounted = true;
   if (bindOnce(host, 'an')){
     const add = host.querySelector('#ys272AnAdd'), sub = host.querySelector('#ys272AnSub');
-    if (add) add.addEventListener('click', () => { const cur = AN.instance.getState(); const base = Number.isFinite(cur.target) ? cur.target : 0; AN.instance.setValue(base + 1234); });
-    if (sub) sub.addEventListener('click', () => { const cur = AN.instance.getState(); const base = Number.isFinite(cur.target) ? cur.target : 0; AN.instance.setValue(base - 3000); });
+    if (add) add.addEventListener('click', () => { if (!AN.instance) return; const cur = AN.instance.getState(); const base = Number.isFinite(cur.target) ? cur.target : 0; AN.instance.setValue(base + 1234); });
+    if (sub) sub.addEventListener('click', () => { if (!AN.instance) return; const cur = AN.instance.getState(); const base = Number.isFinite(cur.target) ? cur.target : 0; AN.instance.setValue(base - 3000); });
   }
 }
 function anState(){
@@ -57755,9 +57781,9 @@ function bindInputErrorShake(host){
     input.addEventListener('keydown', e => {
       if (e.key === 'Escape'){
         const active = IE.error || IE.animating || !!IE.anim;
+        if (!active) return;
         ieStopShake(); ieClearError(); IE.escapes++;
-        if (active || IE.error || IE.escapes){ e.stopPropagation(); }
-        if (active) e.preventDefault();
+        e.stopPropagation(); e.preventDefault();
       }
     });
   }
@@ -58034,6 +58060,7 @@ function cmSetPreview(i){
 }
 function cmConfirm(i){
   const el = CM.els; if (!el) return;
+  if (typeof i === 'number' && Number.isFinite(i)) CM.preview = clamp(i, 0, CM_DATA.length - 1);
   if (CM.preview !== CM.selected){ CM.selected = CM.preview; CM.confirms++; }
   cmPreviewPaint();
   cmCloseMenu(true);
@@ -58276,9 +58303,9 @@ function tlToggle(button){
 }
 function tlMove(fromList, toList, dir){
   const el = TL.els; if (!el) return;
-  if (dir > 0) TL.adds++; else TL.removes++;
   const picked = $$('.ys272-tl-item', fromList).filter(li => TL.sel.has(li.dataset.id));
   if (!picked.length) return;
+  if (dir > 0) TL.adds++; else TL.removes++;
   TL.moves++;
   const before = {};
   picked.forEach(li => { before[li.dataset.id] = li.getBoundingClientRect(); });

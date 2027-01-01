@@ -157,7 +157,8 @@ def main():
             e80.ok(not s2['animating'] and s2['theme'] != s0['theme'] and s2['stored'] == s2['theme'] and s2['domTheme'] == s2['theme'], 'reveal settles + persists: %s' % {k:s2[k] for k in ('theme','stored','domTheme','animating')})
             e80.ok(pg.evaluate("() => document.documentElement.dataset.theme || ''") == doc_before, 'html theme not mutated by theme-reveal')
             # double rapid click cancels old animation
-            pg.mouse.click(box['x'] + box['width'] * 0.7, box['y'] + box['height'] * 0.5); pg.wait_for_timeout(35)
+            pg.mouse.click(box['x'] + box['width'] * 0.7, box['y'] + box['height'] * 0.5)
+            pg.wait_for_function("() => __YS272.themeReveal.toggles === 2 && __YS272.themeReveal.commits === 2", timeout=900)
             pg.mouse.click(box['x'] + box['width'] * 0.2, box['y'] + box['height'] * 0.5); pg.wait_for_timeout(60)
             s3 = st(pg, 'themeReveal'); pg.wait_for_function("() => !__YS272.themeReveal.animating && __YS272.themeReveal.toggles === 3", timeout=2400); s4 = st(pg, 'themeReveal')
             e80.ok(s4['toggles'] == 3 and s4['commits'] == 3 and s4['cancels'] >= 1 and not s4['animating'] and s4['theme'] == s2['theme'], 'rapid toggle cancels prior & final consistent: %s' % {k:s4[k] for k in ('toggles','commits','cancels','theme','animating')})
@@ -299,6 +300,26 @@ def main():
             e80.ok(s6['display'] == '2,234' and s6['sets'] >= 1, 'number +1234 button: %s target=%s sets=%s' % (s6['display'], s6['target'], s6['sets']))
             pg.locator('#ys272AnSub').click(); pg.wait_for_function("() => !__YS272.animatedNumber.animating && __YS272.animatedNumber.target === -766", timeout=2500); s7 = st(pg, 'animatedNumber')
             e80.ok(s7['display'] == '-766', 'number -3000 button: %s' % s7['display'])
+            e80.ok(pg.evaluate("() => document.querySelector('#ys272AnValue').dataset.animating") == '0', 'number data-animating resets to 0 after settle')
+            # separator configure ('.') + equal-value parse + switch back
+            pg.evaluate("() => __YS272.animatedNumber.configure({separator: '.'})"); pg.evaluate("() => __YS272.animatedNumber.setValue(128400)"); pg.wait_for_function("() => !__YS272.animatedNumber.animating", timeout=2500); pg.wait_for_timeout(40); s8 = st(pg, 'animatedNumber')
+            e80.ok(s8['separator'] == '.' and s8['display'] == '128.400' and s8['displayed'] == 128400, 'number separator dot formats + state displayed: %s' % {k:s8[k] for k in ('display','displayed','separator','animating')})
+            e80.ok(pg.evaluate("() => document.querySelector('#ys272AnValue').dataset.animating") == '0', 'number data-animating resets after separator animate')
+            sets0 = st(pg, 'animatedNumber')['sets']
+            pg.evaluate("() => __YS272.animatedNumber.setValue(128400)"); pg.wait_for_timeout(80); s9 = st(pg, 'animatedNumber')
+            e80.ok(s9['display'] == '128.400' and s9['target'] == 128400 and not s9['animating'] and s9['progress'] == 1 and s9['sets'] == sets0 + 1, 'number equal setValue parses dot separator (no re-animate): %s' % {k:s9[k] for k in ('display','target','animating','progress','from')})
+            pg.evaluate("() => __YS272.animatedNumber.configure({separator: ','})"); pg.wait_for_timeout(40); s10 = st(pg, 'animatedNumber')
+            e80.ok(s10['separator'] == ',' and s10['display'] == '128,400' and s10['displayed'] == 128400, 'number separator switch back keeps magnitude: %s' % {k:s10[k] for k in ('display','displayed','separator')})
+            # configure while animating: keeps magnitude range, settles in new separator
+            pg.evaluate("() => __YS272.animatedNumber.setValue(500000)"); pg.wait_for_timeout(90); pg.evaluate("() => __YS272.animatedNumber.configure({separator: '.'})"); pg.wait_for_timeout(30); s11a = st(pg, 'animatedNumber')
+            e80.ok(s11a['animating'] and s11a['separator'] == '.' and '.' in s11a['display'] and 128400 <= s11a['displayed'] <= 500000, 'number configure mid-flight keeps current magnitude: %s' % {k:s11a[k] for k in ('display','displayed','separator','animating')})
+            pg.wait_for_function("() => !__YS272.animatedNumber.animating", timeout=3000); s11b = st(pg, 'animatedNumber')
+            e80.ok(s11b['display'] == '500.000' and s11b['displayed'] == 500000 and s11b['target'] == 500000, 'number mid-flight separator settles: %s' % {k:s11b[k] for k in ('display','displayed','target')})
+            pg.evaluate("() => __YS272.animatedNumber.configure({separator: ','})"); pg.wait_for_timeout(40); s11c = st(pg, 'animatedNumber')
+            e80.ok(s11c['display'] == '500,000' and s11c['displayed'] == 500000, 'number switch back keeps 500k: %s' % {k:s11c[k] for k in ('display','displayed')})
+            # destroy null-guard: destroyed instance cleared, button click does not throw
+            pg.evaluate("() => __YS272.animatedNumber.destroy()"); pg.wait_for_timeout(40); n_before = len(errors); pg.locator('#ys272AnAdd').click(); pg.wait_for_timeout(80); s12 = st(pg, 'animatedNumber')
+            e80.ok(len(errors) == n_before and s12['display'] == '' and not s12['mounted'], 'number destroyed button click no throw / state empty: errors=%s state=%s' % (errors[n_before:], {k:s12[k] for k in ('display','mounted')}))
         check('数字滚动 animated-number：420ms 手写贝塞尔 / 千分位 / 中途改目标 / 按钮与配置', t_number)
 
         def t_sortable():
@@ -469,6 +490,12 @@ def main():
             pg.locator('#ys272IeInput').focus(); pg.keyboard.press('Escape'); pg.wait_for_timeout(50); s4 = st(pg, 'inputErrorShake')
             drawer_open = pg.evaluate("() => document.querySelector('#content').classList.contains('with-drawer') && !!document.querySelector('#ys272HelpExtras')")
             e80.ok(s4['error'] is False and s4['escapes'] >= 1 and s4['value'] == 'bad' and not s4['animating'] and drawer_open, 'shake Escape stops/clears without closing drawer: %s drawer=%s' % ({k:s4[k] for k in ('error','escapes','animating','value')}, drawer_open))
+            esc0 = s4['escapes']; pg.keyboard.press('Escape'); pg.wait_for_timeout(360); s4b = st(pg, 'inputErrorShake')
+            drawer_closed = pg.evaluate("() => !document.querySelector('#content').classList.contains('with-drawer')")
+            e80.ok(drawer_closed and s4b['escapes'] == esc0, 'shake clean Escape bubbles & closes drawer without recount: %s drawer_closed=%s' % ({k:s4b[k] for k in ('error','escapes','animating')}, drawer_closed))
+            open_help(pg); pg.locator('#ys272IeInput').focus(); pg.keyboard.press('Escape'); pg.wait_for_timeout(360)
+            e80.ok(pg.evaluate("() => !document.querySelector('#content').classList.contains('with-drawer') && __YS272.inputErrorShake.escapes === %d" % esc0), 'shake untouched input Escape closes drawer immediately')
+            open_help(pg); pg.locator('#ys272IeCard').scroll_into_view_if_needed(); pg.wait_for_timeout(120)
             # configure amp/shakes and card padding contains ±20
             pg.evaluate("() => __YS272.inputErrorShake.configure({shakes: 6, amp: 20, duration: 360})"); pg.locator('#ys272IeBtn').click(); pg.wait_for_timeout(80); s5 = st(pg, 'inputErrorShake')
             e80.ok(s5['shakes'] == 6 and s5['amp'] == 20 and s5['duration'] == 360 and s5['framesMaxAbs'] >= 16 and s5['lastAmp'] == 20, 'shake configure 6 shakes amp20: %s' % {k:s5[k] for k in ('shakes','amp','duration','framesMaxAbs','lastAmp','animating')})
@@ -552,6 +579,10 @@ def main():
             pg.keyboard.press('Enter'); pg.wait_for_timeout(400); canc0 = st(pg, 'curtainMenu')['cancels']
             pg.evaluate("() => { document.querySelector('#ys272RdToggle').focus(); }"); pg.wait_for_timeout(380); s7 = st(pg, 'curtainMenu')
             e80.ok(not s7['open'] and s7['selected'] == 2 and s7['preview'] == 2 and s7['cancels'] > canc0, 'curtain menu focusout cancels: %s' % {k:s7[k] for k in ('open','selected','preview','cancels','escapes')})
+            # mouse path: open then click option 2 commits clicked preview
+            pg.locator('#ys272CmBtn').click(); pg.wait_for_timeout(420)
+            pg.locator('#ys272CmMenu .ys272-cm-opt').nth(1).click(); pg.wait_for_timeout(430); s8 = st(pg, 'curtainMenu')
+            e80.ok(not s8['open'] and s8['selected'] == 1 and s8['preview'] == 1 and s8['confirms'] == s7['confirms'] + 1 and s8['selectedLabel'] == '团队共享' and pg.evaluate("() => document.querySelector('#ys272CmBtnLabel').textContent.includes('团队共享')"), 'curtain menu mouse click option commits: %s' % {k:s8[k] for k in ('open','selected','preview','confirms','selectedLabel')})
         check('幕帘菜单 curtain-menu：clip-path 360ms / 60ms 错峰 / 上下预览不改值 / Enter 确认 Escape 取消', t_menu)
 
         def t_plan():
@@ -598,6 +629,8 @@ def main():
             pg.locator('#ys272TlRight .ys272-tl-item[data-id="m1"] .ys272-tl-select').click(); pg.wait_for_timeout(30); pg.locator('#ys272TlRemove').click(); pg.wait_for_timeout(60); s3 = st(pg, 'transferList')
             e80.ok(s3['right'] == ['m2'] and s3['left'] == ['m3','m4','m1'] and s3['removes'] == 1 and s3['moves'] == 2 and s3['animations'] == 3, 'transfer remove 1 leaves right 1: %s' % {k:s3[k] for k in ('left','right','removes','moves','animations','activeAnims')})
             e80.ok(pg.evaluate("() => document.querySelector('#ys272TlRight .ys272-tl-item[data-id=\"m2\"]').__e172m === 'keep-m2'"), 'transfer remaining node stable after return move')
+            pg.locator('#ys272TlAdd').click(); pg.wait_for_timeout(60); s3b = st(pg, 'transferList')
+            e80.ok(s3b['left'] == ['m3','m4','m1'] and s3b['right'] == ['m2'] and s3b['moves'] == 2 and s3b['adds'] == 1 and s3b['animations'] == 3, 'transfer empty-selection click does not inflate adds/moves: %s' % {k:s3b[k] for k in ('left','right','moves','adds','removes','animations')})
             pg.wait_for_timeout(450)
         check('穿梭列表 transfer-list：10px + 36px 中轴 / 勾选搬移 / 同 LI 节点 / 40ms 交错弧线', t_transfer)
 
@@ -622,6 +655,26 @@ def main():
             e80.ok(st(pg, 'avatarGroup')['overlap'] == 30, 'avatar overlap clamps to 30')
             pg.evaluate("() => __YS272.avatarGroup.configure({overlap: 12})"); pg.wait_for_timeout(40)
         check('头像分组 avatar-group：44px 头像 -12px 重叠 / 上移 5px 层级 / 键盘环绕 / 简介联动', t_avatar)
+
+        def t_reopen():
+            close_all(pg); pg.wait_for_timeout(120); open_storage(pg)
+            pg.locator('#ys272AnCard').scroll_into_view_if_needed(); pg.wait_for_timeout(100)
+            pg.locator('#ys272AnAdd').click(); pg.wait_for_function("() => !__YS272.animatedNumber.animating && __YS272.animatedNumber.target === 129634", timeout=2500)
+            e80.ok(st(pg, 'animatedNumber')['display'] == '129,634' and pg.locator('#ys272AnValue').text_content() == '129,634', 'reopen precondition: first storage panel +1234 works')
+            close_storage(pg); open_storage(pg)
+            pg.locator('#ys272AnCard').scroll_into_view_if_needed(); pg.wait_for_timeout(100)
+            s0 = st(pg, 'animatedNumber'); g0 = pg.evaluate("() => ({ text:document.querySelector('#ys272AnValue').textContent, anim:document.querySelector('#ys272AnValue').dataset.animating, vals:document.querySelectorAll('#ys272AnValue').length } )")
+            e80.ok(s0['display'] == '128,400' and s0['target'] == 128400 and g0['text'] == '128,400' and g0['anim'] == '0' and g0['vals'] == 1 and pg.evaluate("() => __YS272.mounted.number"), 'reopen storage rebinds AN instance to new DOM: %s / %s' % ({k:s0[k] for k in ('display','target')}, g0))
+            pg.locator('#ys272AnAdd').click(); pg.wait_for_function("() => !__YS272.animatedNumber.animating && __YS272.animatedNumber.target === 129634", timeout=2500)
+            e80.ok(st(pg, 'animatedNumber')['display'] == '129,634' and pg.locator('#ys272AnValue').text_content() == '129,634', 'reopen storage AN button updates visible new DOM')
+            # other storage widgets survive DOM rebuild
+            so0 = st(pg, 'sortableTable'); pg.locator('#ys272SoBtn').scroll_into_view_if_needed(); pg.locator('#ys272SoBtn').click(); pg.wait_for_timeout(420); so = st(pg, 'sortableTable')
+            e80.ok(so0['dir'] == 'desc' and so['dir'] == 'asc' and so['sorts'] == so0['sorts'] + 1 and so['order'] == ['other','videos','photos','docs'], 'reopen storage sortable works: %s' % {k:so[k] for k in ('dir','sorts','order')})
+            pg.locator('#ys272UpCard').scroll_into_view_if_needed(); pg.locator('#ys272UpCard .ys272-up-dev').nth(1).click(); pg.wait_for_timeout(480); uh = st(pg, 'uptimeHistory'); upbg = pg.evaluate("() => { const b=document.querySelector('#ys272UpCard .ys272-up-bar.is-alert'); return b ? getComputedStyle(b).backgroundColor : ''; }")
+            e80.ok(uh['device'] == 1 and uh['switches'] >= 1 and '76%' in pg.locator('#ys272UpNote').text_content() and upbg == 'rgb(217, 119, 79)', 'reopen storage uptime switch + alert color: %s bg=%s' % ({k:uh[k] for k in ('device','selectedPct','switches','alertCount')}, upbg))
+            pg.locator('#ys272MpCard').scroll_into_view_if_needed(); pg.locator('#ys272MpNext').click(); pg.wait_for_timeout(300); mp = st(pg, 'monthPicker')
+            e80.ok(mp['month'] == 3 and '3' in pg.locator('#ys272MpTitle').text_content() and mp['navs'] >= 1, 'reopen storage month picker works: %s' % {k:mp[k] for k in ('year','month','navs')})
+        check('面板重开单例重绑：存储关闭再开后 AN 实例指向新 DOM / 排序 / 在线率 / 月历仍生效', t_reopen)
 
         # ================= REDUCED MOTION =================
         def t_reduced():
@@ -700,7 +753,7 @@ def main():
             g2 = mp.evaluate("() => { const e=document.querySelector('#ys272StorageExt'); const rect=e.getBoundingClientRect(); const bad=[...e.querySelectorAll('.ys272-t-card, .ys272-h-card')].filter(c=>c.scrollWidth > c.clientWidth + 1).map(c=>c.id||c.className); return {vw:innerWidth, w:rect.width, right:rect.right, sw:e.scrollWidth, cw:e.clientWidth, bad, scs:document.querySelector('#ys272ScsScroll').getBoundingClientRect().width, sgd:document.querySelector('#ys272SgdPanel').getBoundingClientRect().width, mpW:document.querySelector('#ys272MpCard .ys272-mp-wrap').getBoundingClientRect().width, docSW:document.documentElement.scrollWidth}; }")
             e80.ok(g2['sw'] <= g2['cw'] + 1 and g2['right'] <= g2['vw'] + 1 and g2['docSW'] <= g2['vw'] + 2 and not g2['bad'] and g2['sgd'] <= g2['w'], 'mobile storage no horizontal overflow: %s' % g2)
             mp.locator('#ys272AnCard').scroll_into_view_if_needed(); mp.wait_for_timeout(160)
-            mp.locator('#ys272AnAdd').click(); mp.wait_for_timeout(480)
+            mp.locator('#ys272AnAdd').click(); mp.wait_for_function("() => !__YS272.animatedNumber.animating && __YS272.animatedNumber.target === 129634", timeout=2500)
             e80.ok(st(mp, 'animatedNumber')['display'] == '129,634', 'mobile number button works: %s' % st(mp, 'animatedNumber')['display'])
             mp.evaluate("() => { const p=document.querySelector('#ys272ScsScroll'); p.scrollTop=350; p.dispatchEvent(new Event('scroll')); }"); mp.wait_for_timeout(80)
             e80.ok(abs(st(mp, 'scrollCardStack')['p'] - 0.5) < 0.03, 'mobile card stack scroll works')
