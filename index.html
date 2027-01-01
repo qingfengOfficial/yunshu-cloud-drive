@@ -40468,6 +40468,1572 @@ function applyPreviewOnly(kind, value){
 
     window.__YS265 = api;
   })();
+
+/* ============================================================
+   E166 · FeelCurve 官方规格动效批次（20 项）
+   由 MainAgent 直连 FeelCurve MCP 取规格后落地；不改既有 E161–E165 API。
+   ============================================================ */
+(() => {
+  'use strict';
+
+  const docEl = document.documentElement;
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches:false };
+  const fineMQ = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : { matches:false };
+  const motionOn = () => !reduceMQ.matches && docEl.dataset.anim !== 'off';
+  const fineOn = () => !!fineMQ.matches;
+
+  const api = {
+    batch: 'E166',
+    effects: [
+      'magnetic-button','spotlight-card','moving-border-button','dock-magnification','expanding-search',
+      'gradient-text-sweep','text-sticker-highlight','draw-checkbox','spring-checkbox','staggered-text',
+      'scroll-velocity-skew','view-flip','hover-zoom','cursor-trail','text-scramble','file-dropzone',
+      'folding-breadcrumb','modal-entrance','confetti-burst','toast-exit'
+    ],
+    motionOn
+  };
+
+  /* ── 1) magnetic-button · 上传按钮 ───────────────────────────── */
+  (function initMagnetic(){
+    const btn = $('#uploadBtn');
+    if (!btn) return;
+    if (!motionOn() || !fineOn()){
+      btn.dataset.ys266Mag = 'static';
+      api.magnetic = { active: () => false };
+      return;
+    }
+    btn.classList.add('ys266-mag');
+    const glow = document.createElement('span');
+    glow.className = 'ys266-mag-glow';
+    glow.setAttribute('aria-hidden', 'true');
+    btn.appendChild(glow);
+    const label = $('.label', btn);
+    const R = 140, MAX = 16, K1 = 260, C1 = 20, K2 = 360, C2 = 24;
+    const st = {
+      tx:0, ty:0, x:0, y:0, vx:0, vy:0,
+      s:1, vs:0, hover:false, press:false,
+      pointerActive:false, gx:0, gy:0, gOpacity:0,
+      raf:0, last:0
+    };
+    function targetScale(){ return st.press ? 0.98 : (st.hover ? 1.03 : 1); }
+    function apply(){
+      btn.style.transform = `translate3d(${st.x.toFixed(2)}px,${st.y.toFixed(2)}px,0) scale(${st.s.toFixed(4)})`;
+      if (label) label.style.transform = `translate3d(${(st.x * 0.35).toFixed(2)}px,${(st.y * 0.35).toFixed(2)}px,0)`;
+      glow.style.transform = `translate(-50%,-50%) translate3d(${st.gx.toFixed(1)}px,${st.gy.toFixed(1)}px,0)`;
+      glow.style.opacity = st.gOpacity.toFixed(3);
+    }
+    function clearMotion(){
+      st.x = st.y = st.vx = st.vy = 0;
+      st.s = 1; st.vs = 0;
+      btn.style.transform = '';
+      if (label) label.style.transform = '';
+      glow.style.transform = 'translate(-50%,-50%) translate3d(0,0,0)';
+      glow.style.opacity = '0';
+    }
+    function tick(now){
+      st.raf = 0;
+      if (!st.last) st.last = now;
+      const dt = Math.min((now - st.last) / 1000, 1 / 30);
+      st.last = now;
+      st.vx += (-K1 * (st.x - st.tx) - C1 * st.vx) * dt;
+      st.x += st.vx * dt;
+      st.vy += (-K1 * (st.y - st.ty) - C1 * st.vy) * dt;
+      st.y += st.vy * dt;
+      const ts = targetScale();
+      st.vs += (-K2 * (st.s - ts) - C2 * st.vs) * dt;
+      st.s += st.vs * dt;
+      st.s = clamp(st.s, 0.94, 1.06);
+      apply();
+      const settled = Math.abs(st.x - st.tx) < 0.05 && Math.abs(st.vx) < 0.4 &&
+        Math.abs(st.y - st.ty) < 0.05 && Math.abs(st.vy) < 0.4 &&
+        Math.abs(st.s - ts) < 0.001 && Math.abs(st.vs) < 0.02;
+      if (settled){
+        st.x = st.tx; st.y = st.ty; st.s = ts; st.vx = st.vy = st.vs = 0;
+        st.last = 0;
+        if (!st.pointerActive && !st.hover && !st.press && Math.hypot(st.tx, st.ty) < 0.01 && Math.abs(ts - 1) < 0.001){
+          clearMotion();
+        } else {
+          apply();
+        }
+        return;
+      }
+      st.raf = requestAnimationFrame(tick);
+    }
+    function start(){ if (!st.raf) st.raf = requestAnimationFrame(tick); }
+    function onMove(e){
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!motionOn()){ st.tx = st.ty = 0; st.pointerActive = false; st.gOpacity = 0; start(); return; }
+      const r = btn.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const dx = e.clientX - cx, dy = e.clientY - cy;
+      const d = Math.hypot(dx, dy);
+      let tx = 0, ty = 0;
+      if (d < R && d > 0.001){
+        const t = Math.min(d / R, 1);
+        const weight = 2.117 * (1 - Math.pow(t, 3));
+        tx = (dx / R) * weight * MAX;
+        ty = (dy / R) * weight * MAX;
+        const m = Math.hypot(tx, ty);
+        if (m > MAX){ const k = MAX / m; tx *= k; ty *= k; }
+        st.pointerActive = true;
+        st.gx = clamp(dx * 0.35, -110, 110);
+        st.gy = clamp(dy * 0.35, -110, 110);
+        st.gOpacity = 0.35 + 0.65 * (1 - t);
+      } else {
+        st.pointerActive = false;
+        st.gOpacity = 0;
+      }
+      st.tx = tx; st.ty = ty;
+      start();
+    }
+    btn.addEventListener('pointerenter', e => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      st.hover = true; start();
+    });
+    btn.addEventListener('pointerleave', e => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      st.hover = false; st.press = false; start();
+    });
+    btn.addEventListener('pointerdown', e => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      st.press = true; start();
+    });
+    window.addEventListener('pointermove', onMove, { passive:true });
+    window.addEventListener('pointerup', e => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (st.press){ st.press = false; start(); }
+    }, { passive:true });
+    window.addEventListener('blur', () => {
+      st.pointerActive = false; st.hover = false; st.press = false;
+      st.tx = st.ty = 0; st.gOpacity = 0; start();
+    });
+    document.addEventListener('pointerleave', () => {
+      st.pointerActive = false; st.hover = false; st.press = false;
+      st.tx = st.ty = 0; st.gOpacity = 0; start();
+    });
+    api.magnetic = {
+      active: () => !!st.raf || Math.abs(st.x) > 0.05 || Math.abs(st.y) > 0.05 || Math.abs(st.s - 1) > 0.001,
+      state: () => ({ x:st.x, y:st.y, s:st.s, tx:st.tx, ty:st.ty, glow:st.gOpacity })
+    };
+  })();
+
+  /* ── 2) spotlight-card · 详情抽屉预览 ─────────────────────────── */
+  (function initSpotlight(){
+    const card = $('#drawerPreview');
+    if (!card) return;
+    card.setAttribute('data-ys266-spot', motionOn() ? '1' : 'static');
+    if (!motionOn()){
+      api.spotlight = { active: () => false };
+      return;
+    }
+    if (!fineOn()){
+      // 触屏保留居中静态光斑，不倾斜
+      card.setAttribute('data-ys266-spot', 'static');
+      api.spotlight = { active: () => false };
+      return;
+    }
+    const st = { rx:0, ry:0, sc:1, vrx:0, vry:0, vsc:0, trx:0, try_:0, tsc:1, raf:0, last:0, leaveTimer:0 };
+    function apply(){
+      card.style.setProperty('--ys266-rx', st.rx.toFixed(3) + 'deg');
+      card.style.setProperty('--ys266-ry', st.ry.toFixed(3) + 'deg');
+      card.style.setProperty('--ys266-sc', st.sc.toFixed(4));
+    }
+    function clearVars(){
+      card.style.removeProperty('--ys266-rx');
+      card.style.removeProperty('--ys266-ry');
+      card.style.removeProperty('--ys266-sc');
+      st.rx = st.ry = st.vrx = st.vry = 0;
+      st.sc = 1; st.vsc = 0; st.last = 0;
+    }
+    function tick(now){
+      st.raf = 0;
+      if (!st.last) st.last = now;
+      const dt = Math.min((now - st.last) / 1000, 1 / 30);
+      st.last = now;
+      const K = 200, C = 24;
+      st.vrx += (-K * (st.rx - st.trx) - C * st.vrx) * dt; st.rx += st.vrx * dt;
+      st.vry += (-K * (st.ry - st.try_) - C * st.vry) * dt; st.ry += st.vry * dt;
+      st.vsc += (-K * (st.sc - st.tsc) - C * st.vsc) * dt; st.sc += st.vsc * dt;
+      st.sc = clamp(st.sc, 0.97, 1.04);
+      const settled = Math.abs(st.rx - st.trx) < 0.03 && Math.abs(st.vrx) < 0.3 &&
+        Math.abs(st.ry - st.try_) < 0.03 && Math.abs(st.vry) < 0.3 &&
+        Math.abs(st.sc - st.tsc) < 0.0005 && Math.abs(st.vsc) < 0.02;
+      if (settled){
+        st.rx = st.trx; st.ry = st.try_; st.sc = st.tsc; st.vrx = st.vry = st.vsc = 0; st.last = 0;
+        if (st.trx === 0 && st.try_ === 0 && st.tsc === 1){
+          card.removeAttribute('data-ys266-active');
+          card.style.removeProperty('--ys266-rx'); card.style.removeProperty('--ys266-ry'); card.style.removeProperty('--ys266-sc');
+          card.style.removeProperty('--ys266-so');
+        } else {
+          card.setAttribute('data-ys266-active', '1');
+          apply();
+        }
+        return;
+      }
+      apply();
+      st.raf = requestAnimationFrame(tick);
+    }
+    function start(){ if (!st.raf) st.raf = requestAnimationFrame(tick); }
+    function setPoint(e){
+      const r = card.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      const px = clamp((e.clientX - r.left) / r.width, 0, 1);
+      const py = clamp((e.clientY - r.top) / r.height, 0, 1);
+      card.style.setProperty('--ys266-mx', (px * 100).toFixed(2) + '%');
+      card.style.setProperty('--ys266-my', (py * 100).toFixed(2) + '%');
+      return { px, py };
+    }
+    card.addEventListener('pointermove', e => {
+      if (!motionOn()) return;
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!card.offsetParent) return;
+      const pt = setPoint(e); if (!pt) return;
+      st.try_ = (pt.px - 0.5) * 2 * 6;
+      st.trx = (0.5 - pt.py) * 2 * 6;
+      st.tsc = 1.02;
+      card.setAttribute('data-ys266-active', '1');
+      start();
+    });
+    function leave(){
+      st.trx = 0; st.try_ = 0; st.tsc = 1;
+      start();
+    }
+    card.addEventListener('pointerleave', leave);
+    card.addEventListener('pointercancel', leave);
+    card.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch'){
+        const pt = setPoint(e); if (pt){ card.style.setProperty('--ys266-so', '0.85'); card.setAttribute('data-ys266-touch', '1'); }
+      }
+    }, { passive:true });
+    card.addEventListener('pointerup', e => {
+      if (e.pointerType === 'touch'){
+        card.removeAttribute('data-ys266-touch');
+        card.style.removeProperty('--ys266-so');
+      }
+    }, { passive:true });
+    api.spotlight = {
+      active: () => !!st.raf,
+      state: () => ({ rx:st.rx, ry:st.ry, sc:st.sc })
+    };
+  })();
+
+  /* ── 3) moving-border-button · 新建文件夹 ─────────────────────── */
+  (function initMovingBorder(){
+    const btn = $('#newFolderBtn');
+    if (!btn) return;
+    btn.classList.add('ys266-mb');
+    // 动画与降级由 CSS @property + 媒体查询控制；此处只确保无脚本依赖的降级语义存在。
+    api.movingBorder = { active: () => motionOn() && btn.matches(':hover, :focus-visible, :active') };
+  })();
+
+  /* ── 4) dock-magnification · 顶栏图标 Dock ───────────────────── */
+  (function initDock(){
+    const bar = $('.topbar');
+    if (!bar) return;
+    const MAG = 1.36, RADIUS = 140, K = 300, C = 24;
+    if (!motionOn() || !fineOn()){
+      api.dock = { active: () => false };
+      return;
+    }
+    let cache = null;
+    let springs = new Map();
+    let pointerX = null;
+    let raf = 0, last = 0;
+    let ro = null;
+    function icons(){
+      const all = $$('.topbar > .icon-btn:not(.menu-btn)', bar)
+        .filter(el => el.getClientRects().length)
+        .map(el => ({ el, r:el.getBoundingClientRect() }))
+        .sort((a, b) => (Math.abs(a.r.top - b.r.top) > 12 ? a.r.top - b.r.top : a.r.left - b.r.left));
+      if (!all.length) return [];
+      const clusters = [];
+      let cur = [];
+      for (const it of all){
+        const prev = cur[cur.length - 1];
+        if (prev){
+          const gapX = it.r.left - prev.r.right;
+          const sameRow = Math.abs((it.r.top + it.r.height / 2) - (prev.r.top + prev.r.height / 2)) <= 12;
+          if (!sameRow || gapX > 28){ clusters.push(cur); cur = []; }
+        }
+        cur.push(it);
+      }
+      if (cur.length) clusters.push(cur);
+      clusters.sort((a, b) => b.length - a.length);
+      const pick = clusters[0] || [];
+      return pick.map(x => x.el);
+    }
+    function clearDock(){
+      springs.forEach((sp, el) => {
+        if (el && el.style){ el.style.transform = ''; el.classList.remove('ys266-dock-hot', 'ys266-dock-item'); }
+      });
+      springs.clear(); cache = null; pointerX = null;
+      if (raf){ cancelAnimationFrame(raf); raf = 0; } last = 0;
+    }
+    function measure(){
+      springs.forEach((sp, el) => { el.style.transform = ''; el.classList.remove('ys266-dock-hot', 'ys266-dock-item'); });
+      const list = icons();
+      cache = list.map(el => {
+        const r = el.getBoundingClientRect();
+        el.classList.add('ys266-dock-item');
+        springs.set(el, { x:0, vx:0, sc:1, vsc:0, tx:0, ts:1 });
+        return { el, cx:r.left + r.width / 2, w:r.width, left:r.left, right:r.right };
+      });
+    }
+    function applyTargets(){
+      if (!cache || !cache.length) return;
+      const n = cache.length;
+      const rawMags = cache.map(it => {
+        const d = Math.abs(pointerX - it.cx);
+        const t = Math.min(1, d / RADIUS);
+        return 1 + (MAG - 1) * (1 + Math.cos(Math.PI * t)) / 2;
+      });
+      // 以指针最近图标为锚点：被悬停图标中心保持不动（气泡/指针不漂移），两侧图标依弹簧让位
+      let anchor = 0, bestD = Infinity;
+      for (let i = 0; i < n; i++){
+        const d = Math.abs(pointerX - cache[i].cx);
+        if (d < bestD){ bestD = d; anchor = i; }
+      }
+      // 固定让位边界取原布局簇外扩 4px，不读取会随磁吸/其它动效变化的兄弟实时矩形
+      const leftLimit = cache[0].left - 4;
+      const rightLimit = cache[n - 1].right + 4;
+      const anchorCx = cache[anchor].cx;
+      const leftAvail = anchorCx - leftLimit;
+      const rightAvail = rightLimit - anchorCx;
+      const baseLeft = cache.slice(0, anchor + 1).reduce((a, it) => a + it.w, 0) - cache[anchor].w / 2;
+      const baseRight = cache.slice(anchor).reduce((a, it) => a + it.w, 0) - cache[anchor].w / 2;
+      const fullLeft = cache.slice(0, anchor + 1).reduce((a, it, i) => a + it.w * rawMags[i], 0) - (cache[anchor].w * rawMags[anchor]) / 2;
+      const fullRight = cache.slice(anchor).reduce((a, it, i) => a + it.w * rawMags[anchor + i], 0) - (cache[anchor].w * rawMags[anchor]) / 2;
+      const dL = Math.max(0, fullLeft - baseLeft), dR = Math.max(0, fullRight - baseRight);
+      let k = 1;
+      if (dL > 0) k = Math.min(k, Math.max(0, (leftAvail - baseLeft) / dL));
+      if (dR > 0) k = Math.min(k, Math.max(0, (rightAvail - baseRight) / dR));
+      const mags = rawMags.map(m => 1 + (m - 1) * k);
+      const widths = cache.map((it, i) => it.w * mags[i]);
+      const leftUsed = widths.slice(0, anchor + 1).reduce((a, w) => a + w, 0) - widths[anchor] / 2;
+      const rightUsed = widths.slice(anchor).reduce((a, w) => a + w, 0) - widths[anchor] / 2;
+      const spanBase = (cache[n - 1].right - cache[0].left) - cache.reduce((a, it) => a + it.w, 0);
+      const baseGap = n > 1 ? spanBase / (n - 1) : 0;
+      const gapL = anchor > 0 ? Math.min(baseGap, Math.max(0, (leftAvail - leftUsed) / anchor)) : 0;
+      const gapR = anchor < n - 1 ? Math.min(baseGap, Math.max(0, (rightAvail - rightUsed) / (n - 1 - anchor))) : 0;
+      const centers = new Array(n);
+      centers[anchor] = anchorCx;
+      for (let i = anchor - 1; i >= 0; i--) centers[i] = centers[i + 1] - widths[i + 1] / 2 - gapL - widths[i] / 2;
+      for (let i = anchor + 1; i < n; i++) centers[i] = centers[i - 1] + widths[i - 1] / 2 + gapR + widths[i] / 2;
+      cache.forEach((it, i) => {
+        const sp = springs.get(it.el);
+        if (sp){ sp.tx = centers[i] - it.cx; sp.ts = mags[i]; }
+      });
+    }
+    const tipEl = document.getElementById('ys263Tip');
+    let tipLastDx = 0;
+    function syncTip(){
+      if (!tipEl) return;
+      const active = window.__YS263 && window.__YS263.tooltip ? window.__YS263.tooltip.active() : null;
+      const on = tipEl.classList.contains('is-on');
+      if (!active || !on || !cache){ if (tipLastDx){ tipEl.style.translate = ''; tipLastDx = 0; } return; }
+      const b = document.getElementById(active);
+      if (!b || !cache.some(it => it.el === b)){ if (tipLastDx){ tipEl.style.translate = ''; tipLastDx = 0; } return; }
+      const tr = tipEl.getBoundingClientRect(), br = b.getBoundingClientRect();
+      const baseC = tr.left + tr.width / 2 - tipLastDx;
+      const dx = clamp((br.left + br.width / 2) - baseC, -80, 80);
+      if (Math.abs(dx - tipLastDx) > 0.01){
+        tipEl.style.translate = dx.toFixed(2) + 'px 0';
+        tipLastDx = dx;
+      }
+    }
+    if (tipEl){
+      try{
+        new MutationObserver(() => {
+          if (!tipEl.classList.contains('is-on') && tipLastDx){ tipEl.style.translate = ''; tipLastDx = 0; }
+        }).observe(tipEl, { attributes: true, attributeFilter: ['class'] });
+      }catch(_){}
+    }
+
+    function tick(now){
+      raf = 0;
+      if (!cache || !cache.length) return;
+      if (!last) last = now;
+      const dt = Math.min((now - last) / 1000, 1 / 30);
+      last = now;
+      let settledAll = true;
+      for (const it of cache){
+        const sp = springs.get(it.el);
+        if (!sp) continue;
+        sp.vx += (-K * (sp.x - sp.tx) - C * sp.vx) * dt; sp.x += sp.vx * dt;
+        sp.vsc += (-K * (sp.sc - sp.ts) - C * sp.vsc) * dt; sp.sc += sp.vsc * dt;
+        if (Math.abs(sp.x - sp.tx) > 0.05 || Math.abs(sp.vx) > 0.4 ||
+            Math.abs(sp.sc - sp.ts) > 0.0008 || Math.abs(sp.vsc) > 0.02) settledAll = false;
+        it.el.style.transform = `translate3d(${sp.x.toFixed(2)}px,0,0) scale(${sp.sc.toFixed(4)})`;
+        it.el.classList.toggle('ys266-dock-hot', sp.sc > 1.02);
+      }
+      syncTip();
+      if (settledAll){
+        if (pointerX == null){
+          const list = cache.map(it => it.el);
+          list.forEach(el => { el.style.transform = ''; el.classList.remove('ys266-dock-hot', 'ys266-dock-item'); });
+          springs.clear(); cache = null; last = 0;
+          syncTip();
+          return;
+        }
+        // 指针停在顶栏内时保留当前结果，等下一次 pointermove 再启动弹簧
+        last = 0;
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    function start(){ if (!raf && cache) raf = requestAnimationFrame(tick); }
+    function onMove(e){
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!motionOn()) return;
+      if (!cache) measure();
+      if (!cache || !cache.length) return;
+      pointerX = e.clientX;
+      applyTargets();
+      start();
+    }
+    bar.addEventListener('pointermove', onMove, { passive:true });
+    bar.addEventListener('pointerleave', e => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!cache) return;
+      pointerX = null;
+      cache.forEach(it => { const sp = springs.get(it.el); if (sp){ sp.tx = 0; sp.ts = 1; } });
+      start();
+    });
+    function resetDock(){
+      if (cache) clearDock();
+    }
+    window.addEventListener('resize', resetDock);
+    if ('ResizeObserver' in window){
+      ro = new ResizeObserver(() => {
+        if (!raf && pointerX == null && cache){ clearDock(); }
+      });
+      ro.observe(bar);
+    }
+    // 顶栏按钮增删/语言切换等导致结构变化时，下一次 pointermove 重新测量
+    const mo = new MutationObserver(() => { if (cache && pointerX == null) clearDock(); });
+    mo.observe(bar, { childList:true, subtree:true, attributes:true, attributeFilter:['aria-label'] });
+    api.dock = {
+      active: () => !!raf || !!cache,
+      count: () => (cache ? cache.length : 0)
+    };
+  })();
+
+  /* ── 5) expanding-search · 顶栏搜索框 ─────────────────────────── */
+  (function initSearch(){
+    const box = $('.topbar .search');
+    const input = $('#search');
+    if (!box || !input) return;
+    if (!motionOn()){
+      api.search = { expanded: () => false, width: () => Math.round(box.getBoundingClientRect().width) };
+      return;
+    }
+    const mq = window.matchMedia ? window.matchMedia('(min-width: 980px)') : { matches:true };
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'ys266-search-clear';
+    clearBtn.setAttribute('aria-label', '清空搜索');
+    clearBtn.innerHTML = '&times;';
+    box.appendChild(clearBtn);
+    let syncing = false;
+    function sync(){
+      if (syncing) return;
+      syncing = true;
+      const desktop = !!mq.matches;
+      const has = !!input.value.trim();
+      if (desktop){
+        box.classList.add('ys266-search-ready');
+        box.classList.toggle('ys266-has-value', has);
+        const focused = document.activeElement === input;
+        box.classList.toggle('ys266-expanded', focused || has);
+      } else {
+        box.classList.remove('ys266-search-ready', 'ys266-expanded');
+        box.classList.toggle('ys266-has-value', has && desktop);
+      }
+      syncing = false;
+    }
+    function ready(){
+      const first = !box.classList.contains('ys266-search-ready');
+      if (first){
+        box.style.transition = 'none';
+        box.classList.add('ys266-search-ready');
+        sync();
+        requestAnimationFrame(() => { box.style.transition = ''; });
+      } else sync();
+    }
+    requestAnimationFrame(ready);
+    if (mq.addEventListener) mq.addEventListener('change', sync); else if (mq.addListener) mq.addListener(sync);
+    input.addEventListener('focus', sync);
+    input.addEventListener('blur', () => setTimeout(sync, 0));
+    input.addEventListener('input', sync);
+    clearBtn.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (input.value){
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles:true }));
+      }
+      box.classList.remove('ys266-expanded', 'ys266-has-value');
+      input.blur();
+      setTimeout(sync, 0);
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || e.target !== input) return;
+      // 有灯箱/弹窗等前景浮层时让 Esc 优先关闭浮层，避免吞掉 Esc
+      if (document.getElementById('e15Lb') || document.querySelector('.e62-modal-scrim:not([hidden])')) return;
+      const lb = document.getElementById('lightbox');
+      if (lb && !lb.hidden) return;
+      if (!(input.value || box.classList.contains('ys266-expanded'))) return;
+      if (input.value){
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles:true }));
+      }
+      box.classList.remove('ys266-expanded', 'ys266-has-value');
+      input.blur();
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setTimeout(sync, 0);
+    }, true);
+    const searchIcon = $('svg', box);
+    if (searchIcon){
+      searchIcon.addEventListener('click', () => { if (mq.matches) input.focus(); });
+    }
+    document.addEventListener('click', () => { if (!syncing) setTimeout(sync, 0); });
+    api.search = {
+      expanded: () => box.classList.contains('ys266-expanded'),
+      width: () => Math.round(box.getBoundingClientRect().width)
+    };
+  })();
+
+  /* ── 6) gradient-text-sweep · 品牌字扫光 ──────────────────────── */
+  (function initGradientSweep(){
+    const el = $('.brand-name b');
+    if (!el) return;
+    el.classList.add('ys266-grad');
+    if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
+    if (!motionOn()){
+      api.gradientSweep = { active: () => false };
+      return;
+    }
+    let anim = null;
+    function cancel(){ const a = anim; anim = null; if (a){ try{ a.cancel(); }catch(_){} } }
+    function play(){
+      if (!motionOn()) return;
+      cancel();
+      if (!el.animate) return;
+      try {
+        const a = el.animate(
+          [{ backgroundPosition: '100% 0' }, { backgroundPosition: '0% 0' }],
+          { duration: 1100, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        anim = a;
+        a.onfinish = () => { if (anim === a) anim = null; };
+        a.oncancel = () => { if (anim === a) anim = null; };
+      } catch(_){ anim = null; }
+    }
+    el.addEventListener('pointerenter', play);
+    el.addEventListener('pointerleave', cancel);
+    el.addEventListener('focus', play);
+    el.addEventListener('blur', cancel);
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter'){ e.preventDefault(); play(); }
+      else if (e.key === 'Escape'){ e.preventDefault(); cancel(); }
+    });
+    api.gradientSweep = { active: () => !!anim, play, cancel };
+  })();
+
+  /* ── 7/10) text-sticker-highlight + staggered-text ───────────── */
+  function tokenizeStagger(text){
+    let graphemes;
+    try { graphemes = [...new Intl.Segmenter(undefined, { granularity:'grapheme' }).segment(text)].map(x => x.segment); }
+    catch(_){ graphemes = Array.from(text); }
+    const out = [];
+    let buf = '';
+    const cjk = /^[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]$/;
+    const space = /^\s+$/;
+    const punct = /^[，。！？、；：,.!?;:()（）\[\]【】《》〈〉「」『』…—\-_/\\·•"'“”‘’]$/;
+    const flush = () => { if (buf){ out.push({ text:buf, space:false }); buf = ''; } };
+    for (const g of graphemes){
+      if (space.test(g)){ flush(); out.push({ text:g, space:true }); continue; }
+      if (cjk.test(g)){ flush(); out.push({ text:g, space:false }); continue; }
+      if (punct.test(g)){
+        if (buf) buf += g;
+        else if (out.length && !out[out.length - 1].space) out[out.length - 1].text += g;
+        else out.push({ text:g, space:false });
+        continue;
+      }
+      buf += g;
+    }
+    flush();
+    return out;
+  }
+
+  function splitStaggerText(el, isDrawer){
+    if (!el || !motionOn()) return false;
+    if (!('Intl' in window) || !Intl.Segmenter) return false;
+    const text = el.textContent || '';
+    if (!text.trim()) return false;
+    if (el.dataset.ys266StagText === text && el.querySelector('.ys266-stag-u')) return false;
+    const tokens = tokenizeStagger(text);
+    if (!tokens.some(t => !t.space)) return false;
+    el.dataset.ys266StagText = text;
+    el.setAttribute('aria-label', text);
+    const frag = document.createDocumentFragment();
+    let idx = 0;
+    for (const t of tokens){
+      if (t.space){
+        const ws = document.createElement('span');
+        ws.className = 'ys266-stag-ws';
+        ws.setAttribute('aria-hidden', 'true');
+        ws.textContent = t.text;
+        frag.appendChild(ws);
+      } else {
+        const s = document.createElement('span');
+        s.className = 'ys266-stag-u';
+        s.setAttribute('aria-hidden', 'true');
+        s.style.setProperty('--ys266-stag-d', String(idx * 45));
+        s.textContent = t.text;
+        frag.appendChild(s);
+        idx++;
+      }
+    }
+    el.textContent = '';
+    el.appendChild(frag);
+    if (isDrawer) el.dataset.ys266DrawerStag = '1';
+    return true;
+  }
+
+  function enhanceEmptyHeading(h){
+    if (!h) return;
+    h.classList.add('ys266-sticker');
+    if (!h.hasAttribute('tabindex')) h.tabIndex = 0;
+    if (motionOn()) splitStaggerText(h, false);
+  }
+
+  /* ── 8/9/10) 列表增强：复选框绘制 + 空态标题 ─────────────────── */
+  (function initListEnhancements(){
+    const list = $('#list');
+    if (!list) return;
+    const cbState = new WeakMap();
+
+    function initCb(cb){
+      if (!cb || cb.nodeType !== 1) return;
+      if (cb.classList.contains('ys266-cb')){
+        if (!cbState.has(cb)) cbState.set(cb, { wasOn:cb.classList.contains('is-on'), retractTimer:0, animTimer:0 });
+        return;
+      }
+      const wasOn = cb.classList.contains('is-on');
+      cbState.set(cb, { wasOn, retractTimer:0, animTimer:0 });
+      cb.classList.add('ys266-cb');
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('class', 'ys266-cb-draw');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', 'M5 12.5 L9.6 17.1 L19 7.4');
+      path.setAttribute('pathLength', '1');
+      svg.appendChild(path);
+      cb.appendChild(svg);
+    }
+
+    function onCbClass(cb){
+      if (!cb || cb.nodeType !== 1) return;
+      initCb(cb);
+      const st = cbState.get(cb);
+      if (!st) return;
+      const on = cb.classList.contains('is-on');
+      if (on){
+        if (st.retractTimer){ clearTimeout(st.retractTimer); st.retractTimer = 0; }
+        cb.classList.remove('ys266-cb-retracting');
+        if (!st.wasOn && motionOn()){
+          const isTile = cb.classList.contains('tick');
+          const cls = isTile ? 'ys266-cb-spring' : 'ys266-cb-bounce';
+          cb.classList.remove('ys266-cb-bounce', 'ys266-cb-spring');
+          // 强制一次布局，保证连续切换时动画能重新开始
+          void cb.offsetWidth;
+          cb.classList.add(cls);
+          if (st.animTimer) clearTimeout(st.animTimer);
+          st.animTimer = setTimeout(() => {
+            cb.classList.remove(cls);
+            st.animTimer = 0;
+          }, isTile ? 280 : 400);
+        }
+        st.wasOn = true;
+      } else {
+        if (st.animTimer){ clearTimeout(st.animTimer); st.animTimer = 0; }
+        cb.classList.remove('ys266-cb-bounce', 'ys266-cb-spring');
+        if (st.wasOn && motionOn()){
+          cb.classList.add('ys266-cb-retracting');
+          if (st.retractTimer) clearTimeout(st.retractTimer);
+          st.retractTimer = setTimeout(() => {
+            cb.classList.remove('ys266-cb-retracting');
+            st.retractTimer = 0;
+          }, 360);
+        }
+        st.wasOn = false;
+      }
+    }
+
+    function scanList(){
+      $$('[data-check]', list).forEach(initCb);
+      $$('.empty h2', list).forEach(enhanceEmptyHeading);
+    }
+    const obs = new MutationObserver(muts => {
+      let needScan = false;
+      for (const m of muts){
+        if (m.type === 'attributes'){
+          const t = m.target;
+          if (t && t.nodeType === 1 && t.matches && t.matches('[data-check]')) onCbClass(t);
+        } else if (m.type === 'childList'){
+          needScan = true;
+        }
+      }
+      if (needScan) scanList();
+      obs.takeRecords();
+    });
+    obs.observe(list, { childList:true, subtree:true, attributes:true, attributeFilter:['class'] });
+    scanList();
+    obs.takeRecords();
+    api.drawCheckbox = { initCount: () => $$('.checkbox.ys266-cb', list).length };
+  })();
+
+  /* ── 10) staggered-text · 详情抽屉文件名 ──────────────────────── */
+  (function initDrawerStagger(){
+    const el = $('#drawerName');
+    if (!el) return;
+    let splitting = false;
+    function syncDrawerStagger(){
+      if (!motionOn()) return;
+      const text = el.textContent || '';
+      if (el.dataset.ys266StagText === text && el.querySelector('.ys266-stag-u')) return;
+      splitting = true;
+      splitStaggerText(el, true);
+      obs.takeRecords();
+      splitting = false;
+    }
+    const obs = new MutationObserver(() => {
+      if (splitting) return;
+      if (!motionOn()) return;
+      const text = el.textContent || '';
+      if (el.dataset.ys266StagText === text && el.querySelector('.ys266-stag-u')) return;
+      splitting = true;
+      splitStaggerText(el, true);
+      obs.takeRecords();
+      splitting = false;
+    });
+    obs.observe(el, { childList:true, subtree:true, characterData:true });
+    syncDrawerStagger();
+    api.staggered = {
+      units: () => $$('.ys266-stag-u', el).length,
+      replay: () => { el.dataset.ys266StagText = ''; syncDrawerStagger(); }
+    };
+  })();
+
+  /* ── 11) scroll-velocity-skew · 滚动列表倾斜 ─────────────────── */
+  (function initScrollSkew(){
+    const scroller = $('#scroll');
+    if (!scroller || !motionOn()){
+      api.skew = { active: () => false };
+      return;
+    }
+    let lastTop = scroller.scrollTop;
+    let lastT = performance.now();
+    let target = 0, angle = 0, raf = 0, lastFrame = 0;
+    const touched = new Set();
+    function clearAll(){
+      touched.forEach(el => {
+        if (el && el.classList){
+          el.classList.remove('ys266-skew-on');
+          el.style.removeProperty('--ys266-skew');
+        }
+      });
+      touched.clear();
+    }
+    function paint(deg){
+      const list = $('#list');
+      if (!list) return;
+      const rect = scroller.getBoundingClientRect();
+      const items = $$('#list .row, #list .tile', list);
+      for (const el of items){
+        if (el.classList.contains('ys260-flip')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.bottom < rect.top - 80 || r.top > rect.bottom + 80) continue;
+        touched.add(el);
+      }
+      for (const el of Array.from(touched)){
+        if (!el.isConnected){
+          touched.delete(el);
+          continue;
+        }
+        if (el.classList.contains('ys260-flip')) continue;
+        el.style.setProperty('--ys266-skew', deg.toFixed(3) + 'deg');
+        el.classList.add('ys266-skew-on');
+      }
+    }
+    function tick(now){
+      raf = 0;
+      if (!lastFrame) lastFrame = now;
+      const frames = Math.min((now - lastFrame) / 16.667, 3);
+      lastFrame = now;
+      target *= Math.pow(0.86, frames);
+      angle += (target - angle) * (1 - Math.pow(1 - 0.16, frames));
+      if (Math.abs(angle) < 0.05 && Math.abs(target) < 0.05){
+        angle = 0; target = 0; lastFrame = 0;
+        clearAll();
+        return;
+      }
+      paint(angle);
+      raf = requestAnimationFrame(tick);
+    }
+    function start(){ if (!raf) raf = requestAnimationFrame(tick); }
+    scroller.addEventListener('scroll', () => {
+      if (!motionOn()){ target = angle = 0; clearAll(); return; }
+      const now = performance.now();
+      const top = scroller.scrollTop;
+      const dt = clamp(now - lastT, 8, 40);
+      const v = (top - lastTop) / dt; // px / ms
+      lastTop = top;
+      lastT = now;
+      target = clamp(v * 0.6, -4, 4);
+      start();
+    }, { passive:true });
+    api.skew = { active: () => !!raf || touched.size > 0, angle: () => angle };
+  })();
+
+  /* ── 12) view-flip · 列表/网格切换翻转 ───────────────────────── */
+  (function initViewFlip(){
+    if (!motionOn()){
+      api.viewFlip = { run: () => {} };
+      return;
+    }
+    let lastBtn = null;
+    document.addEventListener('click', e => {
+      const btn = e.target && e.target.closest ? e.target.closest('.viewtoggle #viewList, .viewtoggle #viewGrid') : null;
+      if (!btn || !motionOn()) return;
+      const target = btn.id === 'viewGrid' ? 'grid' : 'list';
+      const dir = target === 'grid' ? 1 : -1;
+      requestAnimationFrame(() => {
+        const liveBtn = document.getElementById(btn.id);
+        if (liveBtn && liveBtn.animate){
+          try {
+            liveBtn.animate(
+              [{ transform: 'perspective(600px) rotateY(0deg)' }, { transform: `perspective(600px) rotateY(${dir * 180}deg)` }],
+              { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+            );
+          } catch(_){}
+        }
+        const list = document.getElementById('list');
+        if (list && list.animate){
+          try {
+            list.animate(
+              [
+                { opacity: 0.62, transform: `perspective(900px) rotateY(${-dir * 8}deg)` },
+                { opacity: 1, transform: 'perspective(900px) rotateY(0deg)' }
+              ],
+              { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+            );
+          } catch(_){}
+        }
+      });
+      lastBtn = target;
+    });
+    api.viewFlip = { last: () => lastBtn };
+  })();
+
+  /* ── 13) hover-zoom · 媒体缩略图跟随指针放大 ─────────────────── */
+  (function initHoverZoom(){
+    if (!motionOn() || !fineOn()){
+      api.hoverZoom = { active: () => false };
+      return;
+    }
+    let activeHost = null;
+    function clearZoom(){
+      if (activeHost){
+        activeHost.classList.remove('ys266-hz');
+        activeHost.style.removeProperty('--ys266-zoom-ox');
+        activeHost.style.removeProperty('--ys266-zoom-oy');
+      }
+      activeHost = null;
+    }
+    function zoomHost(host, px, py){
+      if (!host) return;
+      if (activeHost && activeHost !== host) clearZoom();
+      activeHost = host;
+      host.classList.add('ys266-hz');
+      host.style.setProperty('--ys266-zoom-ox', (clamp(px, 0, 1) * 100).toFixed(1) + '%');
+      host.style.setProperty('--ys266-zoom-oy', (clamp(py, 0, 1) * 100).toFixed(1) + '%');
+    }
+    document.addEventListener('pointermove', e => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!motionOn()){ clearZoom(); return; }
+      const img = e.target && e.target.closest ? e.target.closest('.e15-photo img, .e71-tile img') : null;
+      if (!img){
+        if (activeHost) clearZoom();
+        return;
+      }
+      const host = img.closest('.e15-photo, .e71-tile');
+      if (!host) return;
+      const r = img.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      zoomHost(host, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    }, { passive:true });
+    document.addEventListener('pointerover', e => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!motionOn()) return;
+      const img = e.target && e.target.closest ? e.target.closest('.e15-photo img, .e71-tile img') : null;
+      if (!img && activeHost) clearZoom();
+    }, { passive:true });
+    document.addEventListener('focusin', e => {
+      if (!motionOn()) return;
+      const host = e.target && e.target.closest ? e.target.closest('.e15-photo, .e71-tile') : null;
+      if (!host) return;
+      const img = host.querySelector('img');
+      if (img) zoomHost(host, 0.5, 0.5);
+    });
+    document.addEventListener('focusout', e => {
+      const host = e.target && e.target.closest ? e.target.closest('.e15-photo, .e71-tile') : null;
+      if (host && activeHost === host) clearZoom();
+    });
+    window.addEventListener('blur', clearZoom);
+    api.hoverZoom = { active: () => !!activeHost };
+  })();
+
+  /* ── 14) cursor-trail · 鼠标细光点拖尾 ────────────────────────── */
+  (function initCursorTrail(){
+    if (!motionOn() || !fineOn()){
+      api.cursorTrail = { active: () => 0 };
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.className = 'ys266-cursor-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.pointerEvents = 'none';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    const COUNT = 14, SIZE = 4, LIFE = 600, SPACING = 4;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function resize(){
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+      canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+    }
+    resize();
+    let points = [];
+    let raf = 0, last = 0;
+    let lastPt = { x:-999, y:-999 };
+    let rgb = '200, 70, 50';
+    function resolveColor(){
+      const seal = $('.seal');
+      if (!seal) return;
+      try {
+        const c = getComputedStyle(seal).color;
+        const tmp = document.createElement('canvas'); tmp.width = tmp.height = 1;
+        const t = tmp.getContext('2d');
+        t.fillStyle = '#C8442E'; t.fillStyle = c;
+        t.fillRect(0, 0, 1, 1);
+        const d = t.getImageData(0, 0, 1, 1).data;
+        rgb = `${d[0]}, ${d[1]}, ${d[2]}`;
+      } catch(_){}
+    }
+    resolveColor();
+    const mo = new MutationObserver(resolveColor);
+    mo.observe(docEl, { attributes:true, attributeFilter:['data-theme','data-skin','data-scheme','class'] });
+
+    function frame(now){
+      raf = 0;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      const alive = [];
+      for (const p of points){
+        const age = now - p.born;
+        if (age >= LIFE) continue;
+        alive.push(p);
+        const k = 1 - age / LIFE;
+        const rad = (SIZE / 2) * (0.35 + 0.65 * k);
+        ctx.globalAlpha = k * 0.82;
+        ctx.fillStyle = `rgb(${rgb})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      points = alive;
+      if (points.length){
+        raf = requestAnimationFrame(frame);
+      } else {
+        last = 0;
+      }
+    }
+    function start(){ if (!raf && points.length) raf = requestAnimationFrame(frame); }
+    function onMove(e){
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!motionOn()) return;
+      const dx = e.clientX - lastPt.x, dy = e.clientY - lastPt.y;
+      if (Math.hypot(dx, dy) < SPACING) return;
+      lastPt = { x:e.clientX, y:e.clientY };
+      points.push({ x:e.clientX, y:e.clientY, born:performance.now() });
+      if (points.length > COUNT) points.splice(0, points.length - COUNT);
+      start();
+    }
+    document.addEventListener('pointermove', onMove, { passive:true });
+    window.addEventListener('resize', resize);
+    window.addEventListener('blur', () => { lastPt = { x:-999, y:-999 }; });
+    api.cursorTrail = {
+      active: () => points.length,
+      canvas: () => canvas
+    };
+  })();
+
+  /* ── 15) text-scramble · #viewStat 解码 ──────────────────────── */
+  (function initScramble(){
+    const el = $('#viewStat');
+    if (!el){
+      api.scramble = { replay: () => {}, active: () => false };
+      return;
+    }
+    const DURATION = 1200, FREQUENCY = 18, DENSITY = 85;
+    const CHARS = 'ABCDEFHJKLMNPQRTUVWXYZ23456789#%+?';
+    const RAND = CHARS.split('');
+    let scr = null;
+    let obs = null;
+    function cancel(restore){
+      if (!scr) return;
+      if (scr.timer){ clearInterval(scr.timer); scr.timer = 0; }
+      if (restore && scr.el && scr.el.isConnected){
+        scr.el.textContent = scr.orig;
+        scr.el.dataset.ys266ScrText = scr.orig;
+        scr.el.removeAttribute('aria-label');
+      }
+      if (scr.el){
+        delete scr.el.dataset.ys266ScrActive;
+        delete scr.el.dataset.ys266ScrOrig;
+      }
+      scr.active = false;
+      if (obs) obs.takeRecords();
+    }
+    function startScramble(text){
+      if (!motionOn()) return;
+      if (!('Intl' in window) || !Intl.Segmenter) return;
+      if (!text || !text.trim()) return;
+      cancel(false);
+      let graphemes;
+      try { graphemes = [...new Intl.Segmenter(undefined, { granularity:'grapheme' }).segment(text)].map(x => x.segment); }
+      catch(_){ return; }
+      const frag = document.createDocumentFragment();
+      const units = [];
+      graphemes.forEach((g, idx) => {
+        if (/^\s+$/.test(g)){
+          const ws = document.createElement('span');
+          ws.className = 'ys266-scr-ws';
+          ws.setAttribute('aria-hidden', 'true');
+          ws.textContent = g;
+          frag.appendChild(ws);
+          return;
+        }
+        const u = document.createElement('span');
+        u.className = 'ys266-scr-u';
+        u.setAttribute('aria-hidden', 'true');
+        const o = document.createElement('span');
+        o.className = 'ys266-scr-o';
+        o.textContent = g;
+        const r = document.createElement('span');
+        r.className = 'ys266-scr-r';
+        r.textContent = '';
+        u.appendChild(o); u.appendChild(r);
+        frag.appendChild(u);
+        units.push({ u, r, idx });
+      });
+      el.textContent = '';
+      el.setAttribute('aria-label', text);
+      el.dataset.ys266ScrOrig = text;
+      el.dataset.ys266ScrActive = '1';
+      el.appendChild(frag);
+      if (obs) obs.takeRecords();
+      const N = graphemes.length;
+      const begin = performance.now();
+      scr = { el, orig:text, units, N, active:true, timer:0 };
+      function tick(){
+        const now = performance.now();
+        const t = Math.min((now - begin) / DURATION, 1);
+        const locked = Math.floor(N * t);
+        for (const item of units){
+          if (item.idx < locked){
+            item.u.classList.remove('is-rand');
+            item.r.textContent = '';
+          } else if (Math.random() < DENSITY / 100){
+            item.u.classList.add('is-rand');
+            item.r.textContent = RAND[Math.floor(Math.random() * RAND.length)];
+          } else {
+            item.u.classList.remove('is-rand');
+            item.r.textContent = '';
+          }
+        }
+        if (t >= 1) finish();
+      }
+      function finish(){
+        if (!scr) return;
+        const cur = scr;
+        if (cur.timer){ clearInterval(cur.timer); cur.timer = 0; }
+        cur.active = false;
+        const node = cur.el;
+        node.textContent = cur.orig;
+        node.dataset.ys266ScrText = cur.orig;
+        node.removeAttribute('aria-label');
+        delete node.dataset.ys266ScrActive;
+        delete node.dataset.ys266ScrOrig;
+        if (obs) obs.takeRecords();
+        if (scr === cur) scr = null;
+      }
+      scr.timer = setInterval(() => {
+        if (!motionOn()){ cancel(true); return; }
+        tick();
+      }, 1000 / FREQUENCY);
+      obs.takeRecords();
+    }
+    function onElText(){
+      if (!motionOn()){
+        if (scr && scr.active) cancel(true);
+        return;
+      }
+      if (scr && scr.active && el.querySelector('.ys266-scr-u')) return;
+      if (scr && scr.active && !el.querySelector('.ys266-scr-u')){
+        // 外部在动画期间改写了文本
+        cancel(false);
+      }
+      const text = el.textContent || '';
+      if (!text.trim()) return;
+      if (!scr && el.dataset.ys266ScrText === text && !el.querySelector('.ys266-scr-u')) return;
+      startScramble(text);
+    }
+    obs = new MutationObserver(onElText);
+    obs.observe(el, { childList:true, subtree:true, characterData:true });
+    const initial = el.textContent || '';
+    if (initial.trim()) startScramble(initial);
+    api.scramble = {
+      replay: () => {
+        const text = (scr && scr.active && scr.orig) || el.textContent || '';
+        startScramble(text);
+      },
+      active: () => !!(scr && scr.active)
+    };
+  })();
+
+  /* ── 16) file-dropzone · 外部拖入文件名浮层 ──────────────────── */
+  (function initDropzone(){
+    const dz = $('#dropzone');
+    if (!dz){ api.dropzone = { names: () => [] }; return; }
+    const frame = $('.frame', dz);
+    if (!frame){ api.dropzone = { names: () => [] }; return; }
+    const box = document.createElement('div');
+    box.className = 'ys266-drop-files';
+    box.setAttribute('aria-hidden', 'true');
+    frame.appendChild(box);
+    let names = [];
+    let lastList = [];
+    function render(){
+      box.innerHTML = '';
+      for (const n of names){
+        const c = document.createElement('span');
+        c.className = 'ys266-drop-chip';
+        c.textContent = n;
+        box.appendChild(c);
+      }
+    }
+    function addNames(list){
+      let changed = false;
+      for (const n of list){
+        if (!n || names.includes(n)) continue;
+        names.push(n);
+        if (names.length > 2) names.shift();
+        changed = true;
+      }
+      if (changed) render();
+    }
+    function clear(){
+      names = []; lastList = []; render();
+    }
+    function readNames(e){
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || !files.length) return;
+      const arr = [];
+      for (let i = 0; i < files.length; i++){
+        if (files[i] && files[i].name) arr.push(String(files[i].name));
+        if (arr.length >= 2) break;
+      }
+      if (arr.length) addNames(arr);
+    }
+    window.addEventListener('dragenter', e => {
+      if (!e.dataTransfer || !e.dataTransfer.types || !Array.from(e.dataTransfer.types).includes('Files')) return;
+      if (!motionOn()) return;
+      readNames(e);
+    });
+    window.addEventListener('dragover', e => {
+      if (!e.dataTransfer || !e.dataTransfer.types || !Array.from(e.dataTransfer.types).includes('Files')) return;
+      if (!motionOn()) return;
+      if (!names.length) readNames(e);
+      else {
+        const files = e.dataTransfer.files;
+        if (files && files.length){
+          const cur = [];
+          for (let i = 0; i < files.length && cur.length < 2; i++) if (files[i] && files[i].name) cur.push(files[i].name);
+          if (cur.some(n => !names.includes(n))) addNames(cur);
+        }
+      }
+    });
+    window.addEventListener('dragleave', () => {
+      setTimeout(() => {
+        if (!dz.classList.contains('is-on') || !motionOn()) clear();
+      }, 0);
+    });
+    window.addEventListener('drop', () => { clear(); }, true);
+    api.dropzone = { names: () => names.slice(), clear };
+  })();
+
+  /* ── 17) folding-breadcrumb · 深层路径折叠 ───────────────────── */
+  (function initFoldingBreadcrumb(){
+    const el = $('#crumbs');
+    if (!el){ api.crumbs = { collapsed: () => false, close: () => {} }; return; }
+    let busy = false;
+    let menu = null;
+    let moreBtn = null;
+
+    function closeMenu(refocus){
+      if (menu){ menu.remove(); menu = null; }
+      if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+      if (refocus && moreBtn && moreBtn.isConnected){
+        try { moreBtn.focus({ preventScroll:true }); } catch(_){}
+      }
+    }
+    function toggleMenu(hidden){
+      if (menu){ closeMenu(); return; }
+      if (!moreBtn) return;
+      menu = document.createElement('div');
+      menu.className = 'ys266-crumb-menu';
+      menu.setAttribute('role', 'menu');
+      for (const b of hidden){
+        const mb = document.createElement('button');
+        mb.type = 'button';
+        mb.setAttribute('role', 'menuitem');
+        mb.dataset.go = b.dataset.go || 'root';
+        mb.textContent = (b.textContent || '').trim();
+        menu.appendChild(mb);
+      }
+      el.appendChild(menu);
+      moreBtn.setAttribute('aria-expanded', 'true');
+      const first = menu.querySelector('button');
+      if (first){ try { first.focus({ preventScroll:true }); } catch(_){} }
+    }
+    function collapse(){
+      if (busy) return;
+      const buttons = Array.from(el.children).filter(c => c.tagName === 'BUTTON' && !c.classList.contains('ys266-crumb-more') && !c.closest('.ys266-crumb-menu'));
+      const sig = buttons.map(b => (b.dataset.go || '') + ':' + (b.textContent || '').trim()).join('|');
+      const hasCollapsed = !!Array.from(el.children).find(c => c.classList && c.classList.contains('ys266-crumb-more'));
+      if (el.dataset.ys266Sig === sig && (buttons.length <= 3 || hasCollapsed)) return;
+      closeMenu(false);
+      if (buttons.length <= 3){
+        el.dataset.ys266Sig = sig;
+        return;
+      }
+      busy = true;
+      const n = buttons.length;
+      const hidden = buttons.slice(1, n - 1);
+      const children = Array.from(el.children);
+      let sepSeen = 0;
+      for (const c of children){
+        if (c.tagName === 'SPAN' && c.classList.contains('sep')){
+          sepSeen++;
+          if (sepSeen >= 2 && sepSeen <= n - 2) c.style.display = 'none';
+          continue;
+        }
+        if (c.tagName === 'BUTTON'){
+          const idx = buttons.indexOf(c);
+          if (idx >= 1 && idx <= n - 2){
+            c.style.display = 'none';
+            c.setAttribute('aria-hidden', 'true');
+          }
+        }
+      }
+      moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'ys266-crumb-more';
+      moreBtn.setAttribute('aria-haspopup', 'menu');
+      moreBtn.setAttribute('aria-expanded', 'false');
+      moreBtn.setAttribute('aria-label', '展开中间路径：' + hidden.map(b => (b.textContent || '').trim()).join('、'));
+      moreBtn.textContent = '…';
+      const seps = children.filter(c => c.tagName === 'SPAN' && c.classList.contains('sep'));
+      const sep1 = seps[0];
+      if (sep1 && sep1.parentNode === el) sep1.insertAdjacentElement('afterend', moreBtn);
+      else el.insertBefore(moreBtn, hidden[0]);
+      moreBtn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleMenu(hidden);
+      });
+      el.dataset.ys266Sig = sig;
+      busy = false;
+      obs.takeRecords();
+    }
+    const obs = new MutationObserver(() => {
+      if (busy) return;
+      collapse();
+    });
+    obs.observe(el, { childList:true });
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && menu){
+        e.preventDefault();
+        e.stopPropagation();
+        closeMenu(true);
+      }
+    });
+    document.addEventListener('click', e => {
+      if (!menu) return;
+      if (menu.contains(e.target) || (moreBtn && e.target === moreBtn)) return;
+      closeMenu(false);
+    }, true);
+    collapse();
+    obs.takeRecords();
+    api.crumbs = {
+      collapsed: () => !!(moreBtn && moreBtn.isConnected),
+      open: () => !!menu,
+      close: () => closeMenu(false)
+    };
+  })();
+
+  /* ── 18) modal-entrance · e62 弹窗入场与焦点归还 ─────────────── */
+  (function initModalEntrance(){
+    if (!('MutationObserver' in window)) return;
+    const states = new WeakMap();
+    function handle(scrim){
+      if (!scrim || !scrim.matches || !scrim.matches('.e62-modal-scrim')) return;
+      const st = states.get(scrim) || { open:false, lastFocus:null };
+      if (!scrim.hidden && !st.open){
+        const panel = scrim.querySelector('.e62-modal');
+        if (!panel) return;
+        st.open = true;
+        st.lastFocus = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+        states.set(scrim, st);
+        if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+        requestAnimationFrame(() => {
+          if (!scrim.hidden && !scrim.contains(document.activeElement)){
+            try { panel.focus({ preventScroll:true }); } catch(_){}
+          }
+        });
+      } else if (scrim.hidden && st.open){
+        st.open = false;
+        const last = st.lastFocus;
+        st.lastFocus = null;
+        requestAnimationFrame(() => {
+          if (last && last.isConnected && last.getClientRects().length){
+            try { last.focus({ preventScroll:true }); } catch(_){}
+          }
+        });
+      }
+      states.set(scrim, st);
+    }
+    const obs = new MutationObserver(muts => {
+      for (const m of muts){
+        if (m.type === 'attributes'){
+          if (m.target && m.target.nodeType === 1) handle(m.target);
+        } else if (m.type === 'childList'){
+          m.addedNodes.forEach(n => {
+            if (n.nodeType !== 1) return;
+            if (n.matches && n.matches('.e62-modal-scrim')) handle(n);
+            else if (n.querySelectorAll) n.querySelectorAll('.e62-modal-scrim').forEach(handle);
+          });
+        }
+      }
+    });
+    obs.observe(document.body, { subtree:true, childList:true, attributes:true, attributeFilter:['hidden'] });
+    $$('.e62-modal-scrim').forEach(handle);
+    // Tab 焦点循环
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const scrims = $$('.e62-modal-scrim').filter(s => !s.hidden && s.querySelector('.e62-modal'));
+      const scrim = scrims[scrims.length - 1];
+      if (!scrim) return;
+      const panel = scrim.querySelector('.e62-modal');
+      if (!panel) return;
+      const focusables = $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', panel)
+        .filter(x => x.tabIndex >= 0 && x.getClientRects().length);
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      const act = document.activeElement;
+      if (e.shiftKey && (act === first || act === panel)){ e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && act === last){ e.preventDefault(); first.focus(); }
+    }, true);
+    api.modal = { count: () => $$('.e62-modal-scrim:not([hidden])').length };
+  })();
+
+  /* ── 19) confetti-burst · 成功提示彩纸 ───────────────────────── */
+  (function initConfetti(){
+    const COUNT = 36, SPREAD = 120, LIFE = 1000, GRAV = 420, CW = 320, CH = 180, PW = 6, PH = 10;
+    const COLORS = ['#C8442E', '#D8A23A', '#2F6B5E', '#44608F', '#E58B5B'];
+    let canvas = null, ctx = null;
+    let parts = [];
+    let raf = 0, last = 0;
+    let origin = { x:CW / 2, y:CH - 16 };
+    function ensureCanvas(x, y){
+      if (!canvas){
+        canvas = document.createElement('canvas');
+        canvas.className = 'ys266-confetti-canvas';
+        canvas.width = CW; canvas.height = CH;
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.style.pointerEvents = 'none';
+      }
+      if (!canvas.isConnected) document.body.appendChild(canvas);
+      if (!parts.length){
+        const left = clamp(x - CW / 2, 0, Math.max(0, window.innerWidth - CW));
+        const top = clamp(y - 152, 0, Math.max(0, window.innerHeight - CH));
+        canvas.style.left = left + 'px';
+        canvas.style.top = top + 'px';
+        origin = { x:clamp(x - left, 16, CW - 16), y:clamp(y - top, 20, CH - 4) };
+      } else {
+        const left = parseFloat(canvas.style.left) || 0;
+        const top = parseFloat(canvas.style.top) || 0;
+        origin = { x:clamp(x - left, 16, CW - 16), y:clamp(y - top, 20, CH - 4) };
+      }
+      if (!ctx) ctx = canvas.getContext('2d');
+    }
+    function frame(now){
+      raf = 0;
+      if (!ctx || !canvas) return;
+      if (!last) last = now;
+      const dt = Math.min((now - last) / 1000, 1 / 30);
+      last = now;
+      ctx.clearRect(0, 0, CW, CH);
+      const alive = [];
+      for (const p of parts){
+        const age = now - p.born - p.delay;
+        if (age < 0){ alive.push(p); continue; }
+        if (age >= LIFE) continue;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += GRAV * dt;
+        p.rot += p.vr * dt;
+        if (p.x < -24 || p.x > CW + 24 || p.y > CH + 26) continue;
+        alive.push(p);
+        const fadeStart = LIFE * 0.65;
+        const alpha = age > fadeStart ? 1 - (age - fadeStart) / (LIFE - fadeStart) : 1;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-PW / 2, -PH / 2, PW, PH);
+        ctx.restore();
+      }
+      parts = alive;
+      if (parts.length){
+        raf = requestAnimationFrame(frame);
+      } else {
+        ctx.clearRect(0, 0, CW, CH);
+        last = 0;
+      }
+    }
+    function start(){ if (!raf && parts.length) { last = 0; raf = requestAnimationFrame(frame); } }
+    function fire(x, y){
+      if (!motionOn()) return;
+      x = Number.isFinite(x) ? x : window.innerWidth / 2;
+      y = Number.isFinite(y) ? y : window.innerHeight - 96;
+      ensureCanvas(x, y);
+      const now = performance.now();
+      for (let i = 0; i < COUNT; i++){
+        parts.push({
+          x: origin.x + (Math.random() - 0.5) * 10,
+          y: origin.y + (Math.random() - 0.5) * 6,
+          vx: (Math.random() * 2 - 1) * SPREAD,
+          vy: -(220 + Math.random() * 210),
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() * 2 - 1) * 9,
+          born: now,
+          delay: Math.random() * 36,
+          color: COLORS[i % COLORS.length]
+        });
+      }
+      if (parts.length > COUNT) parts.splice(0, parts.length - COUNT);
+      start();
+    }
+    // 成功类 toast 触发庆祝；不影响 toast 自身
+    const toastRegex = /上传完成|Upload complete|已创建并保存|Created and saved|已创建文件夹|Folder created|分享已创建|Share created/i;
+    const toasts = $('#toasts');
+    if (toasts){
+      const obs = new MutationObserver(muts => {
+        for (const m of muts){
+          for (const n of m.addedNodes){
+            if (n.nodeType !== 1 || !n.classList || !n.classList.contains('toast')) continue;
+            const text = n.textContent || '';
+            if (!toastRegex.test(text)) continue;
+            requestAnimationFrame(() => {
+              if (!n.isConnected) return;
+              const r = n.getBoundingClientRect();
+              fire(r.left + r.width / 2, Math.min(r.top - 4, window.innerHeight - 24));
+            });
+          }
+        }
+      });
+      obs.observe(toasts, { childList:true });
+    }
+    api.confetti = { fire, active: () => parts.length };
+  })();
+
+  /* ── 20) toast-exit · 退场幽灵副本 ───────────────────────────── */
+  (function initToastExit(){
+    const toasts = $('#toasts');
+    if (!toasts) return;
+    const seen = new WeakSet();
+    function makeGhost(t){
+      if (!t || !t.classList || !t.classList.contains('toast')) return;
+      if (seen.has(t)) return;
+      seen.add(t);
+      if (!motionOn()) return;
+      const r = t.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const g = document.createElement('div');
+      g.className = 'ys266-toast-ghost';
+      g.setAttribute('aria-hidden', 'true');
+      g.dataset.ys266Exiting = 'true';
+      g.innerHTML = t.innerHTML;
+      g.style.left = r.left + 'px';
+      g.style.top = r.top + 'px';
+      g.style.width = r.width + 'px';
+      g.style.height = r.height + 'px';
+      document.body.appendChild(g);
+      t.style.visibility = 'hidden';
+      let done = false;
+      const finish = () => {
+        if (done) return; done = true;
+        if (g.isConnected) g.remove();
+      };
+      g.addEventListener('animationend', ev => {
+        if (ev.target === g && ev.animationName === 'ys266-toast-out') finish();
+      }, true);
+      setTimeout(finish, 260);
+    }
+    const obs = new MutationObserver(muts => {
+      for (const m of muts){
+        if (m.type === 'childList'){
+          for (const n of m.addedNodes){
+            if (n.nodeType === 1 && n.classList && n.classList.contains('toast') && n.classList.contains('is-out')) makeGhost(n);
+          }
+        } else if (m.type === 'attributes'){
+          const t = m.target;
+          if (t && t.nodeType === 1 && t.classList && t.classList.contains('toast') && t.classList.contains('is-out')) makeGhost(t);
+        }
+      }
+    });
+    obs.observe(toasts, { childList:true, subtree:true, attributes:true, attributeFilter:['class'] });
+    $$('.toast', toasts).forEach(t => { if (t.classList.contains('is-out')) makeGhost(t); });
+    api.toastExit = { ghosts: () => $$('.ys266-toast-ghost').length };
+  })();
+
+  window.__YS266 = api;
+})();
+
 </script>
 <style id="design-polish-20261229">
 /* ============================================================
@@ -41627,6 +43193,263 @@ body.nav-open #menuBtn .ys265-menu-line.bot{ transform: translateY(-5px) rotate(
 :root[data-anim="off"] .ys265-copy-btn .ys265-copy-icon .ys265-ic,
 :root[data-anim="off"] .ys265-copy-btn .ys265-ic-check path{ transition: none !important; }
 :root[data-anim="off"] .ys265-burst-layer{ display: none !important; }
+</style>
+<style id="ys266-feel-style">
+/* ============================================================
+   E166 · FeelCurve 官方规格动效批次（20 项）
+   独立追加层：仅覆盖 ys266-* 选择器与对应宿主，保留 E161–E165 与 E125/E140/E141 契约。
+   ============================================================ */
+
+/* 1) magnetic-button · 上传按钮磁吸 + 光晕 + 文字视差 */
+#uploadBtn.ys266-mag{ position:relative; overflow:hidden; isolation:isolate; will-change:transform; }
+#uploadBtn.ys266-mag > svg,#uploadBtn.ys266-mag > .label{ position:relative; z-index:2; }
+#uploadBtn.ys266-mag > .label{ display:inline-block; will-change:transform; }
+#uploadBtn.ys266-mag > .ys266-mag-glow{
+  position:absolute; left:50%; top:50%; width:220px; height:220px; border-radius:50%;
+  pointer-events:none; z-index:1; opacity:0;
+  background:radial-gradient(circle, color-mix(in oklab, var(--gold) 56%, white) 0%, color-mix(in oklab, var(--gold) 20%, transparent) 42%, transparent 68%);
+  transform:translate(-50%,-50%) translate3d(0,0,0);
+  will-change:transform,opacity;
+}
+
+/* 2) spotlight-card · 详情抽屉预览光斑 + 边框高光 + 3D 倾斜 */
+.drawer-preview[data-ys266-spot="1"][data-ys266-active]{
+  transform:perspective(900px) rotateX(var(--ys266-rx,0deg)) rotateY(var(--ys266-ry,0deg)) scale(var(--ys266-sc,1));
+  transform-style:preserve-3d; will-change:transform;
+}
+.drawer-preview[data-ys266-spot]::before{
+  content:""; position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:inherit;
+  background:radial-gradient(220px circle at var(--ys266-mx,50%) var(--ys266-my,50%), color-mix(in oklab, var(--seal) 26%, white 10%, transparent), transparent 70%);
+  opacity:var(--ys266-so,0); transition:opacity .22s var(--ease);
+}
+.drawer-preview[data-ys266-spot]::after{
+  content:""; position:absolute; inset:0; z-index:4; pointer-events:none; border-radius:inherit; padding:1px;
+  background:radial-gradient(220px circle at var(--ys266-mx,50%) var(--ys266-my,50%), color-mix(in oklab, var(--seal) 55%, white), transparent 64%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+  opacity:var(--ys266-so,0); transition:opacity .22s var(--ease);
+}
+.drawer-preview[data-ys266-spot="1"]:hover{ --ys266-so:1; }
+.drawer-preview[data-ys266-spot="static"]{ --ys266-mx:50%; --ys266-my:50%; --ys266-so:.5; }
+.drawer-preview[data-ys266-spot] > .cap{ transform:translateZ(18px); }
+
+/* 3) moving-border-button · 新建文件夹绕行渐变边框 */
+@property --ys266-mb-angle{ syntax:"<angle>"; inherits:false; initial-value:0deg; }
+#newFolderBtn.ys266-mb{ position:relative; overflow:hidden; isolation:isolate; }
+#newFolderBtn.ys266-mb > svg,#newFolderBtn.ys266-mb > .label{ position:relative; z-index:1; }
+#newFolderBtn.ys266-mb::before{
+  content:""; position:absolute; inset:0; border-radius:inherit; padding:3px; z-index:2; pointer-events:none;
+  background:conic-gradient(from var(--ys266-mb-angle), transparent 0deg 235deg, color-mix(in oklab, var(--seal) 55%, white) 300deg, var(--seal) 338deg, transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+  opacity:0; transition:opacity .2s var(--ease);
+}
+#newFolderBtn.ys266-mb:hover::before,
+#newFolderBtn.ys266-mb:focus-visible::before,
+#newFolderBtn.ys266-mb:active::before{ opacity:1; animation:ys266-mb-spin 3s linear infinite; }
+@keyframes ys266-mb-spin{ from{ --ys266-mb-angle:0deg; } to{ --ys266-mb-angle:360deg; } }
+
+/* 4) dock-magnification · 顶栏图标磁吸放大 */
+.topbar > .icon-btn.ys266-dock-item{ will-change:transform; transform-origin:50% 100%; }
+.topbar > .icon-btn.ys266-dock-item.ys266-dock-hot{ z-index:5; position:relative; }
+
+/* 5) expanding-search · 顶栏搜索框聚焦展开 / 清空收起 */
+.ys266-search-clear{ display:none; }
+@media (min-width:980px){
+  .search.ys266-search-ready{ flex:0 1 180px; width:180px; max-width:22vw; transition:flex-basis 240ms var(--ease), width 240ms var(--ease); }
+  .search.ys266-search-ready.ys266-expanded{ flex:0 0 236px; width:236px; }
+  .search.ys266-search-ready svg{ pointer-events:auto; cursor:pointer; }
+  .search.ys266-search-ready .ys266-search-clear{
+    position:absolute; right:0; top:50%; translate:0 -50%; width:22px; height:22px; border-radius:50%;
+    display:none; place-items:center; color:var(--ink-3); font-size:16px; line-height:1; padding:0;
+  }
+  .search.ys266-search-ready .ys266-search-clear:hover{ background:var(--paper-3); color:var(--ink); }
+  .search.ys266-search-ready.ys266-has-value .ys266-search-clear{ display:grid; }
+  .search.ys266-search-ready.ys266-has-value kbd{ display:none; }
+  .search.ys266-search-ready.ys266-has-value input{ padding-right:1.5rem; }
+}
+@media (min-width:980px) and (max-width:1250px){
+  .search.ys266-search-ready{ flex:0 1 132px; width:132px; }
+  .search.ys266-search-ready.ys266-expanded{ flex:0 1 236px; width:236px; }
+}
+
+/* 6) gradient-text-sweep · 品牌字扫光 */
+.brand-name b.ys266-grad{
+  display:inline-block; border-radius:3px; cursor:default;
+  background-image:linear-gradient(18deg, var(--ink) 0%, var(--ink) 44%, color-mix(in oklab, var(--seal) 58%, white) 50%, var(--ink) 56%, var(--ink) 100%);
+  background-size:300% 100%; background-position:100% 0;
+  -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
+}
+.brand-name b.ys266-grad:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+
+/* 7) text-sticker-highlight · 空状态标题刷色高亮 */
+.empty h2{ position:relative; display:inline-block; width:fit-content; isolation:isolate; }
+.empty h2::before{
+  content:""; position:absolute; left:-.15em; right:-.15em; bottom:calc(-4px - .06em); height:65%; border-radius:4px;
+  background:color-mix(in oklab, var(--seal) 18%, var(--gold) 36%, transparent);
+  transform-origin:left center; transform:scaleX(0) skewX(-1deg); z-index:-1; pointer-events:none;
+  transition:transform 380ms cubic-bezier(.22,1,.36,1);
+}
+.empty h2.ys266-sticker:hover::before,
+.empty h2.ys266-sticker:focus-visible::before{ transform:scaleX(1) skewX(-1deg); }
+.empty h2.ys266-sticker:focus-visible{ outline:2px solid var(--seal); outline-offset:4px; border-radius:4px; }
+
+/* 8/9) draw-checkbox + spring-checkbox · 行/网格复选框绘制与弹性 */
+.checkbox.ys266-cb{ position:relative; overflow:visible; }
+.checkbox.ys266-cb > svg:not(.ys266-cb-draw){ opacity:0 !important; transform:none !important; transition:none !important; }
+.checkbox.ys266-cb > .ys266-cb-draw{ position:absolute; inset:-1px; width:calc(100% + 2px); height:calc(100% + 2px); display:block; pointer-events:none; overflow:visible; }
+.checkbox.ys266-cb .ys266-cb-draw path{
+  fill:none; stroke:var(--btn-fg); stroke-width:3; stroke-linecap:round; stroke-linejoin:round;
+  stroke-dasharray:1; stroke-dashoffset:1; transition:stroke-dashoffset 360ms cubic-bezier(.22,1,.36,1);
+}
+.checkbox.ys266-cb.is-on .ys266-cb-draw path{ stroke-dashoffset:0; }
+.checkbox.tick.ys266-cb .ys266-cb-draw path{ transition-duration:240ms; }
+.checkbox.ys266-cb.ys266-cb-retracting{ background:var(--seal) !important; border-color:var(--seal) !important; }
+@keyframes ys266-cb-bounce{ 0%{ transform:scale(1); } 35%{ transform:scale(1.04); } 100%{ transform:scale(1); } }
+@keyframes ys266-cb-spring{ 0%{ transform:scale(1); } 35%{ transform:scale(.8); } 70%{ transform:scale(1.08); } 100%{ transform:scale(1); } }
+.checkbox.ys266-cb.ys266-cb-bounce{ animation:ys266-cb-bounce 360ms cubic-bezier(.22,1,.36,1) both; }
+.checkbox.ys266-cb.ys266-cb-spring{ animation:ys266-cb-spring 240ms cubic-bezier(.22,1,.36,1) both; }
+
+/* 10) staggered-text · 标题/抽屉名逐字浮现 */
+.ys266-stag-u{
+  display:inline-block; white-space:pre; opacity:0;
+  animation:ys266-stag-rise 520ms cubic-bezier(.22,1,.36,1) both;
+  animation-delay:calc(var(--ys266-stag-d,0) * 1ms);
+  will-change:transform,filter,opacity;
+}
+.ys266-stag-ws{ white-space:pre; }
+@keyframes ys266-stag-rise{
+  0%{ opacity:0; transform:translateY(22px); filter:blur(6px); }
+  70%{ opacity:1; transform:translateY(0); filter:blur(0); }
+  100%{ opacity:1; transform:translateY(0); filter:blur(0); }
+}
+
+/* 11) scroll-velocity-skew · 滚动速度轻微倾斜 */
+#list .row.ys266-skew-on,#list .tile.ys266-skew-on{
+  transform:skewY(var(--ys266-skew,0deg));
+  transform-origin:50% 50%;
+  will-change:transform;
+}
+
+/* 13) hover-zoom · 媒体缩略图跟随指针放大 */
+.e15-photo.ys266-hz img,.e71-tile.ys266-hz img{
+  transform-origin:var(--ys266-zoom-ox,50%) var(--ys266-zoom-oy,50%);
+  transform:scale(1.6) !important;
+  transition:transform 320ms var(--ease) !important;
+}
+
+/* 14) cursor-trail · 桌面鼠标细光点拖尾 */
+.ys266-cursor-canvas{ position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:12050; }
+
+/* 15) text-scramble · 列表状态字解码 */
+.ys266-scr-u{ position:relative; display:inline-block; white-space:pre; }
+.ys266-scr-o{ display:inline-block; }
+.ys266-scr-r{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); opacity:0; pointer-events:none; white-space:pre; }
+.ys266-scr-u.is-rand .ys266-scr-o{ opacity:0; }
+.ys266-scr-u.is-rand .ys266-scr-r{ opacity:1; }
+.ys266-scr-ws{ white-space:pre; }
+
+/* 16) file-dropzone · 外部拖入文件名浮层（仅视觉，不改上传流程） */
+.dropzone .frame{ position:relative; }
+.ys266-drop-files{
+  position:absolute; left:50%; bottom:20px; transform:translateX(-50%);
+  display:flex; gap:8px; justify-content:center; max-width:90%; pointer-events:none;
+}
+.ys266-drop-chip{
+  display:inline-block; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  padding:5px 12px; border-radius:999px; background:var(--paper); color:var(--ink-2);
+  border:1px solid color-mix(in oklab, var(--seal) 26%, var(--rule));
+  font-size:var(--fs-xs); box-shadow:var(--shadow-sm);
+  animation:ys266-drop-in 320ms cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes ys266-drop-in{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:translateY(0); } }
+
+/* 17) folding-breadcrumb · 深层路径折叠与祖先菜单 */
+.crumbs{ position:relative; }
+.crumbs:has(.ys266-crumb-menu){ overflow:visible; }
+.crumbs .ys266-crumb-more{
+  padding:.1875rem .4375rem; color:var(--ink-2); border-radius:5px; font-size:var(--fs-md); line-height:1.2;
+  display:inline-flex; align-items:center; justify-content:center; min-width:22px;
+}
+.crumbs .ys266-crumb-more:hover,.crumbs .ys266-crumb-more[aria-expanded="true"]{ background:var(--paper-3); color:var(--ink); }
+.crumbs .ys266-crumb-more:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.ys266-crumb-menu{
+  position:absolute; top:calc(100% + 6px); left:0; z-index:55; min-width:160px; max-width:min(280px,70vw);
+  padding:6px; border-radius:10px; background:var(--paper); border:1px solid var(--rule-2);
+  box-shadow:var(--shadow-lg); display:flex; flex-direction:column; gap:2px;
+  animation:ys266-crumb-menu-in 320ms cubic-bezier(.22,1,.36,1) both; transform-origin:top left;
+}
+.ys266-crumb-menu button{
+  display:block; width:100%; text-align:left; padding:7px 10px; border-radius:6px;
+  font-size:var(--fs-sm); color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.ys266-crumb-menu button:hover{ background:var(--paper-3); }
+.ys266-crumb-menu button:focus-visible{ outline:2px solid var(--seal); outline-offset:-2px; }
+@keyframes ys266-crumb-menu-in{ from{ opacity:0; transform:translateY(-16px); } to{ opacity:1; transform:translateY(0); } }
+
+/* 18) modal-entrance · e62 弹窗遮罩/面板入场 */
+@keyframes ys266-modal-scrim-in{ from{ opacity:0; } to{ opacity:1; } }
+@keyframes ys266-modal-panel-in{ from{ opacity:0; transform:translateY(8px) scale(.98); } to{ opacity:1; transform:none; } }
+.e62-modal-scrim:not([hidden]){ animation:ys266-modal-scrim-in 180ms linear both; }
+.e62-modal-scrim:not([hidden]) > .e62-modal{ animation:ys266-modal-panel-in 220ms cubic-bezier(.2,.8,.2,1) both; outline:none; }
+.e62-modal-scrim > .e62-modal:focus{ outline:none; }
+
+/* 19) confetti-burst · 成功提示彩纸（320×180 裁切舞台） */
+.ys266-confetti-canvas{ position:fixed; width:320px; height:180px; pointer-events:none; z-index:1400; overflow:hidden; }
+
+/* 20) toast-exit · 退场幽灵副本（不改 .toast 的 E125 过渡契约） */
+@keyframes ys266-toast-out{ from{ opacity:1; transform:translateX(0); } to{ opacity:0; transform:translateX(16px); } }
+.ys266-toast-ghost{
+  position:fixed; display:flex; align-items:center; gap:.875rem; box-sizing:border-box;
+  background:var(--toast-bg); color:var(--toast-fg); padding:.6875rem 1.125rem; border-radius:999px;
+  font-size:var(--fs-sm); box-shadow:var(--shadow-lg); line-height:1.45; overflow:hidden; max-width:calc(100vw - 24px);
+  pointer-events:none; z-index:12070; will-change:transform,opacity;
+  animation:ys266-toast-out 190ms cubic-bezier(.4,0,1,1) both !important;
+}
+.ys266-toast-ghost button{ color:var(--toast-link); font-weight:500; font-size:var(--fs-sm); padding:.125rem .375rem; border-radius:5px; border:0; background:none; }
+
+/* 降级：减弱动效 / 动效关闭 */
+@media (prefers-reduced-motion:reduce){
+  #uploadBtn.ys266-mag > .ys266-mag-glow{ display:none; }
+  .drawer-preview[data-ys266-spot="1"],
+  .drawer-preview[data-ys266-spot="1"][data-ys266-active]{ transform:none !important; }
+  .drawer-preview[data-ys266-spot]::before,.drawer-preview[data-ys266-spot]::after{ transition:none !important; }
+  #newFolderBtn.ys266-mb::before{ animation:none !important; transition:none !important; }
+  .search.ys266-search-ready{ transition:none !important; }
+  .empty h2::before{ transition:none !important; }
+  .checkbox.ys266-cb .ys266-cb-draw path{ transition:none !important; }
+  .checkbox.ys266-cb.ys266-cb-bounce,.checkbox.ys266-cb.ys266-cb-spring{ animation:none !important; }
+  .ys266-stag-u{ animation:none !important; opacity:1 !important; transform:none !important; filter:none !important; }
+  .e15-photo.ys266-hz img,.e71-tile.ys266-hz img{ transition:none !important; transform:none !important; }
+  .ys266-drop-chip{ animation:none !important; }
+  .ys266-crumb-menu{ animation:none !important; }
+  .e62-modal-scrim:not([hidden]),
+  .e62-modal-scrim:not([hidden]) > .e62-modal{ animation-duration:.01ms !important; animation-delay:0ms !important; }
+  .ys266-toast-ghost{ animation-duration:.01ms !important; }
+}
+:root[data-anim="off"] #uploadBtn.ys266-mag > .ys266-mag-glow{ display:none; }
+:root[data-anim="off"] .drawer-preview[data-ys266-spot="1"],
+:root[data-anim="off"] .drawer-preview[data-ys266-spot="1"][data-ys266-active]{ transform:none !important; }
+:root[data-anim="off"] .drawer-preview[data-ys266-spot]::before,
+:root[data-anim="off"] .drawer-preview[data-ys266-spot]::after{ transition:none !important; }
+:root[data-anim="off"] #newFolderBtn.ys266-mb::before{ animation:none !important; transition:none !important; }
+:root[data-anim="off"] .search.ys266-search-ready{ transition:none !important; }
+:root[data-anim="off"] .empty h2::before{ transition:none !important; }
+:root[data-anim="off"] .checkbox.ys266-cb .ys266-cb-draw path{ transition:none !important; }
+:root[data-anim="off"] .checkbox.ys266-cb.ys266-cb-bounce,
+:root[data-anim="off"] .checkbox.ys266-cb.ys266-cb-spring{ animation:none !important; }
+:root[data-anim="off"] .ys266-stag-u{ animation:none !important; opacity:1 !important; transform:none !important; filter:none !important; }
+:root[data-anim="off"] .e15-photo.ys266-hz img,:root[data-anim="off"] .e71-tile.ys266-hz img{ transition:none !important; transform:none !important; }
+:root[data-anim="off"] .ys266-drop-chip{ animation:none !important; }
+:root[data-anim="off"] .ys266-crumb-menu{ animation:none !important; }
+:root[data-anim="off"] .e62-modal-scrim:not([hidden]),
+:root[data-anim="off"] .e62-modal-scrim:not([hidden]) > .e62-modal{ animation-duration:.01ms !important; animation-delay:0ms !important; }
+:root[data-anim="off"] .ys266-toast-ghost{ animation-duration:.01ms !important; }
+
+@media (forced-colors:active){
+  .brand-name b.ys266-grad{ background:none !important; color:CanvasText !important; -webkit-text-fill-color:CanvasText !important; }
+}
+
 </style>
 </body>
 </html>
