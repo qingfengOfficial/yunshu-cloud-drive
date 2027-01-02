@@ -9290,6 +9290,8 @@ document.addEventListener('keydown', e => {
 
   if (e.key === '?'){ e.preventDefault(); openKeys(); return; }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    const tgt = e.target && e.target.closest ? e.target : null;
+    if (tgt && tgt.closest('#drawer, #themePop, [role="dialog"], .panel, input, textarea, select, button, a, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [role="slider"], [role="tab"], [role="switch"]')) return;
     const items = visibleItems();
     if (!items.length) return;
     e.preventDefault();
@@ -58714,7 +58716,11 @@ scan272();
       else if (e.key === 'PageUp') to = el.scrollTop - Math.round(el.clientHeight * .85);
       else if (e.key === 'Home') to = 0;
       else if (e.key === 'End') to = max;
-      if (to !== null){ e.preventDefault(); e.stopPropagation(); el.scrollTop = clamp(to, 0, max); }
+      if (to !== null){
+        const nt = clamp(to, 0, max);
+        if (Math.abs(nt - el.scrollTop) < 0.5) return; // at boundary: let the page/drawer keep scrolling
+        e.preventDefault(); e.stopPropagation(); el.scrollTop = nt;
+      }
     }, { signal });
   }
 /* ── E173 · 主题工坊：声音主题实验室（5 项） ── */
@@ -59065,7 +59071,15 @@ function createWaveformSeek(root){
     root: card,
     destroy(){ st.dead = true; ac.abort(); if (st.rafId) caf(st.rafId); if (io) io.disconnect(); },
     toggle,
-    configure(o){ if (!o) return; if (Number.isFinite(o.period)) st.period = clamp(Number(o.period), 1200, 12000); paint(!!st.dragging); },
+    configure(o){
+      if (!o) return;
+      if (Number.isFinite(o.period)) st.period = clamp(Number(o.period), 1200, 12000);
+      if (Number.isFinite(o.height)){
+        st.maxHeight = clamp(Number(o.height), 42, 80);
+        bars.forEach((b, i) => { b.style.height = round(Math.max(4, hs[i] * st.maxHeight), 1) + 'px'; });
+      }
+      paint(!!st.dragging);
+    },
     state(){ return { mounted:true, progress:round(st.progress, 4), percent:round(st.progress * 100, 2), playing:st.playing, dragging:!!st.dragging, period:st.period, bars:st.bars, maxHeight:st.maxHeight, loops:st.loops, drags:st.drags, cancels:st.cancels, keys:st.keys, taps:st.taps, nearCount:$$('.is-near', barsEl).length, inView:st.inView, reduced:st.reduced, rafActive:!!st.rafId }; }
   };
 }
@@ -59108,6 +59122,7 @@ function createMuteMemory(root){
   function pctFromEvent(e){ const r = slider.getBoundingClientRect(); return clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1) * 100; }
   function startDrag(e){
     if (e.button !== undefined && e.button !== 0) return;
+    safe(() => slider.focus({ preventScroll:true }));
     if (e.cancelable) e.preventDefault();
     st.drag = { id:e.pointerId }; st.drags++;
     safe(() => slider.setPointerCapture(e.pointerId));
@@ -59174,6 +59189,7 @@ function createDecibelMeter(root){
   function dbFromEvent(e){ const r = slider.getBoundingClientRect(); const p = clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1); return st.min + p * (st.max - st.min); }
   function startDrag(e){
     if (e.button !== undefined && e.button !== 0) return;
+    safe(() => slider.focus({ preventScroll:true }));
     if (e.cancelable) e.preventDefault();
     st.drag = { id:e.pointerId }; st.drags++;
     safe(() => slider.setPointerCapture(e.pointerId));
@@ -59338,11 +59354,18 @@ function createCartUpdates(root){
     root.style.setProperty('--cu-dur', (st.reduced ? 0 : st.duration) + 'ms');
     root.classList.toggle('is-reduced', st.reduced);
   }
-  function add(i){ if (st.dead || st.qty[i] >= st.max) return false; st.qty[i]++; st.adds++; paint(); return true; }
+  function focusEl(el){ try{ el.focus({ preventScroll:true }); }catch(_){ try{ el.focus(); }catch(__){} } }
+  function add(i){
+    if (st.dead || st.qty[i] >= st.max) return false;
+    const plusHadFocus = doc.activeElement === rows[i].plus;
+    st.qty[i]++; st.adds++; paint();
+    if (plusHadFocus && st.qty[i] >= st.max) focusEl(rows[i].minus);
+    return true;
+  }
   function sub(i){
     if (st.dead || st.qty[i] <= 0) return false;
     st.qty[i]--; st.subs++;
-    if (st.qty[i] === 0){ st.zeros++; paint(); try{ rows[i].plus.focus({ preventScroll:true }); }catch(_){ try{ rows[i].plus.focus(); }catch(__){} } }
+    if (st.qty[i] === 0){ st.zeros++; paint(); focusEl(rows[i].plus); }
     else paint();
     return true;
   }
@@ -59488,7 +59511,7 @@ function createGanttSchedule(root){
     root: card,
     destroy(){ st.dead = true; ac.abort(); },
     shift(i, d){ return shift(clamp(Number(i) || 0, 0, 2), d < 0 ? -1 : 1, false); },
-    configure(o){ if (!o) return; if (Number.isFinite(o.duration)) st.duration = clamp(Number(o.duration), 120, 900); if (Number.isFinite(o.radius)) st.radius = clamp(Number(o.radius), 0, 18); if (Number.isFinite(o.lift)) st.lift = clamp(Number(o.lift), 0, 12); if (Number.isFinite(o.trailOpacity)) st.trailOpacity = clamp(Number(o.trailOpacity), 0, 100); paint(false); },
+    configure(o){ if (!o) return; if (Number.isFinite(o.duration)) st.duration = clamp(Number(o.duration), 120, 900); if (Number.isFinite(o.radius)) st.radius = clamp(Number(o.radius), 2, 14); if (Number.isFinite(o.lift)) st.lift = clamp(Number(o.lift), 0, 12); if (Number.isFinite(o.trailOpacity)) st.trailOpacity = clamp(Number(o.trailOpacity), 0, 100); paint(false); },
     state(){ return { mounted:true, days:st.days, tasks:st.tasks.map(t => ({ id:t.id, start:t.start, end:t.end, span:spanOf(t), leftPct:round((t.start - 1) / st.days * 100, 2), widthPct:round(spanOf(t) / st.days * 100, 2) })), trail:st.trail ? { task:st.trail.task, start:st.trail.start } : null, trailVisible:rows.some(r => !r.trail.hidden), radius:st.radius, duration:st.duration, lift:st.lift, trailOpacity:st.trailOpacity, drags:st.drags, shifts:st.shifts, cancels:st.cancels, keys:st.keys, dragging:!!st.drag, reduced:st.reduced }; }
   };
 }
@@ -59728,7 +59751,7 @@ function createSpringRope(root){
     root: card,
     destroy(){ st.dead = true; stopAnim(); ac.abort(); },
     pull(off){ if (st.dragging) return; stopAnim(); st.offset = clamp(Number(off) || 0, -st.stretch, st.stretch); startOsc(st.offset); },
-    configure(o){ if (!o) return; if (Number.isFinite(o.stretch)){ st.stretch = clamp(Number(o.stretch), 20, 60); knot.setAttribute('aria-valuemin', String(-st.stretch)); knot.setAttribute('aria-valuemax', String(st.stretch)); } if (Number.isFinite(o.duration)) st.duration = clamp(Number(o.duration), 240, 1200); paint(); },
+    configure(o){ if (!o) return; if (Number.isFinite(o.stretch)){ st.stretch = clamp(Number(o.stretch), 16, 60); knot.setAttribute('aria-valuemin', String(-st.stretch)); knot.setAttribute('aria-valuemax', String(st.stretch)); } if (Number.isFinite(o.duration)) st.duration = clamp(Number(o.duration), 240, 1200); paint(); },
     state(){ return { mounted:true, offset:round(st.offset, 2), controlY:round(BASE_Y + 2 * st.offset, 2), stretch:st.stretch, duration:st.duration, dragging:!!st.dragging, animating:st.animating, oscillations:st.oscillations, lastOscillations:st.lastOscillations, plucks:st.plucks, drags:st.drags, cancels:st.cancels, keys:st.keys, pathD:path.getAttribute('d'), reduced:st.reduced }; }
   };
 }
@@ -59874,7 +59897,7 @@ function sceneArtUri(kind, idx){
 /* 11. scroll-refraction */
 function createScrollRefraction(root){
   const ac = makeAC(); const card = root.closest('.ys273-card') || root;
-  const scroll = $('#ys273RfScroll', root), canvas = $('#ys273RfCanvas', root), compareBtn = $('#ys273RfCompare', root), read = $('#ys273RfRead', root);
+  const scroll = $('#ys273RfScroll', root), track = $('#ys273RfTrack', root), canvas = $('#ys273RfCanvas', root), compareBtn = $('#ys273RfCompare', root), read = $('#ys273RfRead', root);
   bindScrollKeys273(scroll, ac.signal);
   const W = 560, H = 336, DIST = 640, DISP = 14, EDGE = 100, IN_X = .24, IN_Y = 52;
   const ctx = canvas.getContext('2d', { willReadFrequently:true });
@@ -59921,7 +59944,7 @@ function createScrollRefraction(root){
   }
   function draw(){
     if (dead || !strip) return;
-    const p = clamp(st.scrollTop / DIST, 0, 1);
+    const p = clamp(st.scrollTop / st.distance, 0, 1);
     st.p = p;
     const out = ctx.createImageData(W, H), od = out.data, sd = strip.data, yOff = Math.round(p * H * 2);
     if (st.compare){
@@ -59941,7 +59964,7 @@ function createScrollRefraction(root){
           const oi = (y * W + x) * 4;
           if (w > .0005){
             const sxC = x + (cx - x) * IN_X * w;
-            const hoff = DISP * w, voff = DISP * .55 * w;
+            const hoff = st.dispersion * w, voff = st.dispersion * .55 * w;
             const yr = dyBase - voff, yb = dyBase + voff;
             const ir = ((clamp(Math.round(yr), 0, stripH - 1) * W) + clamp(Math.round(sxC + hoff), 0, W - 1)) * 4;
             const ig = ((clamp(Math.round(dyBase), 0, stripH - 1) * W) + clamp(Math.round(sxC), 0, W - 1)) * 4;
@@ -59967,7 +59990,7 @@ function createScrollRefraction(root){
   }
   makeStrip();
   scroll.addEventListener('scroll', () => {
-    st.scrollTop = scroll.scrollTop; st.p = clamp(st.scrollTop / DIST, 0, 1);
+    st.scrollTop = scroll.scrollTop; st.p = clamp(st.scrollTop / st.distance, 0, 1);
     schedule();
   }, { signal: ac.signal, passive:true });
   if (compareBtn) compareBtn.addEventListener('click', e => {
@@ -59978,7 +60001,19 @@ function createScrollRefraction(root){
     root: card,
     destroy(){ st.dead = true; dead = true; ac.abort(); if (rafId) caf(rafId); },
     setCompare(v){ st.compare = !!v; paint(); draw(); },
-    state(){ return { mounted:true, p:round(st.p, 3), scrollTop:round(scroll.scrollTop, 1), maxScroll:Math.max(0, scroll.scrollHeight - scroll.clientHeight), distance:DIST, dispersion:DISP, edge:EDGE, inwardX:IN_X, inwardY:IN_Y, canvas:{ w:W, h:H }, compare:st.compare, frames:st.frames, reduced:st.reduced }; }
+    configure(o){
+      if (!o) return;
+      if (Number.isFinite(o.dispersion)) st.dispersion = clamp(Number(o.dispersion), 2, 32);
+      if (Number.isFinite(o.distance)){
+        const prevP = clamp(scroll.scrollTop / st.distance, 0, 1);
+        st.distance = clamp(Number(o.distance), 160, 2400);
+        if (track) track.style.height = ((scroll.clientHeight || 230) + st.distance) + 'px';
+        scroll.scrollTop = Math.round(prevP * st.distance);
+      }
+      st.scrollTop = scroll.scrollTop;
+      draw(); paint();
+    },
+    state(){ return { mounted:true, p:round(st.p, 3), scrollTop:round(scroll.scrollTop, 1), maxScroll:Math.max(0, scroll.scrollHeight - scroll.clientHeight), distance:st.distance, dispersion:st.dispersion, edge:EDGE, inwardX:IN_X, inwardY:IN_Y, canvas:{ w:W, h:H }, compare:st.compare, frames:st.frames, reduced:st.reduced }; }
   };
 }
 
@@ -59994,10 +60029,10 @@ function createScrollImageZoom(root){
   img.src = sceneArtUri('dawn2', 3);
   function paint(){
     if (st.dead) return;
-    const p = st.reduced ? 1 : clamp(scroll.scrollTop / DIST, 0, 1);
+    const p = st.reduced ? 1 : clamp(scroll.scrollTop / st.distance, 0, 1);
     st.p = p;
-    const scale = START + (1 - START) * p;
-    const radius = MAX_R * (1 - p);
+    const scale = st.start + (1 - st.start) * p;
+    const radius = st.maxRadius * (1 - p);
     frame.style.transform = p >= .999 ? 'none' : `scale(${round(scale, 4)})`;
     frame.style.borderRadius = round(radius, 2) + 'px';
     frame.dataset.scale = String(round(scale, 3));
@@ -60015,7 +60050,22 @@ function createScrollImageZoom(root){
   return {
     root: card,
     destroy(){ st.dead = true; ac.abort(); if (st.rz) caf(st.rz); },
-    state(){ return { mounted:true, p:round(st.p, 3), scale:round(START + (1 - START) * st.p, 3), radius:round(MAX_R * (1 - st.p), 2), start:START, maxRadius:MAX_R, distance:DIST, scrollTop:round(scroll.scrollTop, 1), maxScroll:Math.max(0, scroll.scrollHeight - scroll.clientHeight), reduced:st.reduced, alt:img.getAttribute('alt'), imgSrcReady:!!img.getAttribute('src'), frames:st.frames }; }
+    configure(o){
+      if (!o) return;
+      if (Number.isFinite(o.start)) st.start = clamp(Number(o.start), .1, .95);
+      if (Number.isFinite(o.radius)) st.maxRadius = clamp(Number(o.radius), 0, 80);
+      if (Number.isFinite(o.distance)){
+        const nd = clamp(Number(o.distance), 160, 2400);
+        if (!st.reduced){
+          const prevP = clamp(scroll.scrollTop / st.distance, 0, 1);
+          st.distance = nd;
+          spacer.style.height = ((scroll.clientHeight || 230) + st.distance) + 'px';
+          scroll.scrollTop = Math.round(prevP * st.distance);
+        } else st.distance = nd;
+      }
+      paint();
+    },
+    state(){ return { mounted:true, p:round(st.p, 3), scale:round(st.start + (1 - st.start) * st.p, 3), radius:round(st.maxRadius * (1 - st.p), 2), start:st.start, maxRadius:st.maxRadius, distance:st.distance, scrollTop:round(scroll.scrollTop, 1), maxScroll:Math.max(0, scroll.scrollHeight - scroll.clientHeight), reduced:st.reduced, alt:img.getAttribute('alt'), imgSrcReady:!!img.getAttribute('src'), frames:st.frames }; }
   };
 }
 
@@ -60031,7 +60081,7 @@ function createScrollPathDrawing(root){
   if (st.reduced){ track.style.height = '100%'; track.dataset.reduced = '1'; }
   function paint(){
     if (st.dead) return;
-    const p = st.reduced ? 1 : clamp(scroll.scrollTop / DIST, 0, 1);
+    const p = st.reduced ? 1 : clamp(scroll.scrollTop / st.distance, 0, 1);
     st.p = p;
     const off = round(1 - p, 4);
     path.style.strokeDashoffset = String(off);
@@ -60052,8 +60102,22 @@ function createScrollPathDrawing(root){
   return {
     root: card,
     destroy(){ st.dead = true; ac.abort(); },
-    configure(o){ if (!o) return; if (Number.isFinite(o.width)) st.width = clamp(Number(o.width), 2, 10); paint(); },
-    state(){ return { mounted:true, p:round(st.p, 3), scrollTop:round(scroll.scrollTop, 1), maxScroll:Math.max(0, scroll.scrollHeight - scroll.clientHeight), distance:DIST, width:st.width, dashOffset:round(1 - st.p, 4), pathLength:1, viewBox:'0 0 320 180', reduced:st.reduced, frames:st.frames }; }
+    configure(o){
+      if (!o) return;
+      if (Number.isFinite(o.width)) st.width = clamp(Number(o.width), 2, 10);
+      if (Number.isFinite(o.distance)){
+        const nd = clamp(Number(o.distance), 160, 2400);
+        if (!st.reduced){
+          const prevP = clamp(scroll.scrollTop / st.distance, 0, 1);
+          st.distance = nd;
+          track.style.height = ((scroll.clientHeight || 230) + st.distance) + 'px';
+          scroll.scrollTop = Math.round(prevP * st.distance);
+          st.scrollTop = scroll.scrollTop;
+        } else st.distance = nd;
+      }
+      paint();
+    },
+    state(){ return { mounted:true, p:round(st.p, 3), scrollTop:round(scroll.scrollTop, 1), maxScroll:Math.max(0, scroll.scrollHeight - scroll.clientHeight), distance:st.distance, width:st.width, dashOffset:round(1 - st.p, 4), pathLength:1, viewBox:'0 0 320 180', reduced:st.reduced, frames:st.frames }; }
   };
 }
 
@@ -60068,13 +60132,13 @@ function createScrollStory(root){
   const smooth = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
   function paint(){
     if (st.dead) return;
-    const p = st.reduced ? 0 : clamp(scroll.scrollTop / DIST, 0, 1);
+    const p = st.reduced ? 0 : clamp(scroll.scrollTop / st.distance, 0, 1);
     st.p = p;
     let op;
     if (st.reduced) op = [1, 0, 0];
     else {
-      const u1 = smooth((p - (T1 - FADE / 2)) / FADE);
-      const u2 = smooth((p - (T2 - FADE / 2)) / FADE);
+      const u1 = smooth((p - (T1 - st.fade / 2)) / st.fade);
+      const u2 = smooth((p - (T2 - st.fade / 2)) / st.fade);
       op = [1 - u1, u1 * (1 - u2), u2];
     }
     const active = p < T1 ? 0 : (p < T2 ? 1 : 2);
@@ -60098,7 +60162,22 @@ function createScrollStory(root){
   return {
     root: card,
     destroy(){ st.dead = true; ac.abort(); if (st.rz) caf(st.rz); },
-    state(){ return { mounted:true, p:round(st.p, 3), scrollTop:round(scroll.scrollTop, 1), maxScroll:Math.max(0, scroll.scrollHeight - scroll.clientHeight), distance:DIST, fade:Math.round(FADE * 100), thresholds:[T1, T2], activeScene:st.active, accessibleScene:st.active, opacities:scenes.map(el => round(Number(el.dataset.opacity || 0), 3)), ariaHidden:scenes.map(el => el.getAttribute('aria-hidden')), reduced:st.reduced, frames:st.frames }; }
+    configure(o){
+      if (!o) return;
+      if (Number.isFinite(o.fade)) st.fade = clamp(Number(o.fade), 4, 24) / 100;
+      if (Number.isFinite(o.distance)){
+        const nd = clamp(Number(o.distance), 160, 2400);
+        if (!st.reduced){
+          const prevP = clamp(scroll.scrollTop / st.distance, 0, 1);
+          st.distance = nd;
+          track.style.height = ((scroll.clientHeight || 230) + st.distance) + 'px';
+          scroll.scrollTop = Math.round(prevP * st.distance);
+          st.scrollTop = scroll.scrollTop;
+        } else st.distance = nd;
+      }
+      paint();
+    },
+    state(){ return { mounted:true, p:round(st.p, 3), scrollTop:round(scroll.scrollTop, 1), maxScroll:Math.max(0, scroll.scrollHeight - scroll.clientHeight), distance:st.distance, fade:Math.round(st.fade * 100), thresholds:[T1, T2], activeScene:st.active, accessibleScene:st.active, opacities:scenes.map(el => round(Number(el.dataset.opacity || 0), 3)), ariaHidden:scenes.map(el => el.getAttribute('aria-hidden')), reduced:st.reduced, frames:st.frames }; }
   };
 }
 
@@ -60884,10 +60963,10 @@ const API273 = {
   get kanbanDragDrop(){ return withInst('kd', { move:(i, col) => REG.kd && REG.kd.move(i, col), configure:o => REG.kd && REG.kd.configure(o) }); },
   get collapsibleSidebar(){ return withInst('cs', { toggle:() => REG.cs && REG.cs.toggle(), configure:o => REG.cs && REG.cs.configure(o) }); },
   get springRope(){ return withInst('sr', { pull:off => REG.sr && REG.sr.pull(off), configure:o => REG.sr && REG.sr.configure(o) }); },
-  get scrollRefraction(){ return withInst('rf', { setCompare:v => REG.rf && REG.rf.setCompare(v) }); },
-  get scrollImageZoom(){ return withInst('iz', {}); },
+  get scrollRefraction(){ return withInst('rf', { setCompare:v => REG.rf && REG.rf.setCompare(v), configure:o => REG.rf && REG.rf.configure(o) }); },
+  get scrollImageZoom(){ return withInst('iz', { configure:o => REG.iz && REG.iz.configure(o) }); },
   get scrollPathDrawing(){ return withInst('pd', { configure:o => REG.pd && REG.pd.configure(o) }); },
-  get scrollStory(){ return withInst('ss', {}); },
+  get scrollStory(){ return withInst('ss', { configure:o => REG.ss && REG.ss.configure(o) }); },
   get ringGallery(){ return withInst('rg', { next:() => REG.rg && REG.rg.next(), prev:() => REG.rg && REG.rg.prev(), configure:o => REG.rg && REG.rg.configure(o) }); },
   get verificationCodeInput(){ return withInst('vc', { setValue:v => REG.vc && REG.vc.setValue(v), focus:() => REG.vc && REG.vc.focus(), configure:o => REG.vc && REG.vc.configure(o) }); },
   get copyConfirmation(){ return withInst('cc', { configure:o => REG.cc && REG.cc.configure(o) }); },
@@ -65372,7 +65451,7 @@ html[data-anim="off"] .ys268-ring-timer circle{ animation:none !important; }
 /* 11) scroll-refraction */
 .ys273-rf-ctl{ display:flex; align-items:center; gap:8px; margin-bottom:5px; min-width:0; }
 .ys273-rf-ctl .ys273-read{ flex:1; margin:0; min-height:0; text-align:right; }
-.ys273-rf-scroll, .ys273-iz-scroll, .ys273-pd-scroll, .ys273-ss-scroll{ position:relative; width:100%; height:230px; overflow-y:auto; overflow-x:hidden; border:0; border-radius:12px; box-shadow:inset 0 0 0 1px var(--rule-2); background:#e9e3d8; outline:none; scrollbar-width:thin; overscroll-behavior:contain; }
+.ys273-rf-scroll, .ys273-iz-scroll, .ys273-pd-scroll, .ys273-ss-scroll{ position:relative; width:100%; height:230px; overflow-y:auto; overflow-x:hidden; border:0; border-radius:12px; box-shadow:inset 0 0 0 1px var(--rule-2); background:#e9e3d8; outline:none; scrollbar-width:thin; overscroll-behavior:auto; }
 .ys273-rf-scroll:focus-visible, .ys273-iz-scroll:focus-visible, .ys273-pd-scroll:focus-visible, .ys273-ss-scroll:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
 .ys273-rf-track{ height:870px; }
 .ys273-rf-sticky{ position:sticky; top:0; height:230px; width:100%; overflow:hidden; border-radius:11px; }
@@ -65422,6 +65501,7 @@ html[data-anim="off"] .ys268-ring-timer circle{ animation:none !important; }
 .ys273-vc-cell.is-filled{ background:var(--paper); }
 .ys273-vc-cell.is-active{ border-color:var(--seal); box-shadow:inset 0 0 0 2px var(--seal); background:var(--paper); }
 .ys273-vc-boxes[data-complete="1"] .ys273-vc-cell{ border-color:var(--seal-deep); background:var(--paper); }
+.ys273-vc-boxes[data-focus="1"][data-complete="1"]{ outline:2px solid var(--seal); outline-offset:2px; border-radius:11px; }
 .ys273-vc-input{ position:absolute; inset:0; z-index:2; width:100%; height:44px; margin:0; padding:0; border:0; background:transparent; color:transparent; caret-color:transparent; opacity:.01; font-size:16px; cursor:text; outline:none; }
 .ys273-vc-input::selection{ background:transparent; color:transparent; }
 

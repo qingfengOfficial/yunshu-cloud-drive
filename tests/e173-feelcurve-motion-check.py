@@ -974,6 +974,145 @@ def main():
             pg.wait_for_timeout(200)
         check('verification-code-input：Esc 冒泡不被输入框吞掉，可关闭分享抽屉', t_vc_escape)
 
+        def t_focus_and_configs():
+            # mute / decibel: real mouse drag must focus the slider so Arrow keys keep working
+            open_theme(pg); scroll_card(pg, '#ys273MmCard', '#themePop .es-right'); pg.wait_for_timeout(140)
+            box = pg.locator('#ys273MmSlider').bounding_box(); sy = box['y'] + box['height'] / 2
+            pg.mouse.move(box['x'] + box['width'] * .2, sy); pg.mouse.down(); pg.mouse.move(box['x'] + box['width'] * .5, sy, steps=6); pg.mouse.up(); pg.wait_for_timeout(80)
+            e80.eq(pg.evaluate("() => document.activeElement && document.activeElement.id"), 'ys273MmSlider', 'mute slider focused after drag')
+            k0, v0 = st(pg, 'muteMemory')['keys'], st(pg, 'muteMemory')['volume']
+            pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(60)
+            sm = st(pg, 'muteMemory'); e80.ok(sm['keys'] == k0 + 1 and sm['volume'] == min(100, v0 + 5), 'mute arrow works after drag: %s' % {k:sm[k] for k in ('keys','volume')})
+            scroll_card(pg, '#ys273DmCard', '#themePop .es-right'); pg.wait_for_timeout(140)
+            box = pg.locator('#ys273DmSlider').bounding_box(); sy = box['y'] + box['height'] / 2
+            pg.mouse.move(box['x'] + box['width'] * .2, sy); pg.mouse.down(); pg.mouse.move(box['x'] + box['width'] * .5, sy, steps=6); pg.mouse.up(); pg.wait_for_timeout(80)
+            e80.eq(pg.evaluate("() => document.activeElement && document.activeElement.id"), 'ys273DmSlider', 'decibel slider focused after drag')
+            kd0, d0 = st(pg, 'decibelMeter')['keys'], st(pg, 'decibelMeter')['gainDb']
+            pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(60)
+            sd = st(pg, 'decibelMeter'); e80.ok(sd['keys'] == kd0 + 1 and approx(sd['gainDb'], min(6, d0 + 1), 0.11), 'decibel arrow works after drag: %s' % {k:sd[k] for k in ('keys','gainDb')})
+            # waveform height endpoints 42..80 rescale existing bars
+            pg.evaluate("() => __YS273.waveformSeek.configure({height:42})"); w42 = st(pg, 'waveformSeek')
+            h42 = pg.evaluate("() => Math.max(...[...document.querySelectorAll('#ys273WsBars .ys273-ws-bar')].map(e => e.getBoundingClientRect().height))")
+            e80.ok(w42['maxHeight'] == 42 and 39 < h42 <= 42.1, 'waveform height 42 applied: state=%s dom=%s' % (w42['maxHeight'], h42))
+            pg.evaluate("() => __YS273.waveformSeek.configure({height:80})"); w80 = st(pg, 'waveformSeek')
+            h80 = pg.evaluate("() => Math.max(...[...document.querySelectorAll('#ys273WsBars .ys273-ws-bar')].map(e => e.getBoundingClientRect().height))")
+            e80.ok(w80['maxHeight'] == 80 and 75 < h80 <= 80.1, 'waveform height 80 applied: state=%s dom=%s' % (w80['maxHeight'], h80))
+            pg.evaluate("() => __YS273.waveformSeek.configure({height:999})"); e80.eq(st(pg, 'waveformSeek')['maxHeight'], 80, 'waveform height clamps to 80')
+            pg.evaluate("() => __YS273.waveformSeek.configure({height:60})")
+            close_theme(pg)
+            # cart max focus handoff
+            open_storage(pg); scroll_card(pg, '#ys273CuCard', '#e62StBody'); pg.wait_for_timeout(140)
+            q1_0 = st(pg, 'cartUpdates')['qty'][1]
+            plus1 = pg.locator('#ys273CuCard .ys273-cu-row[data-row="1"] .ys273-cu-plus')
+            for n in range(q1_0 + 1, 10):
+                plus1.click(); pg.wait_for_function("(n) => __YS273.cartUpdates.qty[1] === n", arg=n, timeout=900)
+            act = pg.evaluate("() => ({ minus: !!(document.activeElement && document.activeElement.classList.contains('ys273-cu-minus')), row: document.activeElement && document.activeElement.closest && document.activeElement.closest('.ys273-cu-row') ? document.activeElement.closest('.ys273-cu-row').dataset.row : null })")
+            e80.ok(act['minus'] and act['row'] == '1' and st(pg, 'cartUpdates')['plusDisabled'][1], 'disabled max plus hands focus to same-row minus: %s' % act)
+            minus1 = pg.locator('#ys273CuCard .ys273-cu-row[data-row="1"] .ys273-cu-minus')
+            for n in range(8, q1_0 - 1, -1):
+                minus1.click(); pg.wait_for_function("(n) => __YS273.cartUpdates.qty[1] === n", arg=n, timeout=900)
+            # spring-rope stretch endpoint 16 and clamp 60
+            scroll_card(pg, '#ys273SrCard', '#e62StBody'); pg.wait_for_timeout(140)
+            pg.evaluate("() => __YS273.springRope.configure({stretch:16})"); pg.wait_for_timeout(30)
+            sr16 = st(pg, 'springRope'); e80.ok(sr16['stretch'] == 16 and pg.locator('#ys273SrKnot').get_attribute('aria-valuemin') == '-16' and pg.locator('#ys273SrKnot').get_attribute('aria-valuemax') == '16', 'stretch endpoint 16 accepted: %s' % sr16['stretch'])
+            pulled = pg.evaluate("() => { __YS273.springRope.pull(-50); const q = __YS273.springRope; return { offset:q.offset, controlY:q.controlY }; }")
+            e80.ok(approx(pulled['offset'], -16, 0.01) and approx(pulled['controlY'], 43, 0.05), 'stretch 16 clamps pull and doubles control offset: %s' % pulled)
+            pg.locator('#ys273SrKnot').focus(); pg.keyboard.press('Escape'); pg.wait_for_timeout(40)
+            pg.evaluate("() => __YS273.springRope.configure({stretch:999})"); e80.eq(st(pg, 'springRope')['stretch'], 60, 'stretch clamps at 60')
+            pg.evaluate("() => __YS273.springRope.configure({stretch:40})")
+            # gantt radius endpoints
+            pg.evaluate("() => __YS273.ganttSchedule.configure({radius:1})"); e80.eq(st(pg, 'ganttSchedule')['radius'], 2, 'gantt radius clamps min 2')
+            pg.evaluate("() => __YS273.ganttSchedule.configure({radius:99})"); e80.eq(st(pg, 'ganttSchedule')['radius'], 14, 'gantt radius clamps max 14')
+            pg.evaluate("() => __YS273.ganttSchedule.configure({radius:8})")
+            close_storage(pg)
+            # VC complete state still shows a visible focus ring
+            open_share(pg); scroll_share('#ys273VcCard'); pg.wait_for_timeout(140)
+            pg.locator('#ys273VcInput').focus(); pg.keyboard.type('135790')
+            pg.wait_for_function("() => document.querySelector('#ys273VcBoxes').dataset.complete === '1'", timeout=900); pg.wait_for_timeout(60)
+            vc = pg.evaluate("() => { const b=document.querySelector('#ys273VcBoxes'), c=getComputedStyle(b); return { focus:b.dataset.focus, complete:b.dataset.complete, style:c.outlineStyle, width:parseFloat(c.outlineWidth), active:document.querySelectorAll('#ys273VcBoxes .is-active').length }; }")
+            e80.ok(vc['focus'] == '1' and vc['complete'] == '1' and vc['style'] == 'solid' and vc['width'] >= 1.5 and vc['active'] == 0, 'complete VC keeps a visible focus ring: %s' % vc)
+            pg.evaluate("() => document.querySelector('#ys273VcInput').blur()"); pg.wait_for_timeout(40)
+            e80.eq(pg.evaluate("() => getComputedStyle(document.querySelector('#ys273VcBoxes')).outlineStyle"), 'none', 'VC focus ring removed on blur')
+            close_all(pg)
+        check('审计补强：滑杆拖后聚焦可键盘 / 波形柱高 42–80 / 加购满额焦点接力 / 绳索 16–60 / 甘特圆角 2–14 / 验证码满格焦点环', t_focus_and_configs)
+
+        def t_scroll_configs():
+            open_help(pg)
+            # refraction: dispersion 2..32 + distance progress preservation
+            scroll_card(pg, '#ys273RfCard', '#drawerPanel .panel-body.guide'); pg.wait_for_timeout(140)
+            checksum = """() => { const c=document.querySelector('#ys273RfCanvas'), g=c.getContext('2d'); const d=g.getImageData(0,0,560,80).data; let s=0; for(let i=0;i<d.length;i+=4){ s=(s*33+d[i]*3+d[i+1]*5+d[i+2]*7)>>>0; } return s; }"""
+            pg.evaluate("() => { document.querySelector('#ys273RfScroll').scrollTop = 0; }"); pg.wait_for_timeout(80)
+            pg.evaluate("() => __YS273.scrollRefraction.configure({dispersion:2})"); pg.wait_for_timeout(40)
+            rf_lo = st(pg, 'scrollRefraction'); h_lo = pg.evaluate(checksum)
+            pg.evaluate("() => __YS273.scrollRefraction.configure({dispersion:32})"); pg.wait_for_timeout(40)
+            rf_hi = st(pg, 'scrollRefraction'); h_hi = pg.evaluate(checksum)
+            e80.ok(rf_lo['dispersion'] == 2 and rf_hi['dispersion'] == 32 and h_lo != h_hi, 'refraction dispersion 2..32 changes render: %s->%s' % (rf_lo['dispersion'], rf_hi['dispersion']))
+            pg.evaluate("() => __YS273.scrollRefraction.configure({dispersion:999})"); e80.eq(st(pg, 'scrollRefraction')['dispersion'], 32, 'dispersion clamps at 32')
+            pg.evaluate("() => { document.querySelector('#ys273RfScroll').scrollTop = 320; }")
+            pg.wait_for_function("() => Math.abs(__YS273.scrollRefraction.p - 0.5) <= 0.02", timeout=1500); pg.wait_for_timeout(60)
+            pg.evaluate("() => __YS273.scrollRefraction.configure({distance:800})"); pg.wait_for_timeout(80)
+            rf8 = st(pg, 'scrollRefraction'); e80.ok(rf8['distance'] == 800 and approx(rf8['p'], .5, .03) and approx(rf8['scrollTop'], 400, 3) and approx(rf8['maxScroll'], 800, 2), 'refraction distance 800 keeps progress: %s' % {k:rf8[k] for k in ('distance','p','scrollTop','maxScroll')})
+            pg.evaluate("() => __YS273.scrollRefraction.configure({distance:640, dispersion:14})"); pg.wait_for_timeout(80)
+            rf6 = st(pg, 'scrollRefraction'); e80.ok(rf6['distance'] == 640 and rf6['dispersion'] == 14 and approx(rf6['p'], .5, .03) and approx(rf6['scrollTop'], 320, 3) and approx(rf6['maxScroll'], 640, 2), 'refraction restore keeps progress: %s' % {k:rf6[k] for k in ('distance','dispersion','p','scrollTop','maxScroll')})
+            # boundary scrolling chains to drawer via keyboard and wheel
+            e80.eq(pg.evaluate("() => getComputedStyle(document.querySelector('#ys273RfScroll')).overscrollBehaviorY"), 'auto', 'scroll region allows chaining at boundary')
+            pg.evaluate("() => { const c=document.querySelector('#drawer'), el=document.querySelector('#ys273RfScroll'); c.scrollTop = 800; el.scrollTop = 9999; el.focus({preventScroll:true}); }"); pg.wait_for_timeout(120)
+            bnd = pg.evaluate("() => { const c=document.querySelector('#drawer'), el=document.querySelector('#ys273RfScroll'); return { drawer:c.scrollTop, dmax:c.scrollHeight-c.clientHeight, inner:el.scrollTop, imax:el.scrollHeight-el.clientHeight, active:document.activeElement && document.activeElement.id }; }")
+            e80.ok(bnd['inner'] >= bnd['imax'] - 1 and bnd['active'] == 'ys273RfScroll', 'refraction inner at bottom & focused: %s' % bnd)
+            pg.keyboard.press('ArrowDown'); pg.wait_for_timeout(160)
+            aft = pg.evaluate("() => document.querySelector('#drawer').scrollTop")
+            e80.ok(aft > bnd['drawer'] + 4, 'ArrowDown at inner bottom scrolls outer drawer: %s -> %s (state=%s)' % (bnd['drawer'], aft, bnd))
+            pg.mouse.move(300, 300); pg.evaluate("() => { const el=document.querySelector('#ys273RfScroll'); el.scrollIntoView({block:'center'}); el.scrollTop = 9999; }"); pg.wait_for_timeout(100)
+            box = pg.locator('#ys273RfScroll').bounding_box(); e80.ok(box and box['y'] >= 0 and box['y'] + box['height'] <= 900 and box['x'] >= 0, 'refraction scroll visible in viewport for wheel: %s' % box)
+            pg.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2); pg.wait_for_timeout(40)
+            wpre = pg.evaluate("() => ({ drawer:document.querySelector('#drawer').scrollTop, inner:document.querySelector('#ys273RfScroll').scrollTop })")
+            pg.mouse.wheel(0, 180); pg.wait_for_timeout(220)
+            wpost = pg.evaluate("() => ({ drawer:document.querySelector('#drawer').scrollTop, inner:document.querySelector('#ys273RfScroll').scrollTop })")
+            e80.ok(wpost['drawer'] > wpre['drawer'] + 30 and wpost['inner'] >= wpre['inner'] - 1, 'wheel at inner bottom chains to drawer: %s -> %s' % (wpre, wpost))
+            pg.evaluate("() => { document.querySelector('#ys273RfScroll').scrollTop = 0; }"); pg.wait_for_timeout(60)
+
+            # image zoom: configure start/radius/distance, preserving p
+            scroll_card(pg, '#ys273IzCard', '#drawerPanel .panel-body.guide'); pg.wait_for_timeout(140)
+            pg.evaluate("() => { document.querySelector('#ys273IzScroll').scrollTop = 250; }")
+            pg.wait_for_function("() => Math.abs(__YS273.scrollImageZoom.p - 0.5) <= 0.02", timeout=1500); pg.wait_for_timeout(60)
+            pg.evaluate("() => __YS273.scrollImageZoom.configure({start:.5, radius:20, distance:600})"); pg.wait_for_timeout(80)
+            iz = st(pg, 'scrollImageZoom')
+            izg = pg.evaluate("() => { const f=document.querySelector('#ys273IzFrame'), cs=getComputedStyle(f), m=new DOMMatrixReadOnly(cs.transform); return { scale:m.a, radius:parseFloat(cs.borderTopLeftRadius) }; }")
+            e80.ok(iz['start'] == .5 and iz['maxRadius'] == 20 and iz['distance'] == 600 and approx(iz['p'], .5, .03) and approx(iz['scrollTop'], 300, 3) and approx(iz['maxScroll'], 600, 2) and approx(iz['scale'], .75, .01) and approx(iz['radius'], 10, .2) and approx(izg['scale'], .75, .01) and approx(izg['radius'], 10, .5), 'image zoom configure start/radius/distance: %s / %s' % ({k:iz[k] for k in ('start','maxRadius','distance','p','scrollTop','maxScroll','scale','radius')}, izg))
+            pg.evaluate("() => __YS273.scrollImageZoom.configure({start:.65, radius:36, distance:500})"); pg.wait_for_timeout(80)
+            izr = st(pg, 'scrollImageZoom'); e80.ok(izr['start'] == .65 and izr['maxRadius'] == 36 and izr['distance'] == 500 and approx(izr['p'], .5, .03) and approx(izr['scrollTop'], 250, 3) and approx(izr['scale'], .825, .01) and approx(izr['radius'], 18, .2), 'image zoom restore keeps p=.5: %s' % {k:izr[k] for k in ('start','maxRadius','distance','p','scrollTop','scale','radius')})
+            pg.evaluate("() => { document.querySelector('#ys273IzScroll').scrollTop = 0; }"); pg.wait_for_timeout(60)
+
+            # path drawing: distance configure + width endpoint 2
+            scroll_card(pg, '#ys273PdCard', '#drawerPanel .panel-body.guide'); pg.wait_for_timeout(140)
+            pg.evaluate("() => { document.querySelector('#ys273PdScroll').scrollTop = 200; }")
+            pg.wait_for_function("() => Math.abs(__YS273.scrollPathDrawing.p - 0.5) <= 0.02", timeout=1500); pg.wait_for_timeout(60)
+            pg.evaluate("() => __YS273.scrollPathDrawing.configure({distance:800})"); pg.wait_for_timeout(80)
+            pd8 = st(pg, 'scrollPathDrawing'); e80.ok(pd8['distance'] == 800 and approx(pd8['p'], .5, .03) and approx(pd8['scrollTop'], 400, 3) and approx(pd8['maxScroll'], 800, 2) and approx(pd8['dashOffset'], .5, .03), 'path distance 800 keeps progress: %s' % {k:pd8[k] for k in ('distance','p','scrollTop','maxScroll','dashOffset')})
+            pg.evaluate("() => __YS273.scrollPathDrawing.configure({width:2, distance:400})"); pg.wait_for_timeout(80)
+            pd2 = st(pg, 'scrollPathDrawing'); pw2 = pg.evaluate("() => getComputedStyle(document.querySelector('#ys273PdPath')).strokeWidth")
+            e80.ok(pd2['width'] == 2 and pd2['distance'] == 400 and approx(pd2['p'], .5, .03) and approx(pd2['scrollTop'], 200, 3) and approx(pd2['dashOffset'], .5, .03) and pw2 == '2px', 'path width 2 / distance restore: %s / %s' % ({k:pd2[k] for k in ('width','distance','p','scrollTop','dashOffset')}, pw2))
+            pg.evaluate("() => __YS273.scrollPathDrawing.configure({width:5})"); pg.evaluate("() => { document.querySelector('#ys273PdScroll').scrollTop = 0; }"); pg.wait_for_timeout(60)
+
+            # story: fade 4..24 + distance progress preservation
+            scroll_card(pg, '#ys273SsCard', '#drawerPanel .panel-body.guide'); pg.wait_for_timeout(140)
+            pg.evaluate("() => __YS273.scrollStory.configure({fade:4})"); pg.wait_for_timeout(60)
+            pg.evaluate("() => { document.querySelector('#ys273SsScroll').scrollTop = 90; }")
+            pg.wait_for_function("() => Math.abs(__YS273.scrollStory.p - 0.225) <= 0.01", timeout=1500); pg.wait_for_timeout(80)
+            ss4 = st(pg, 'scrollStory'); e80.ok(ss4['fade'] == 4 and ss4['opacities'] == [1,0,0], 'story fade 4%% narrows crossfade (p=.225 solid scene0): %s' % {k:ss4[k] for k in ('fade','p','opacities')})
+            pg.evaluate("() => __YS273.scrollStory.configure({fade:24})"); pg.wait_for_timeout(80)
+            ss24 = st(pg, 'scrollStory'); e80.ok(ss24['fade'] == 24 and 0.2 < ss24['opacities'][0] < 0.8 and 0.2 < ss24['opacities'][1] < 0.8, 'story fade 24%% widens crossfade (p=.225 crossfading): %s' % {k:ss24[k] for k in ('fade','opacities')})
+            pg.evaluate("() => __YS273.scrollStory.configure({fade:99})"); e80.eq(st(pg, 'scrollStory')['fade'], 24, 'story fade clamps max 24')
+            pg.evaluate("() => { document.querySelector('#ys273SsScroll').scrollTop = 200; }")
+            pg.wait_for_function("() => Math.abs(__YS273.scrollStory.p - 0.5) <= 0.02", timeout=1500); pg.wait_for_timeout(60)
+            pg.evaluate("() => __YS273.scrollStory.configure({distance:800, fade:12})"); pg.wait_for_timeout(80)
+            ss8 = st(pg, 'scrollStory'); e80.ok(ss8['distance'] == 800 and ss8['fade'] == 12 and approx(ss8['p'], .5, .03) and approx(ss8['scrollTop'], 400, 3) and approx(ss8['maxScroll'], 800, 2), 'story distance 800 keeps progress: %s' % {k:ss8[k] for k in ('distance','fade','p','scrollTop','maxScroll')})
+            pg.evaluate("() => __YS273.scrollStory.configure({distance:400})"); pg.wait_for_timeout(80)
+            ssr = st(pg, 'scrollStory'); e80.ok(ssr['distance'] == 400 and approx(ssr['p'], .5, .03) and approx(ssr['scrollTop'], 200, 3) and approx(ssr['maxScroll'], 400, 2), 'story distance restore keeps progress: %s' % {k:ssr[k] for k in ('distance','p','scrollTop','maxScroll')})
+            pg.evaluate("() => { document.querySelector('#ys273SsScroll').scrollTop = 0; }"); pg.wait_for_timeout(60)
+            close_all(pg)
+        check('审计补强：滚动折射色散 2–32 / 四类滚动调整行程保留进度 / 滚到边界方向键与滚轮继续滚动外层', t_scroll_configs)
+
         # ---------- Desktop screenshots & errors ----------
         def t_desktop_shots():
             close_all(pg); open_theme(pg)
