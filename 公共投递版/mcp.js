@@ -9,7 +9,7 @@ const crypto = require('crypto');
 
 const SERVER_NAME = 'yunshu-drive';
 const SERVER_TITLE = '云枢网盘 Yunshu Drive';
-const SERVER_VERSION = process.env.YUNSHU_MCP_VERSION || '2.5.0';
+const SERVER_VERSION = process.env.YUNSHU_MCP_VERSION || '2.6.0';
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const DEFAULT_PROTOCOL = PROTOCOL_VERSIONS[0];
 const MAX_TEXT_RESULT = 48000;

@@ -1,6 +1,6 @@
 # Yunshu Drive · Deployment Guide
 
-Applies to the current v2.5.0 Editorial Edition source (feature baseline E159). Requirements: **Node.js ≥ 18**, zero npm dependencies, no database/Redis/build step.
+Applies to the current v2.6.0 Intuitive Edition source (feature baseline E173). Requirements: **Node.js ≥ 18**, zero npm dependencies, no database/Redis/build step.
 
 ## 1. Source package layout
 
@@ -11,7 +11,7 @@ Applies to the current v2.5.0 Editorial Edition source (feature baseline E159). 
 | `start-account.sh`, `start-public.sh`, `start-both.sh` | Root start scripts for both editions |
 | `一键部署.sh`, `一键部署-手机.sh`, `账户空间版/`, `公共投递版/` | Ready-to-run dual-edition directories and one-click deployment scripts |
 | `config.example.account.json`, `config.example.public.json` | Sanitized config examples (copy to `config.json` / `config.public.json`) |
-| `VERSION` | Release version (`2.5.0`) |
+| `VERSION` | Release version (`2.6.0`) |
 | `docs/配置指南.md` / `docs/en/CONFIGURATION.md` | Full configuration reference (Chinese / English) |
 | `docs/部署指南.md` / `docs/en/DEPLOYMENT.md` | This guide (Chinese / English) |
 | `docs/源码包文件与配置说明.md` / `docs/en/PACKAGE-FILES-AND-CONFIG.md` | Source package file list, required/optional files, `package.json` and startup, hosted platform (WorkBuddy) runtime requirements and troubleshooting (Chinese / English) |
@@ -24,7 +24,7 @@ Applies to the current v2.5.0 Editorial Edition source (feature baseline E159). 
 ## 2. Quick start on a host
 
 ```bash
-cd yunshu-drive-v2.5.0-*
+cd yunshu-drive-v2.6.0-*
 cp config.example.account.json config.json
 cp config.example.public.json config.public.json
 bash start-account.sh    # account edition on 8088

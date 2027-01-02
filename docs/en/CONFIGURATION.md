@@ -1,6 +1,6 @@
 # Yunshu Drive · Configuration Guide
 
-Applies to the current v2.5.0 Editorial Edition source (feature baseline E159; Node.js ≥ 18, zero npm dependencies). Configuration files are JSON; restart the process after editing. Environment variables override JSON for the current process only and are never written back to disk.
+Applies to the current v2.6.0 Intuitive Edition source (feature baseline E173; Node.js ≥ 18, zero npm dependencies). Configuration files are JSON; restart the process after editing. Environment variables override JSON for the current process only and are never written back to disk.
 
 ## 1. Config files and minimal startup
 
@@ -13,7 +13,7 @@ Applies to the current v2.5.0 Editorial Edition source (feature baseline E159; N
 First run from the source package — copy the sanitized examples to the filenames used by the scripts (the repository root already ships sanitized files with these names, so you may skip this):
 
 ```bash
-cd yunshu-drive-v2.5.0-*
+cd yunshu-drive-v2.6.0-*
 cp config.example.account.json config.json
 cp config.example.public.json config.public.json
 bash start-account.sh     # or start-public.sh / start-both.sh

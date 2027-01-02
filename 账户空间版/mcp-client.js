@@ -9,7 +9,7 @@
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const DEFAULT_PROTOCOL = '2025-06-18';
-const CLIENT_INFO = { name: 'yunshu-drive-mcp-client', title: '云枢网盘 MCP 客户端', version: '2.5.0' };
+const CLIENT_INFO = { name: 'yunshu-drive-mcp-client', title: '云枢网盘 MCP 客户端', version: '2.6.0' };
 
 class McpClientError extends Error {
   constructor(message, code, data) {

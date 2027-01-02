@@ -1,6 +1,6 @@
 # Yunshu Drive MCP Support
 
-> Applies to v2.5.0 Editorial Edition. MCP (Model Context Protocol) lets external AI clients read and write Yunshu files, and lets Yunshu consume external MCP tools, resources, and prompts. The implementation lives in `mcp.js` and `mcp-client.js` with **zero new dependencies** — only Node.js ≥ 18 is required. For a step-by-step client setup walkthrough, see the [Agent Operations & Setup Guide](Agent-Setup.md).
+> Applies to v2.6.0 Intuitive Edition. MCP (Model Context Protocol) lets external AI clients read and write Yunshu files, and lets Yunshu consume external MCP tools, resources, and prompts. The implementation lives in `mcp.js` and `mcp-client.js` with **zero new dependencies** — only Node.js ≥ 18 is required. For a step-by-step client setup walkthrough, see the [Agent Operations & Setup Guide](Agent-Setup.md).
 
 ## Two directions
 

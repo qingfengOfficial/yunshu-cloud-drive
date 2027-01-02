@@ -40497,6 +40497,15 @@ function applyPreviewOnly(kind, value){
   const fineMQ = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : { matches:false };
   const motionOn = () => !reduceMQ.matches && docEl.dataset.anim !== 'off';
   const fineOn = () => !!fineMQ.matches;
+  const isEn166 = () => (docEl.getAttribute('lang') === 'en') || !!(window.YunshuI18n && window.YunshuI18n.lang === 'en');
+  function unstaggerText(el){
+    if (!el) return;
+    if (el.querySelector('.ys266-stag-u') && el.dataset.ys266StagText != null){
+      el.textContent = el.dataset.ys266StagText;
+      el.dataset.ys266StagText = '';
+      el.removeAttribute('aria-label');
+    }
+  }
 
   const api = {
     batch: 'E166',
@@ -41085,6 +41094,7 @@ function applyPreviewOnly(kind, value){
 
   function splitStaggerText(el, isDrawer){
     if (!el || !motionOn()) return false;
+    if (isEn166()){ unstaggerText(el); return false; }
     if (!('Intl' in window) || !Intl.Segmenter) return false;
     const text = el.textContent || '';
     if (!text.trim()) return false;
@@ -42043,6 +42053,25 @@ function applyPreviewOnly(kind, value){
     $$('.toast', toasts).forEach(t => { if (t.classList.contains('is-out')) makeGhost(t); });
     api.toastExit = { ghosts: () => $$('.ys266-toast-ghost').length };
   })();
+
+  window.addEventListener('ys:langchange', () => {
+    const en = isEn166();
+    $$('.empty h2').forEach(h => {
+      if (en) unstaggerText(h);
+      else if (motionOn()){
+        h.dataset.ys266StagText = '';
+        splitStaggerText(h, false);
+      }
+    });
+    const dn = document.getElementById('drawerName');
+    if (dn){
+      if (en) unstaggerText(dn);
+      else if (motionOn()){
+        dn.dataset.ys266StagText = '';
+        splitStaggerText(dn, true);
+      }
+    }
+  });
 
   window.__YS266 = api;
 })();
@@ -43125,13 +43154,26 @@ function vfResetFrames(){
   VF.active = false; VF.lastX = null;
   VF.chars.forEach(ch => { ch.style.fontWeight = ''; ch.style.transform = ''; });
 }
+function vfUnwrap(){
+  const h2 = VF.el || $('.e57-brand-copy h2');
+  if (!h2) return;
+  if (h2.querySelector('.ys267-vfh-ch')){
+    if (VF.rawHTML != null) h2.innerHTML = VF.rawHTML;
+    h2.classList.remove('ys267-vfh');
+    h2.dataset.ys267Vfh = '0';
+  }
+  VF.el = null; VF.chars = []; VF.centers = []; VF.bound = null; VF.lastText = '';
+  vfResetFrames();
+}
 function vfWrap(){
+  if (isEn()){ vfUnwrap(); return; }
   if (!motionOn()) return;
   const h2 = $('.e57-brand-copy h2'); if (!h2) return;
   const hasSpans = !!h2.querySelector('.ys267-vfh-ch');
   if (h2.dataset.ys267Vfh === '1' && hasSpans) return;
   const text = h2.textContent || '';
   if (!text.trim()) return;
+  if (VF.rawHTML == null || !hasSpans) VF.rawHTML = h2.innerHTML;
   if (h2.dataset.ys267Vfh === '1' && !hasSpans) h2.dataset.ys267Vfh = '0';
   h2.dataset.ys267Vfh = '1';
   h2.classList.add('ys267-vfh');
@@ -43214,6 +43256,7 @@ function tyFinish(instant){
 }
 function ensureTypewriter(){
   const lead = $('.e57-lead'); if (!lead) return;
+  if (isEn()) return;
   if (lead.dataset.ys267Type === '1' && lead.querySelector('.ys267-type-ch')) return;
   const text = lead.textContent || ''; if (!text.trim()) return;
   lead.dataset.ys267Type = '1';
@@ -43246,7 +43289,7 @@ function ensureTypewriter(){
 function tyReset(){
   if (TY.timer){ clearInterval(TY.timer); TY.timer = 0; }
   if (TY.el){
-    const cur = TY.el.textContent || '';
+    const cur = TY.text || TY.el.textContent || '';
     TY.el.textContent = cur;
     TY.el.classList.remove('ys267-type-ready');
     if (TY.el.dataset) TY.el.dataset.ys267Type = '0';
@@ -43469,6 +43512,7 @@ function ensureDrawerResizer(){
    语言切换 & 动态扫描 & 统一调试 API
    ════════════════════════════════════════════════════════════ */
 function refreshE167Language(){
+  safe(() => { vfWrap(); });
   safe(() => { enhanceStorageQuota(); });
   safe(() => { if (TG.bound){ const c = tagChipsEl(); if (c) tagRenderChips(); tagUpdateSummary(); } });
   safe(() => { if (ACC.el) accApplyLang(); });
@@ -44682,6 +44726,11 @@ function cpEnsure(){
       el.appendChild(b);
     }
   }
+  const cpBack = el.querySelector('.ys268-peel-back');
+  if (cpBack){
+    const cb = cpBack.querySelector('b'); if (cb) cb.textContent = T('归档封面','Archive cover');
+    const cs = cpBack.querySelector('small'); if (cs) cs.textContent = T('卷宗 · 01 · 已入册','Dossier 01 · filed');
+  }
   cpApply(CP.flipped ? 1 : 0, false);
   if (el.dataset.ys268PeelBound) return;
   el.dataset.ys268PeelBound = '1';
@@ -45720,10 +45769,16 @@ function spEnsure(){
   const hosts = $$('.e52-empty');
   hosts.forEach(host => {
     let st = SP.hosts.get(host);
+    if (st && host.dataset.ys268SpotLabel === '1'){
+      host.setAttribute('aria-label', T('空态区域，可用方向键移动聚光','Empty state; arrow keys move spotlight'));
+    }
     if (!st){
       host.classList.add('ys268-spot-host');
       if (!host.hasAttribute('tabindex')) host.tabIndex = 0;
-      if (!host.hasAttribute('aria-label')) host.setAttribute('aria-label', T('空态区域，可用方向键移动聚光','Empty state; arrow keys move spotlight'));
+      if (!host.hasAttribute('aria-label') || host.dataset.ys268SpotLabel === '1'){
+        host.dataset.ys268SpotLabel = '1';
+        host.setAttribute('aria-label', T('空态区域，可用方向键移动聚光','Empty state; arrow keys move spotlight'));
+      }
       const g = doc.createElement('div'); g.className = 'ys268-spotgrid'; g.setAttribute('aria-hidden', 'true');
       host.insertBefore(g, host.firstChild);
       st = { el: host, grid: g, x: 50, y: 50 };
@@ -46212,6 +46267,7 @@ function fxEnsure(){
 const RP = { el: null, chars: [], bound: false, active: false, push: 24, dur: 320 };
 function rpWrap(){
   const el = RP.el; if (!el) return;
+  if (isEn()){ el.classList.remove('ys268-rep-coexist'); RP.chars = []; rpReset(); return; }
   const ty = $$('.ys267-type-ch', el);
   if (ty.length){
     el.classList.add('ys268-rep-coexist');
@@ -46661,9 +46717,22 @@ function chSet(v){
    43) flip-card-reveal · 空态卷宗卡片翻面
    ════════════════════════════════════════════════════════════ */
 const FC = { map: new WeakMap(), bound: false, flips: 0 };
+function fcLocalize(folio){
+  if (!folio) return;
+  folio.setAttribute('aria-label', T('翻开卷宗卡片查看背面','Flip archive card to see the back'));
+  const back = folio.querySelector(':scope > .ys268-flip-back'); if (!back) return;
+  const kicker = back.querySelector('.ys268-flip-kicker'); if (kicker) kicker.textContent = T('卷宗背面 · INDEX','ARCHIVE · REVERSE');
+  const b = back.querySelector('b'); if (b) b.textContent = T('云枢档案室','Yunshu Archive');
+  const dts = back.querySelectorAll('dt');
+  if (dts.length >= 3){
+    dts[0].textContent = T('分片存储','Sharded');
+    dts[1].textContent = T('整卷校验','Checksum');
+    dts[2].textContent = T('零依赖','Zero npm');
+  }
+}
 function fcEnsure(){
   const folio = $('.e52-empty .e52-folio'); if (!folio) return;
-  if (folio.dataset.ys268FlipInit === '1') return;
+  if (folio.dataset.ys268FlipInit === '1'){ fcLocalize(folio); return; }
   folio.dataset.ys268FlipInit = '1';
   folio.classList.add('ys268-flip-host');
   if (folio.getAttribute('aria-hidden') === 'true') folio.removeAttribute('aria-hidden');
@@ -46677,6 +46746,7 @@ function fcEnsure(){
   back.innerHTML = '<div class="ys268-flip-back-in"><span class="ys268-flip-kicker">' + T('卷宗背面 · INDEX','ARCHIVE · REVERSE') + '</span><b>' + T('云枢档案室','Yunshu Archive') + '</b>' +
     '<dl><div><dt>' + T('分片存储','Sharded') + '</dt><dd>256 KB</dd></div><div><dt>' + T('整卷校验','Checksum') + '</dt><dd>SHA-256</dd></div><div><dt>' + T('零依赖','Zero npm') + '</dt><dd>1 HTML</dd></div></dl></div>';
   folio.appendChild(back);
+  fcLocalize(folio);
   const st = { flipped: false };
   FC.map.set(folio, st);
   const apply = v => {
@@ -48887,7 +48957,7 @@ const statusPill = {
    ════════════════════════════════════════════════════════════ */
 const NAV = { bound:false, drag:null, live:null, returnMs:240, gap:8, handleW:28, moved:0, cancelled:0, savedCount:0, lastAnnounce:'', anim:new Map(), appliedKey:'' };
 const NAV_KEY = 'yunshu.ys269.navOrder.v1';
-function navRoot(){ return $('#sidebar nav.nav-group[aria-label="主导航"]'); }
+function navRoot(){ return $('#sidebar nav.nav-group') || $('#sidebar .nav-group'); }
 function navItems(){ const nav = navRoot(); return nav ? $$('.nav-item[data-view]', nav) : []; }
 function navViews(){ return navItems().map(x => x.dataset.view); }
 function navItemByView(v){ return navItems().find(x => x.dataset.view === v) || null; }
@@ -48970,7 +49040,10 @@ function ensureReorderList(){
   let changed = false;
   items.forEach(it => {
     let h = it.querySelector(':scope > .ys269-nav-handle');
-    if (!h){
+    if (h){
+      h.setAttribute('aria-label', T('拖动排序：', 'Reorder: ') + navLabelOf(it));
+      h.title = T('拖动排序，或按 ↑ ↓ 移动', 'Drag to reorder, or press ↑ ↓');
+    } else {
       h = doc.createElement('span'); h.className = 'ys269-nav-handle'; h.setAttribute('role', 'button'); h.tabIndex = 0;
       h.setAttribute('aria-label', T('拖动排序：', 'Reorder: ') + navLabelOf(it)); h.title = T('拖动排序，或按 ↑ ↓ 移动', 'Drag to reorder, or press ↑ ↓');
       h.innerHTML = '<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><circle cx="3" cy="4" r="1.1"/><circle cx="7" cy="4" r="1.1"/><circle cx="3" cy="8" r="1.1"/><circle cx="7" cy="8" r="1.1"/><circle cx="3" cy="12" r="1.1"/><circle cx="7" cy="12" r="1.1"/></svg>';
@@ -50914,6 +50987,7 @@ function ensurePixelDissolve(){
     btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); pdSetOpen(!PD.open); });
   }
   PD.brand = brand; PD.seal = seal; PD.stage = stage; PD.btn = btn;
+  if (btn) btn.setAttribute('aria-label', PD.open ? T('拼回品牌印记', 'Restore brand seal') : T('品牌印记：点按触发像素消散', 'Brand seal: press for pixel dissolve'));
   PD.reduced = reducedMotion();
   PD.tiles = $$('.ys270-pd-tile', stage).length;
   pdPlace();

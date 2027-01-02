@@ -1,6 +1,6 @@
 # Yunshu Drive · Agent Operations & Setup Guide
 
-> Applies to v2.5.0 Editorial Edition (Node.js ≥ 18, zero new dependencies). This guide explains how to connect an external AI agent to Yunshu Drive (MCP server) and how to safely use Yunshu to reach external MCP servers. For protocol details, the complete tool table, and REST APIs, see the [MCP Support Guide](MCP.md).
+> Applies to v2.6.0 Intuitive Edition (Node.js ≥ 18, zero new dependencies). This guide explains how to connect an external AI agent to Yunshu Drive (MCP server) and how to safely use Yunshu to reach external MCP servers. For protocol details, the complete tool table, and REST APIs, see the [MCP Support Guide](MCP.md).
 
 ## 1. Choose an integration path
 

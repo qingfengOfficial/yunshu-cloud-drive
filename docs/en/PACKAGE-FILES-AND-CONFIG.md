@@ -2,7 +2,7 @@
 
 # Yunshu Drive · Source Package Files and Configuration
 
-This guide covers **v2.5.0 Editorial Edition** (feature baseline E159, Node.js ≥ 18, zero npm dependencies): the layout of the source package, required vs. optional files, `package.json` and startup methods, `config.json` fields, dual-edition settings, and troubleshooting when a hosting platform (such as WorkBuddy) misclassifies the repository as a static site. For deeper configuration details see [`CONFIGURATION.md`](CONFIGURATION.md); for server deployment see [`DEPLOYMENT.md`](DEPLOYMENT.md).
+This guide covers **v2.6.0 Intuitive Edition** (feature baseline E173, Node.js ≥ 18, zero npm dependencies): the layout of the source package, required vs. optional files, `package.json` and startup methods, `config.json` fields, dual-edition settings, and troubleshooting when a hosting platform (such as WorkBuddy) misclassifies the repository as a static site. For deeper configuration details see [`CONFIGURATION.md`](CONFIGURATION.md); for server deployment see [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ## 1. Top-level layout
 
@@ -16,7 +16,7 @@ The package keeps a flat root layout: `server.js` and the start scripts live at 
 | `sw.js` | Optional | PWA service worker (offline cache and shell) |
 | `mcp.js`, `mcp-client.js` | Optional | MCP server and client helper; the drive runs without MCP |
 | `package.json` | Required by platforms / optional locally | Declares Node ≥ 18 and `npm start` → `node server.js`; lets hosting platforms detect a Node app instead of a static site |
-| `VERSION` | Version marker | Current version (`2.5.0`) |
+| `VERSION` | Version marker | Current version (`2.6.0`) |
 | `config.json` | Account-edition config | Sanitized sample tracked at the root (`token` empty); first run generates a random token and writes it back (if read-only, it applies to this run and is printed to the log) |
 | `config.public.json` | Public-edition config | Public delivery edition sample, `accessMode: "public"` |
 | `config.example.account.json`, `config.example.public.json` | Release-package samples | Provided in the release zip; copy to `config.json` / `config.public.json` on first deployment |
@@ -83,7 +83,7 @@ The package keeps a flat root layout: `server.js` and the start scripts live at 
 3. If the platform injects `PORT`, the server listens on it automatically (default host `0.0.0.0`); no need to edit `config.json`'s port.
 4. When `token` is empty in the account `config.json`, the first run generates a random token and tries to write it back; on a read-only filesystem it is printed in the startup log. You can also fix it via the `YUNSHU_TOKEN` environment variable.
 5. `data/` must be writable. Ephemeral/serverless filesystems lose data on restart; mount a persistent volume for real use.
-6. Verify `GET /health` returns **HTTP 200 JSON** with `ok`, `release.version=2.5.0` and `release.baseline=E159`. A static page/404 or the front-end banner "当前离线 · 已缓存的页面仍可浏览" means a static file server is still in front; revisit step 1 and check `package.json` and the runtime type.
+6. Verify `GET /health` returns **HTTP 200 JSON** with `ok`, `release.version=2.6.0` and `release.baseline=E173`. A static page/404 or the front-end banner "当前离线 · 已缓存的页面仍可浏览" means a static file server is still in front; revisit step 1 and check `package.json` and the runtime type.
 7. The WorkBuddy gateway requires the entry URL to carry `?sharecode=...` (or an existing `__wb_rsc` cookie); the front-end preserves it in share links automatically. It is unrelated to `config.json`.
 
 ## 4. Configuration files and samples
@@ -213,7 +213,7 @@ These variables override JSON fields after `loadConfig()` for the current proces
 2. **Runtime type**: choose Node.js / Web Service, not Static Site; the platform port comes from its `PORT` variable (or an agreed port).
 3. **Initial config**: root `config.json` ships sanitized defaults; override in the deployment environment and never commit real tokens.
 4. **Writable paths**: `dataDir` (default `./data`) and the `config.json` location must be writable; on read-only filesystems use `YUNSHU_TOKEN` and `DATA_DIR`.
-5. **Health check**: `curl -s https://<your-domain>/health` returns JSON with `release.version=2.5.0` and `release.baseline=E159`.
+5. **Health check**: `curl -s https://<your-domain>/health` returns JSON with `release.version=2.6.0` and `release.baseline=E173`.
 6. **Page check**: login gate/file page works and the banner "当前离线 · 已缓存的页面仍可浏览" is gone; browser devtools shows `/health` as 200.
 7. **Public security**: HTTPS terminates at the proxy; `host` binds loopback/internal only; `injectToken: false`; set `origin`, `trustedOrigins`, `webauthnRpId`, `webauthnOrigins` as needed.
 
