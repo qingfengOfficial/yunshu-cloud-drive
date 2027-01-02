@@ -201,6 +201,10 @@ def main():
             e80.ok(not se['dragging'] and se['cancels'] >= 1 and se['changes'] == before_ch, 'Escape cancels drag: %s' % {k:se[k] for k in ('dragging','cancels','changes')})
             e80.ok(pg.evaluate("() => document.querySelector('#themePop').classList.contains('is-open')"), 'theme popup stays open on Esc drag cancel')
             pg.mouse.up(); pg.wait_for_timeout(560); e80.eq(st(pg, 'discCarousel')['index'], before_idx, 'cancelled drag keeps index')
+            # synthetic pointercancel is counted exactly once
+            c0 = st(pg, 'discCarousel')['cancels']
+            pg.evaluate("""() => { const s=document.querySelector('#ys273DcStage'); s.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, cancelable:true, pointerId:77, button:0, clientX:200, clientY:200, isPrimary:true, pointerType:'mouse'})); window.dispatchEvent(new PointerEvent('pointercancel', {bubbles:true, pointerId:77, pointerType:'mouse'})); }""")
+            pg.wait_for_timeout(60); e80.eq(st(pg, 'discCarousel')['cancels'] - c0, 1, 'pointercancel increments cancels once')
         check('disc-carousel：五盘 37% 间距 / 48° 与 20.64° / 阈值 36px / 盘标 135° / 点击与键盘 / Esc 取消', t_disc)
 
         def t_vinyl():
@@ -239,6 +243,14 @@ def main():
             e80.ok(abs(st(pg, 'vinylPlayer')['angle'] - a_off) < 0.3, 'offscreen vinyl timing paused')
             scroll_card(pg, '#ys273VpCard', '#themePop .es-right'); pg.wait_for_function("() => __YS273.vinylPlayer.inView === true", timeout=2500)
             pg.wait_for_timeout(420); e80.ok(st(pg, 'vinylPlayer')['angle'] != a_off, 'onscreen resumes rotation')
+            # Escape cancels a drag and lets the motor resume
+            db = disc.bounding_box(); dcx, dcy = db['x'] + db['width']/2, db['y'] + db['height']/2; rr = db['width'] * 0.42
+            pg.mouse.move(dcx + rr, dcy); pg.mouse.down(); pg.mouse.move(dcx, dcy + rr, steps=6); pg.wait_for_timeout(40)
+            a_cancel = st(pg, 'vinylPlayer')['angle']
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(80); svc = st(pg, 'vinylPlayer')
+            e80.ok(not svc['dragging'] and svc['playing'] and svc['rafActive'] and svc['cancels'] >= 1, 'Esc cancels drag and motor resumes: %s' % {k:svc[k] for k in ('dragging','playing','rafActive','cancels')})
+            pg.mouse.up(); pg.wait_for_timeout(320); sv2 = st(pg, 'vinylPlayer')
+            e80.ok(sv2['playing'] and sv2['rafActive'] and abs(sv2['angle'] - a_cancel) > 0.5, 'vinyl keeps rotating after cancel: %s -> %s' % (a_cancel, sv2['angle']))
             pg.evaluate("() => __YS273.vinylPlayer.toggle()")
             pg.wait_for_timeout(600)
         check('vinyl-player：播放加速 500ms / 24° 唱臂 / 盘面拖动 90° / 2600ms 周速 / 离屏暂停 / 方向键四分之一圈', t_vinyl)
@@ -273,7 +285,8 @@ def main():
             pg.keyboard.press('Escape'); pg.wait_for_timeout(50); sc = st(pg, 'waveformSeek')
             e80.ok(not sc['dragging'] and sc['cancels'] >= 1 and sc['progress'] < 0.8 and sc['playing'], 'Escape cancels drag & restores progress: %s' % {k:sc[k] for k in ('dragging','cancels','progress','playing')})
             e80.ok(pg.evaluate("() => document.querySelector('#themePop').classList.contains('is-open')"), 'theme popup stays open after waveform Esc')
-            pg.mouse.up(); pg.wait_for_timeout(120)
+            pg.mouse.up(); pg.wait_for_timeout(260); sw2 = st(pg, 'waveformSeek')
+            e80.ok(sw2['playing'] and sw2['rafActive'] and sw2['progress'] > sc['progress'] + 0.01, 'Esc cancel resumes waveform clock: %s -> %s' % (sc['progress'], sw2['progress']))
             pg.locator('#ys273WsPlay').click(); pg.wait_for_function("() => !__YS273.waveformSeek.playing", timeout=900)
             # keyboard controls
             pg.locator('#ys273WsWave').focus(); pg.keyboard.press('Home'); pg.wait_for_timeout(50); e80.ok(st(pg, 'waveformSeek')['progress'] == 0, 'Home -> 0')
@@ -321,6 +334,9 @@ def main():
             pg.evaluate("() => __YS273.muteMemory.configure({thickness:4, amplitude:28, stagger:60, duration:400, memory:50})"); sc = st(pg, 'muteMemory')
             e80.ok(sc['thickness'] == 4 and sc['amplitude'] == 28 and sc['stagger'] == 60 and sc['duration'] == 400 and sc['memory'] == 50, 'configure specs: %s' % {k:sc[k] for k in ('thickness','amplitude','stagger','duration','memory')})
             pg.evaluate("() => __YS273.muteMemory.configure({thickness:3, amplitude:24, stagger:40, duration:320, memory:45})")
+            v_before = st(pg, 'muteMemory')['volume']
+            pg.evaluate("() => { __YS273.muteMemory.setVolume('bad'); __YS273.muteMemory.setVolume(undefined); }")
+            e80.eq(st(pg, 'muteMemory')['volume'], v_before, 'non-finite setVolume ignored')
             pg.evaluate("() => __YS273.muteMemory.setVolume(60)")
         check('mute-memory：音量滑杆 / 静音保留轨道位置与 45% 亮度 / 恢复值 / 拖动解除静音 / 键盘微调', t_mute)
 
@@ -354,6 +370,9 @@ def main():
             pg.evaluate("() => __YS273.decibelMeter.configure({arc:150})"); s7 = st(pg, 'decibelMeter')
             e80.ok(s7['arc'] == 150 and approx(s7['redStartAngle'], 61.36, 0.1), 'configure arc 150: %s' % {k:s7[k] for k in ('arc','redStartAngle')})
             pg.evaluate("() => __YS273.decibelMeter.configure({arc:120})")
+            g_before = st(pg, 'decibelMeter')['gainDb']
+            pg.evaluate("() => { __YS273.decibelMeter.setGain(undefined); __YS273.decibelMeter.setGain('bad'); }")
+            e80.eq(st(pg, 'decibelMeter')['gainDb'], g_before, 'non-finite setGain ignored')
         check('decibel-meter：-60..+6 dB 线性 120° 弧 / 0 dB 峰值灯亮灭 / 拖动与键盘 / 红区角度', t_decibel)
 
         # ---------- STORAGE (5) ----------
@@ -474,6 +493,8 @@ def main():
             sd = st(pg, 'kanbanDragDrop'); e80.ok(sd['draggingId'] == 'a' and sd['targetCol'] == 1, 'crossing midline targets col1: %s' % {k:sd[k] for k in ('targetCol',)})
             vis = pg.evaluate("() => ({c0:!document.querySelector('#ys273KdBoard .ys273-kd-col[data-col=\"0\"] .ys273-kd-placeholder').hidden, c1:!document.querySelector('#ys273KdBoard .ys273-kd-col[data-col=\"1\"] .ys273-kd-placeholder').hidden, cls:document.querySelector('#ys273KdBoard .ys273-kd-task[data-task=\"a\"]').classList.contains('is-dragging')})")
             e80.ok(not vis['c0'] and vis['c1'] and vis['cls'], 'dashed placeholder moves to target col: %s' % vis)
+            drag_td = pg.evaluate("() => getComputedStyle(document.querySelector('#ys273KdBoard .ys273-kd-task[data-task=\"a\"]')).transitionDuration")
+            e80.ok(all(float(x.strip().rstrip('s')) == 0 for x in drag_td.split(',')), 'dragging task follows pointer with no transition lag: ' + drag_td)
             pg.wait_for_timeout(80); pg.mouse.up(); pg.wait_for_function("() => !__YS273.kanbanDragDrop.draggingId && __YS273.kanbanDragDrop.tasks[0].col === 1", timeout=1200)
             sg = st(pg, 'kanbanDragDrop'); e80.ok(sg['moves'] == 3 and sg['drags'] >= 1 and sg['targetCol'] == 1, 'drag drops a into col1: %s' % {k:sg[k] for k in ('moves','drags')})
             e80.ok(pg.evaluate("() => document.querySelector('#ys273KdBoard .ys273-kd-task[data-task=\"a\"]').closest('.ys273-kd-col').dataset.col === '1'"), 'task DOM moved into col1')
@@ -486,6 +507,7 @@ def main():
             pg.keyboard.press('Escape'); pg.wait_for_timeout(70); sc = st(pg, 'kanbanDragDrop')
             e80.ok(not sc['draggingId'] and sc['cancels'] >= 1 and sc['tasks'][1]['col'] == 0 and not pg.locator('#ys273KdBoard .ys273-kd-placeholder:not([hidden])').count(), 'Esc cancels drag & returns b: %s' % {k:sc[k] for k in ('draggingId','cancels')})
             e80.ok(pg.locator('#e62Storage').evaluate("el => !el.hidden"), 'storage stays open after kanban Esc')
+            e80.ok('已取消' in pg.locator('#ys273KdRead').inner_text(), 'cancel status not overwritten by counts: ' + pg.locator('#ys273KdRead').inner_text())
             pg.mouse.up(); pg.wait_for_timeout(80)
             e80.eq(pg.evaluate("() => [...document.querySelectorAll('#ys273KdBoard .ys273-kd-count')].map(e=>e.textContent)"), ['1','2'], 'counts after drop/cancel: b | c,a')
             # API move b to col1
@@ -696,8 +718,8 @@ def main():
             pg.keyboard.press('ArrowRight'); pg.wait_for_function("() => __YS273.ringGallery.keys === 3 && __YS273.ringGallery.index === 0 && !__YS273.ringGallery.settling", timeout=1600)
             pg.keyboard.press('ArrowRight'); pg.wait_for_function("() => __YS273.ringGallery.keys === 4 && __YS273.ringGallery.index === 1 && !__YS273.ringGallery.settling", timeout=1600)
             e80.ok(st(pg, 'ringGallery')['pos'] == 1 and st(pg, 'ringGallery')['direction'] == 1, 'ArrowRight ×2 returns to pos1 dir+1')
-            # click side item brings it to front
-            pg.evaluate("() => document.querySelector('#ys273RgStage .ys273-rg-item[data-i=\"2\"]').click()")
+            # click side item with a real pointer event brings it to front
+            pg.locator('#ys273RgStage .ys273-rg-item[data-i="2"]').click()
             pg.wait_for_function("() => __YS273.ringGallery.index === 2 && !__YS273.ringGallery.settling", timeout=1600)
             e80.ok(st(pg, 'ringGallery')['pos'] == 2 and st(pg, 'ringGallery')['direction'] == 1, 'click side item 2 snaps to front')
             # Escape cancels drag and keeps drawer
@@ -705,7 +727,8 @@ def main():
             pg.keyboard.press('Escape'); pg.wait_for_timeout(70)
             se = st(pg, 'ringGallery'); e80.ok(not se['dragging'] and se['cancels'] >= 1 and approx(se['pos'], 2, 0.01) and se['index'] == 2, 'Esc cancels drag & restores pos: %s' % {k:se[k] for k in ('dragging','cancels','pos')})
             e80.ok(pg.locator('#drawerPanel').evaluate("el => !el.hidden && !!el.querySelector('.panel-body.guide')"), 'help drawer stays open after ring Esc')
-            pg.mouse.up(); pg.wait_for_timeout(380)
+            pg.mouse.up(); pg.wait_for_timeout(140); e80.eq(st(pg, 'ringGallery')['index'], 2, 'Esc cancel mouseup does not change ring index')
+            pg.wait_for_timeout(240)
             pg.evaluate("() => __YS273.ringGallery.configure({radius:100, duration:300})"); sg = st(pg, 'ringGallery')
             e80.ok(sg['radius'] == 100 and sg['duration'] == 300, 'configure radius/duration')
             pg.wait_for_timeout(60); tr = pg.locator('#ys273RgStage .ys273-rg-item[data-i="2"]').evaluate("el => el.style.transform"); e80.ok('translate3d(0px, 0px, 100px)' in tr, 'radius 100 reflected in transforms: ' + tr)
@@ -795,6 +818,18 @@ def main():
             pg.wait_for_timeout(500); btn.click(); pg.wait_for_function("() => __YS273.copyConfirmation.copies === 4 && __YS273.copyConfirmation.copied", timeout=1500)
             pg.wait_for_timeout(430); e80.ok(st(pg, 'copyConfirmation')['copied'], 'second click restarts reset timer (still copied past 800ms from first)')
             pg.wait_for_function("() => !__YS273.copyConfirmation.copied", timeout=1500)
+            # a stale slow copy completion must not resurrect the copied state
+            pg.evaluate("""() => {
+              const clip = navigator.clipboard; window.__ccWrite = clip.writeText; let n = 0;
+              Object.defineProperty(clip, 'writeText', { configurable:true, value: () => new Promise(res => { n++; if (n === 1) setTimeout(res, 650); else res(); }) });
+            }""")
+            pg.evaluate("() => __YS273.copyConfirmation.configure({resetMs:400})")
+            c_before = st(pg, 'copyConfirmation')['copies']
+            btn.click(); pg.wait_for_timeout(30); btn.click()
+            pg.wait_for_function("() => __YS273.copyConfirmation.copies >= %d && !__YS273.copyConfirmation.copied" % (c_before + 2), timeout=2600)
+            pg.wait_for_timeout(400); so = st(pg, 'copyConfirmation')
+            e80.ok(so['copies'] == c_before + 2 and not so['copied'] and so['label'] == '复制提取码', 'stale copy completion does not resurrect copied state: %s' % {k:so[k] for k in ('copies','copied','label')})
+            pg.evaluate("() => { Object.defineProperty(navigator.clipboard, 'writeText', { configurable:true, value: window.__ccWrite }); delete window.__ccWrite; }")
             pg.evaluate("() => __YS273.copyConfirmation.configure({resetMs:1600})")
         check('copy-confirmation：实际写入剪贴板 / 文案与图标变形 260ms / 1.035 按压反馈 / 宽度不抖 / 1.6s 复位与重复点击续时 / 键盘触发', t_copy)
 
@@ -879,12 +914,16 @@ def main():
             d1 = pg.evaluate("""() => { const f=document.querySelector('#ys273ScFace'), g=document.querySelector('#ys273ScFace .ys273-sc-glow'); return {x:f.style.getPropertyValue('--sc-x'), y:f.style.getPropertyValue('--sc-y'), dur:f.style.getPropertyValue('--sc-dur'), on:f.classList.contains('is-on'), enabled:f.classList.contains('is-enabled'), glowOp:parseFloat(getComputedStyle(g).opacity), bg:getComputedStyle(g).backgroundImage}; }""")
             e80.ok(d1['on'] and d1['enabled'] and d1['x'] == f"{s1['x']}px" and d1['y'] == f"{s1['y']}px" and d1['dur'] == '260ms' and d1['glowOp'] > 0.92, 'CSS vars + glow painted: %s' % d1)
             e80.ok('radial-gradient' in d1['bg'], 'radial spotlight gradient present')
+            rd1 = pg.locator('#ys273ScRead').inner_text()
             pg.mouse.move(fb['x'] + fb['width'] * 0.75, fb['y'] + fb['height'] * 0.65); pg.wait_for_function("() => __YS273.spotlightCard.moves >= 2 && __YS273.spotlightCard.x > 40", timeout=1000); pg.wait_for_timeout(80)
             s2 = st(pg, 'spotlightCard'); x1 = float(face.evaluate("el => el.style.getPropertyValue('--sc-x')").replace('px',''))
             e80.ok(s2['x'] > s1['x'] and approx(s2['x'], fb['width'] * 0.75, 3) and approx(x1, s2['x'], 1), 'spotlight follows second point: %s' % s2['x'])
+            rd2 = pg.locator('#ys273ScRead').inner_text()
+            e80.ok(rd1 == '聚光已点亮' and rd2 == rd1, 'aria-live announces once on enter, moves do not spam: %r -> %r' % (rd1, rd2))
             pg.mouse.move(5, 5); pg.wait_for_function("() => !__YS273.spotlightCard.active && __YS273.spotlightCard.leaves >= 1", timeout=1000); pg.wait_for_timeout(340)
             s3 = st(pg, 'spotlightCard'); glow = pg.evaluate("() => parseFloat(getComputedStyle(document.querySelector('#ys273ScFace .ys273-sc-glow')).opacity)")
             e80.ok(not s3['active'] and glow < 0.05 and not face.evaluate("el => el.classList.contains('is-on')"), 'leaving fades glow out: %s' % glow)
+            rd3 = pg.locator('#ys273ScRead').inner_text(); e80.ok(rd3 != rd1 and '将指针' in rd3, 'aria-live returns to hint on leave: ' + rd3)
             pg.wait_for_timeout(60); e80.ok(st(pg, 'spotlightCard')['leaves'] >= 2 and pg.evaluate("() => !document.querySelector('#ys273ScFace').classList.contains('is-on')"), 'hovering away again increments leaves')
         check('spotlight-card：桌面细指针聚光跟随 / --sc-x/y 与 120px 径向光 / 260ms 淡入淡出 / 离开熄灭', t_spotlight)
 
@@ -892,8 +931,8 @@ def main():
             scroll_share('#ys273EtCard'); pg.wait_for_function("() => __YS273.elasticTabs.width > 0", timeout=1200)
             s0 = st(pg, 'elasticTabs')
             e80.ok(s0['active'] == 0 and s0['tabs'] == ['1 小时','1 天','7 天'] and s0['duration'] == 360 and s0['clicks'] == 0 and s0['keys'] == 0 and s0['panelLabelledBy'] == 'ys273EtTab0', 'tabs initial: %s' % {k:s0[k] for k in ('active','tabs','duration','panelLabelledBy','left','width')})
-            roles = pg.evaluate("""() => { const tabs=[...document.querySelectorAll('#ys273EtTabs .ys273-et-tab')], p=document.querySelector('#ys273EtPanel'), ind=document.querySelector('#ys273EtInd'); return {tabs:tabs.map(b=>({role:b.getAttribute('role'), sel:b.getAttribute('aria-selected'), tab:b.tabIndex, id:b.id, w:b.getBoundingClientRect().width, left:b.getBoundingClientRect().left})), panel:{role:p.getAttribute('role'), labelled:p.getAttribute('aria-labelledby'), text:p.textContent}, ind:{w:ind.getBoundingClientRect().width, h:ind.getBoundingClientRect().height, left:ind.getBoundingClientRect().left}}; }""")
-            e80.ok(all(x['role'] == 'tab' for x in roles['tabs']) and roles['tabs'][0]['sel'] == 'true' and roles['tabs'][0]['tab'] == 0 and [x['tab'] for x in roles['tabs']] == [0,-1,-1], 'tab roles + roving tabindex: %s' % roles['tabs'])
+            roles = pg.evaluate("""() => { const tabs=[...document.querySelectorAll('#ys273EtTabs .ys273-et-tab')], p=document.querySelector('#ys273EtPanel'), ind=document.querySelector('#ys273EtInd'); return {tabs:tabs.map(b=>({role:b.getAttribute('role'), controls:b.getAttribute('aria-controls'), sel:b.getAttribute('aria-selected'), tab:b.tabIndex, id:b.id, w:b.getBoundingClientRect().width, left:b.getBoundingClientRect().left})), panel:{role:p.getAttribute('role'), labelled:p.getAttribute('aria-labelledby'), text:p.textContent}, ind:{w:ind.getBoundingClientRect().width, h:ind.getBoundingClientRect().height, left:ind.getBoundingClientRect().left}}; }""")
+            e80.ok(all(x['role'] == 'tab' and x['controls'] == 'ys273EtPanel' for x in roles['tabs']) and roles['tabs'][0]['sel'] == 'true' and roles['tabs'][0]['tab'] == 0 and [x['tab'] for x in roles['tabs']] == [0,-1,-1], 'tab roles + aria-controls + roving tabindex: %s' % roles['tabs'])
             e80.ok(roles['panel']['role'] == 'tabpanel' and roles['panel']['labelled'] == 'ys273EtTab0' and '1 小时' in roles['panel']['text'], 'tabpanel wired to tab0')
             e80.ok(approx(roles['ind']['w'], roles['tabs'][0]['w'], 1.2) and approx(roles['ind']['left'], roles['tabs'][0]['left'], 1.2) and approx(roles['ind']['h'], 32, 0.6), 'indicator matches tab0 rect & 32px height: %s' % roles['ind'])
             pg.locator('#ys273EtTab1').click(); pg.wait_for_function("() => __YS273.elasticTabs.active === 1 && __YS273.elasticTabs.clicks === 1", timeout=900)
@@ -925,6 +964,15 @@ def main():
             e80.ok('0.48s' in dur2, 'configured 480ms applies on next switch: ' + dur2)
             pg.wait_for_timeout(500); pg.evaluate("() => __YS273.elasticTabs.configure({duration:360})")
         check('elastic-tabs：3 标签 / 指示条 360ms 过冲缓动贴合 / roving tabindex / 左右循环与 Home·End / 面板 aria-labelledby', t_tabs)
+
+        def t_vc_escape():
+            open_share(pg); scroll_share('#ys273VcCard'); pg.wait_for_timeout(140)
+            pg.locator('#ys273VcInput').focus(); pg.keyboard.type('42'); pg.wait_for_timeout(60)
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(440)
+            closed = pg.evaluate("() => { const c=document.querySelector('#content'), p=document.querySelector('#drawerPanel'); return !c || !c.classList.contains('with-drawer') || !p || p.hidden; }")
+            e80.ok(closed, 'Escape from VC input closes the share drawer')
+            pg.wait_for_timeout(200)
+        check('verification-code-input：Esc 冒泡不被输入框吞掉，可关闭分享抽屉', t_vc_escape)
 
         # ---------- Desktop screenshots & errors ----------
         def t_desktop_shots():

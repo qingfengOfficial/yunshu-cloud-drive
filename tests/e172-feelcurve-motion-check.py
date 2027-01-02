@@ -139,7 +139,7 @@ def main():
 
         def t_theme_reveal():
             open_theme(pg)
-            pos = pg.evaluate("""() => { const e=document.querySelector('#ys272ThemeExt'); const right=e.closest('.es-right'); const e271=document.querySelector('#ys271ThemeExt'), e270=document.querySelector('#ys270ThemeExt'); const sibs=e270 ? [...right.children].slice([...right.children].indexOf(e270), [...right.children].indexOf(e271)+1).map(x=>x.id) : []; return {parentRight: e.parentElement===right, before271: !!(e271 && e.nextElementSibling===e271), chain:sibs}; }""")
+            pos = pg.evaluate("""() => { const e=document.querySelector('#ys272ThemeExt'); const right=e.closest('.es-right'); const e271=document.querySelector('#ys271ThemeExt'), e270=document.querySelector('#ys270ThemeExt'); const sibs=e270 ? [...right.children].slice([...right.children].indexOf(e270), [...right.children].indexOf(e271)+1).map(x=>x.id).filter(id=>id!=='ys273ThemeExt') : []; return {parentRight: e.parentElement===right, before271: !!(e271 && e.nextElementSibling===e271), chain:sibs}; }""")
             e80.ok(pos['parentRight'] and pos['before271'] and pos['chain'][-1] == 'ys271ThemeExt' and pos['chain'][-3:-1] == ['ys270ThemeExt','ys272ThemeExt'] if len(pos['chain'])>=3 else pos['parentRight'] and pos['before271'], 'theme ext in es-right before E271, E270->E272->E271 preserved: %s' % pos)
             pg.locator('#ys272TrStage').scroll_into_view_if_needed(); pg.wait_for_timeout(120)
             s0 = st(pg, 'themeReveal'); box = pg.locator('#ys272TrStage').bounding_box()

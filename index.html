@@ -58740,7 +58740,7 @@ function dcSkeleton(zh, en, c1, c2, opts){
 function createDiscCarousel(root){
   const ac = makeAC(); const card = root.closest('.ys273-card') || root;
   const stage = $('#ys273DcStage', root), read = $('#ys273DcRead', root);
-  const st = { pos:0, drag:null, dragging:false, drags:0, changes:0, snaps:0, cancels:0, keys:0, lastDelta:0, reduced:reducedMotion(), duration:480, tilt:48, centerTilt:48 * .43, threshold:36, settleT:0, suppressClick:0 };
+  const st = { pos:0, drag:null, dragging:false, drags:0, changes:0, snaps:0, cancels:0, keys:0, lastDelta:0, reduced:reducedMotion(), duration:480, tilt:48, centerTilt:48 * .43, threshold:36, settleT:0, suppressClick:0, cancelledDrag:false };
   let live = true; const aliveSt = () => live ? st : null;
   let dead = false;
   stage.innerHTML = DC_DATA.map((d, i) => `<button type="button" class="ys273-dc-disc" data-i="${i}" aria-label="${escH(T('第 ' + (i + 1) + ' 张唱片：' + d.zh + '，点击切到下一张或上一张', 'Disc ' + (i + 1) + ': ' + d.en + ', click to cycle'))}"><span class="ys273-dc-rot"><span class="ys273-dc-ring"></span><span class="ys273-dc-label" style="--c1:${d.c1};--c2:${d.c2}"><span class="ys273-dc-no">${d.no}</span><b>${escH(T(d.zh, d.en))}</b></span></span></button>`).join('');
@@ -58781,9 +58781,11 @@ function createDiscCarousel(root){
     st.changes++;
     setPos(st.pos + dir, true);
   }
-  function cancelDrag(){
+  function cancelDrag(fromPointerCancel){
     const d = st.drag; if (!d) return;
     st.drag = null; st.dragging = false; st.cancels++;
+    if (!fromPointerCancel) st.cancelledDrag = true;
+    safe(() => { if (stage.hasPointerCapture && stage.hasPointerCapture(d.id)) stage.releasePointerCapture(d.id); });
     card.classList.remove('is-dragging'); stage.classList.remove('is-dragging');
     setPos(d.pos, true);
   }
@@ -58792,31 +58794,38 @@ function createDiscCarousel(root){
     if (e && e.pointerId !== undefined && e.pointerId !== d.id) return;
     st.drag = null; st.dragging = false;
     card.classList.remove('is-dragging'); stage.classList.remove('is-dragging');
-    safe(() => { if (e && stage.hasPointerCapture && stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId); });
+    safe(() => { if (stage.hasPointerCapture && stage.hasPointerCapture(d.id)) stage.releasePointerCapture(d.id); });
     if (cancelled){ st.cancels++; setPos(d.pos, true); return; }
     if (!d.moved){ paint(false); return; }
+    st.drags++;
     const W = stage.clientWidth || 300, stepPx = W * .37, dx = st.lastDelta;
     if (Math.abs(dx) < st.threshold){ st.snaps++; setPos(d.pos, true); }
     else { st.changes++; setPos(d.pos + (dx <= -st.threshold ? 1 : -1), true); }
-    if (d.moved) st.suppressClick = nowMs() + 280;
+    st.suppressClick = nowMs() + 280;
   }
   stage.addEventListener('pointerdown', e => {
     if (e.button !== undefined && e.button !== 0) return;
     st.drag = { id:e.pointerId, x:e.clientX, pos:st.pos, moved:false, captured:false };
+    st.cancelledDrag = false;
     st.lastDelta = 0; st.dragging = true;
     safe(() => stage.focus({ preventScroll:true }));
     card.classList.add('is-dragging'); stage.classList.add('is-dragging');
     paint(false);
   }, { signal: ac.signal });
-  stage.addEventListener('pointermove', e => {
+  win.addEventListener('pointermove', e => {
     const d = st.drag; if (!d || e.pointerId !== d.id) return;
     const dx = e.clientX - d.x; st.lastDelta = dx;
     if (Math.abs(dx) > 4 && !d.moved){ d.moved = true; if (!d.captured){ d.captured = true; safe(() => stage.setPointerCapture(e.pointerId)); } }
     const W = stage.clientWidth || 300, stepPx = W * .37;
     setPos(d.pos - dx / stepPx, false);
   }, { signal: ac.signal });
-  stage.addEventListener('pointerup', e => { if (st.drag && st.drag.moved) st.drags++; endDrag(e, false); }, { signal: ac.signal });
-  stage.addEventListener('pointercancel', e => { st.cancels++; endDrag(e, true); }, { signal: ac.signal });
+  win.addEventListener('pointerup', e => {
+    const d = st.drag;
+    if (!d){ if (st.cancelledDrag){ st.cancelledDrag = false; st.suppressClick = nowMs() + 40; } return; }
+    if (e.pointerId !== d.id) return;
+    endDrag(e, false);
+  }, { signal: ac.signal });
+  win.addEventListener('pointercancel', e => { const d = st.drag; if (d && e.pointerId === d.id) cancelDrag(true); }, { signal: ac.signal });
   discs.forEach((disc, i) => disc.addEventListener('click', e => {
     if (nowMs() < st.suppressClick){ e.preventDefault(); return; }
     const d = signedD(i - st.pos);
@@ -58845,7 +58854,7 @@ function createDiscCarousel(root){
 function createVinylPlayer(root){
   const ac = makeAC(); const card = root.closest('.ys273-card') || root;
   const disc = $('#ys273VpDisc', root), platter = $('#ys273VpPlatter', root), arm = $('#ys273VpArm', root), read = $('#ys273VpRead', root);
-  const st = { playing:false, angleDeg:0, speed:0, armMax:24, period:2600, rampMs:500, dragging:null, drags:0, pauses:0, keys:0, toggles:0, inView:true, reduced:reducedMotion(), lastTs:0, rafId:0, suppressClick:0, dead:false };
+  const st = { playing:false, angleDeg:0, speed:0, armMax:24, period:2600, rampMs:500, dragging:null, drags:0, cancels:0, pauses:0, keys:0, toggles:0, inView:true, reduced:reducedMotion(), lastTs:0, rafId:0, suppressClick:0, dead:false };
   let io = null;
   function angleOf(e){ const r = disc.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; return Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI; }
   function paint(){
@@ -58905,10 +58914,12 @@ function createVinylPlayer(root){
     const d = st.dragging; if (!d) return;
     if (e && e.pointerId !== undefined && e.pointerId !== d.id) return;
     st.dragging = null;
-    safe(() => { if (e && disc.hasPointerCapture && disc.hasPointerCapture(e.pointerId)) disc.releasePointerCapture(e.pointerId); });
+    safe(() => { if (disc.hasPointerCapture && disc.hasPointerCapture(d.id)) disc.releasePointerCapture(d.id); });
+    if (cancelled) st.cancels++;
     if (d.moved){ st.drags++; st.suppressClick = nowMs() + 260; }
+    else if (cancelled){ st.suppressClick = nowMs() + 260; }
     st.lastTs = 0;
-    if (!cancelled && st.playing && st.inView && !st.reduced) schedule();
+    if (st.playing && st.inView && !st.reduced) schedule();
     paint();
   }
   disc.addEventListener('pointerdown', startDrag, { signal: ac.signal });
@@ -58939,7 +58950,7 @@ function createVinylPlayer(root){
     destroy(){ st.dead = true; ac.abort(); if (st.rafId) caf(st.rafId); if (io) io.disconnect(); },
     toggle,
     configure(o){ if (!o) return; if (Number.isFinite(o.angle)) st.armMax = clamp(Number(o.angle), 12, 36); if (Number.isFinite(o.period)) st.period = clamp(Number(o.period), 900, 6000); if (Number.isFinite(o.ramp)) st.rampMs = clamp(Number(o.ramp), 120, 1800); paint(); },
-    state(){ return { mounted:true, playing:st.playing, armAngle:st.playing ? st.armMax : 0, armMax:st.armMax, angle:round(st.angleDeg, 2), rotations:round(st.angleDeg / 360, 3), speed:st.reduced ? 0 : round(st.speed, 3), period:st.period, rampMs:st.rampMs, dragging:!!st.dragging, drags:st.drags, pauses:st.pauses, keys:st.keys, toggles:st.toggles, inView:st.inView, reduced:st.reduced, rafActive:!!st.rafId }; }
+    state(){ return { mounted:true, playing:st.playing, armAngle:st.playing ? st.armMax : 0, armMax:st.armMax, angle:round(st.angleDeg, 2), rotations:round(st.angleDeg / 360, 3), speed:st.reduced ? 0 : round(st.speed, 3), period:st.period, rampMs:st.rampMs, dragging:!!st.dragging, drags:st.drags, cancels:st.cancels, pauses:st.pauses, keys:st.keys, toggles:st.toggles, inView:st.inView, reduced:st.reduced, rafActive:!!st.rafId }; }
   };
 }
 
@@ -59013,11 +59024,11 @@ function createWaveformSeek(root){
     const d = st.dragging; if (!d) return;
     if (e && e.pointerId !== undefined && e.pointerId !== d.id) return;
     st.dragging = null;
-    safe(() => { if (e && wave.hasPointerCapture && wave.hasPointerCapture(e.pointerId)) wave.releasePointerCapture(e.pointerId); });
+    safe(() => { if (wave.hasPointerCapture && wave.hasPointerCapture(d.id)) wave.releasePointerCapture(d.id); });
     if (cancelled){ st.cancels++; st.progress = d.prev; st.playing = d.wasPlaying; }
     else { st.progress = clamp(st.progress, 0, 1); st.playing = d.wasPlaying; if (d.moved) st.suppressClick = nowMs() + 220; }
     st.lastTs = 0;
-    if (st.playing && !cancelled && st.inView && !st.reduced) schedule();
+    if (st.playing && st.inView && !st.reduced) schedule();
     paint(false);
   }
   wave.addEventListener('pointerdown', startDrag, { signal: ac.signal });
@@ -59084,7 +59095,8 @@ function createMuteMemory(root){
   }
   function unmuteForInput(){ if (st.muted) st.muted = false; }
   function setVolume(v, fromDrag){
-    st.volume = clamp(Math.round(v), 0, 100);
+    const n = Number(v); if (!Number.isFinite(n)) return;
+    st.volume = clamp(Math.round(n), 0, 100);
     if (fromDrag) unmuteForInput();
     paint();
   }
@@ -59125,7 +59137,7 @@ function createMuteMemory(root){
     destroy(){ st.dead = true; ac.abort(); },
     toggle,
     configure(o){ if (!o) return; if (Number.isFinite(o.thickness)) st.thickness = clamp(Number(o.thickness), 1, 5); if (Number.isFinite(o.amplitude)) st.amplitude = clamp(Number(o.amplitude), 12, 36); if (Number.isFinite(o.stagger)) st.stagger = clamp(Number(o.stagger), 0, 120); if (Number.isFinite(o.duration)) st.duration = clamp(Number(o.duration), 60, 900); if (Number.isFinite(o.memory)) st.memoryPct = clamp(Number(o.memory), 10, 90); paint(); },
-    setVolume(v){ unmuteForInput(); setVolume(v, false); },
+    setVolume(v){ const n = Number(v); if (!Number.isFinite(n)) return; unmuteForInput(); setVolume(n, false); },
     state(){ return { mounted:true, volume:st.volume, muted:st.muted, memoryVolume:st.memoryVolume, displayVolume:st.muted ? st.memoryVolume : st.volume, fillPercent:st.muted ? st.memoryVolume : st.volume, memory:st.memoryPct, thickness:st.thickness, amplitude:st.amplitude, stagger:st.stagger, duration:st.duration, toggles:st.toggles, drags:st.drags, keys:st.keys, reduced:st.reduced }; }
   };
 }
@@ -59158,7 +59170,7 @@ function createDecibelMeter(root){
     if (read) read.textContent = T(round(db, 1) + ' dB' + (lampOn ? ' · 峰值' : ''), round(db, 1) + ' dB' + (lampOn ? ' · peak' : ''));
     dial.dataset.db = String(round(db, 1));
   }
-  function setGain(v){ st.gainDb = clamp(Math.round(v * 10) / 10, st.min, st.max); paint(); }
+  function setGain(v){ const n = Number(v); if (!Number.isFinite(n)) return; st.gainDb = clamp(Math.round(n * 10) / 10, st.min, st.max); paint(); }
   function dbFromEvent(e){ const r = slider.getBoundingClientRect(); const p = clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1); return st.min + p * (st.max - st.min); }
   function startDrag(e){
     if (e.button !== undefined && e.button !== 0) return;
@@ -59486,7 +59498,7 @@ function createKanbanDragDrop(root){
   const ac = makeAC(); const card = root.closest('.ys273-card') || root;
   const board = $('#ys273KdBoard', root), read = $('#ys273KdRead', root);
   const cols = $$('.ys273-kd-col', board).map(col => ({ col, list:$('.ys273-kd-list', col), ph:$('.ys273-kd-placeholder', col), title:$('.ys273-kd-colname', col) }));
-  const tasks = $$('.ys273-kd-task', board).map(el => ({ el, id:el.dataset.task, col:Number(el.dataset.col || 0), zh:el.dataset.zh, en:el.dataset.en }));
+  const tasks = $$('.ys273-kd-task', board).map(el => ({ el, id:el.dataset.task, col:Number(el.dataset.col || 0), zh:el.dataset.zh, en:el.dataset.en, settleT:0 }));
   const st = { lift:8, duration:320, drag:null, targetCol:0, drags:0, moves:0, cancels:0, keyboardMoves:0, reduced:reducedMotion(), dead:false };
   function paint(){
     if (st.dead) return;
@@ -59516,13 +59528,13 @@ function createKanbanDragDrop(root){
     st.moves++; if (isKey) st.keyboardMoves++;
     // FLIP settle animation, preserving focus on the same task node
     if (!st.reduced){
+      if (t.settleT){ clearTimeout(t.settleT); t.settleT = 0; }
       t.el.classList.add('is-settling');
       t.el.style.transform = 'translateY(' + (-st.lift) + 'px)';
       void t.el.offsetWidth;
       t.el.style.transform = '';
-      const done = () => t.el.classList.remove('is-settling');
-      setTimeout(done, st.duration + 30);
-    } else t.el.classList.remove('is-settling');
+      t.settleT = setTimeout(() => { t.settleT = 0; t.el.classList.remove('is-settling'); }, st.duration + 30);
+    } else { if (t.settleT){ clearTimeout(t.settleT); t.settleT = 0; } t.el.classList.remove('is-settling'); }
     if (document.activeElement !== t.el){ try{ t.el.focus({ preventScroll:true }); }catch(_){} }
     void oldCol;
     paint();
@@ -59535,8 +59547,8 @@ function createKanbanDragDrop(root){
     if (t.el.parentElement !== col.list) col.list.appendChild(t.el);
     t.col = d.fromCol; t.el.style.transform = ''; t.el.classList.remove('is-dragging'); card.classList.remove('is-dragging');
     safe(() => { if (t.el.hasPointerCapture && t.el.hasPointerCapture(d.id)) t.el.releasePointerCapture(d.id); });
-    read && (read.textContent = T('已取消，任务回到原列', 'Cancelled, task returned'));
     paint();
+    if (read) read.textContent = T('已取消，任务回到原列', 'Cancelled, task returned');
   }
   tasks.forEach(t => {
     t.el.addEventListener('pointerdown', e => {
@@ -59571,7 +59583,7 @@ function createKanbanDragDrop(root){
       safe(() => { if (t.el.hasPointerCapture && t.el.hasPointerCapture(e.pointerId)) t.el.releasePointerCapture(e.pointerId); });
       const target = st.targetCol;
       t.el.style.transform = '';
-      if (d.moved && target !== d.fromCol){ st.cancels += 0; moveTask(t, target, false); }
+      if (d.moved && target !== d.fromCol){ moveTask(t, target, false); }
       else { t.col = d.fromCol; cols[0].ph.hidden = true; cols[1].ph.hidden = true; paint(); }
       void d;
     }, { signal: ac.signal });
@@ -59587,7 +59599,7 @@ function createKanbanDragDrop(root){
   paint();
   return {
     root: card,
-    destroy(){ st.dead = true; ac.abort(); },
+    destroy(){ st.dead = true; tasks.forEach(t => { if (t.settleT){ clearTimeout(t.settleT); t.settleT = 0; } }); ac.abort(); },
     move(i, col){ const t = tasks[clamp(Number(i) || 0, 0, tasks.length - 1)]; return moveTask(t, col ? 1 : 0, true); },
     configure(o){ if (!o) return; if (Number.isFinite(o.lift)) st.lift = clamp(Number(o.lift), 2, 16); if (Number.isFinite(o.duration)) st.duration = clamp(Number(o.duration), 80, 900); paint(); },
     state(){ return { mounted:true, columns:[T('待处理', 'To do'), T('已归档', 'Done')], tasks:tasks.map(t => ({ id:t.id, col:t.col })), draggingId:st.drag ? st.drag.task.id : null, targetCol:st.targetCol, lift:st.lift, duration:st.duration, drags:st.drags, moves:st.moves, cancels:st.cancels, keyboardMoves:st.keyboardMoves, reduced:st.reduced }; }
@@ -60102,7 +60114,7 @@ const RG_DATA = [
 function createRingGallery(root){
   const ac = makeAC(); const card = root.closest('.ys273-card') || root;
   const stage = $('#ys273RgStage', root), ring = $('#ys273RgRing', root), read = $('#ys273RgRead', root);
-  const st = { pos:0, radius:90, duration:320, stepDeg:60, pxPerStep:64, drag:null, drags:0, snaps:0, cancels:0, keys:0, direction:0, suppressClick:0, reduced:reducedMotion(), settleT:0, dead:false };
+  const st = { pos:0, radius:90, duration:320, stepDeg:60, pxPerStep:64, drag:null, drags:0, snaps:0, cancels:0, keys:0, direction:0, suppressClick:0, cancelledDrag:false, reduced:reducedMotion(), settleT:0, dead:false };
   ring.innerHTML = RG_DATA.map((d, i) => `<button type="button" class="ys273-rg-item" data-i="${i}" aria-label="${escH(T('第 ' + (i + 1) + ' 张环图：' + d.zh + '，点击转到正面', 'Ring image ' + (i + 1) + ': ' + d.en + ', click to bring to front'))}"><img src="${sceneArtUri(d.art[0], d.art[1])}" alt="" draggable="false"><span>${escH(T(d.zh, d.en))}</span></button>`).join('');
   const items = $$('.ys273-rg-item', ring);
   const norm = () => ((Math.round(st.pos) % 6) + 6) % 6;
@@ -60143,9 +60155,10 @@ function createRingGallery(root){
     if (target !== old || animate) st.snaps++;
     paint(animate !== false);
   }
-  function cancelDrag(){
+  function cancelDrag(fromPointerCancel){
     const d = st.drag; if (!d) return;
     st.drag = null; st.cancels++;
+    if (!fromPointerCancel) st.cancelledDrag = true;
     safe(() => { if (stage.hasPointerCapture && stage.hasPointerCapture(d.id)) stage.releasePointerCapture(d.id); });
     st.direction = Math.sign(d.startPos - st.pos) || 0;
     st.pos = d.startPos;
@@ -60153,23 +60166,29 @@ function createRingGallery(root){
   }
   stage.addEventListener('pointerdown', e => {
     if (e.button !== undefined && e.button !== 0) return;
-    st.drag = { id:e.pointerId, x:e.clientX, startPos:st.pos, moved:false };
+    st.drag = { id:e.pointerId, x:e.clientX, startPos:st.pos, moved:false, captured:false };
+    st.cancelledDrag = false;
     safe(() => stage.focus({ preventScroll:true }));
     st.drags++;
-    safe(() => stage.setPointerCapture(e.pointerId));
     paint(false);
   }, { signal: ac.signal });
-  stage.addEventListener('pointermove', e => {
+  win.addEventListener('pointermove', e => {
     const d = st.drag; if (!d || e.pointerId !== d.id) return;
-    const dx = e.clientX - d.x; if (Math.abs(dx) > 4) d.moved = true;
+    const dx = e.clientX - d.x;
+    if (Math.abs(dx) > 4 && !d.moved){
+      d.moved = true;
+      if (!d.captured){ d.captured = true; safe(() => stage.setPointerCapture(e.pointerId)); }
+    }
     st.pos = d.startPos - dx / st.pxPerStep;
     st.direction = Math.sign(st.pos - d.startPos) || 0;
     paint(false);
   }, { signal: ac.signal });
-  stage.addEventListener('pointerup', e => {
-    const d = st.drag; if (!d) return; if (e.pointerId !== d.id) return;
+  win.addEventListener('pointerup', e => {
+    const d = st.drag;
+    if (!d){ if (st.cancelledDrag){ st.cancelledDrag = false; st.suppressClick = nowMs() + 40; } return; }
+    if (e.pointerId !== d.id) return;
     st.drag = null;
-    safe(() => { if (stage.hasPointerCapture && stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId); });
+    safe(() => { if (stage.hasPointerCapture && stage.hasPointerCapture(d.id)) stage.releasePointerCapture(d.id); });
     if (d.moved){
       const nearest = Math.round(st.pos);
       st.pos = nearest;
@@ -60179,7 +60198,7 @@ function createRingGallery(root){
       st.suppressClick = nowMs() + 90;
     } else paint(false);
   }, { signal: ac.signal });
-  stage.addEventListener('pointercancel', e => { const d = st.drag; if (d && e.pointerId === d.id) cancelDrag(); }, { signal: ac.signal });
+  win.addEventListener('pointercancel', e => { const d = st.drag; if (d && e.pointerId === d.id) cancelDrag(true); }, { signal: ac.signal });
   items.forEach((el, i) => el.addEventListener('click', e => {
     if (nowMs() < st.suppressClick){ e.preventDefault(); return; }
     const d = signed6(i - st.pos);
@@ -60359,7 +60378,6 @@ function createVerificationCodeInput(root){
   input.addEventListener('focus', () => { st.focused = true; paint(); }, { signal: ac.signal });
   input.addEventListener('blur', () => { st.focused = false; paint(); }, { signal: ac.signal });
   input.addEventListener('keydown', e => {
-    if (e.key === 'Escape'){ e.stopPropagation(); return; }
     if (e.key && e.key.length === 1) st.keys++;
   }, { signal: ac.signal });
   boxes.addEventListener('click', () => { try{ input.focus({ preventScroll:true }); }catch(_){ input.focus(); } }, { signal: ac.signal });
@@ -60379,7 +60397,7 @@ function createVerificationCodeInput(root){
 function createCopyConfirmation(root){
   const ac = makeAC(); const card = root.closest('.ys273-card') || root;
   const btn = $('#ys273CcBtn', root), labelEl = $('#ys273CcLabel', root), read = $('#ys273CcRead', root), codeEl = $('#ys273CcCode', root);
-  const st = { code:'YS-7391', copies:0, failures:0, copied:false, resetMs:1600, keys:0, resetT:0, reduced:reducedMotion(), dead:false };
+  const st = { code:'YS-7391', copies:0, failures:0, copied:false, resetMs:1600, keys:0, resetT:0, op:0, reduced:reducedMotion(), dead:false };
   function paint(){
     if (st.dead) return;
     btn.classList.toggle('is-copied', st.copied);
@@ -60394,20 +60412,26 @@ function createCopyConfirmation(root){
       if (navigator.clipboard && win.isSecureContext){ await navigator.clipboard.writeText(txt); return true; }
     }catch(_){}
     try{
-      const ta = doc.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.opacity = '0';
+      const prev = doc.activeElement;
+      const ta = doc.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.setAttribute('aria-hidden', 'true'); ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.opacity = '0';
       doc.body.appendChild(ta); ta.focus(); ta.select();
       let ok = false; try{ ok = doc.execCommand('copy'); }catch(_){}
-      ta.remove(); return !!ok;
+      ta.remove();
+      try{ if (prev && typeof prev.focus === 'function') prev.focus({ preventScroll:true }); }catch(_){}
+      return !!ok;
     }catch(_){ return false; }
   }
   btn.addEventListener('click', async e => {
     e.stopPropagation();
     if (e.detail === 0) st.keys++;
+    const op = ++st.op;
     if (st.resetT){ clearTimeout(st.resetT); st.resetT = 0; }
     const ok = await copyText(st.code);
     if (st.dead) return;
-    if (ok){ st.copies++; st.copied = true; }
-    else { st.failures++; st.copied = false; }
+    if (ok) st.copies++; else st.failures++;
+    if (op !== st.op) return;
+    if (st.resetT){ clearTimeout(st.resetT); st.resetT = 0; }
+    st.copied = ok;
     paint();
     if (ok){
       st.resetT = setTimeout(() => { st.resetT = 0; st.copied = false; paint(); }, st.resetMs);
@@ -60487,7 +60511,10 @@ function createScissorReveal(root){
   }
   function cancelActive(){
     stopRaf();
-    if (st.drag){ safe(() => { if (st.rafId) caf(st.rafId); }); st.drag = null; st.cancelledDrag = true; }
+    if (st.drag){
+      const d = st.drag; st.drag = null; st.cancelledDrag = true;
+      safe(() => { if (scissor.hasPointerCapture && scissor.hasPointerCapture(d.id)) scissor.releasePointerCapture(d.id); });
+    }
     st.dragging = false; st.cutting = false; st.phase = 'idle';
     st.progress = 0; st.move = 0; st.revealed = false; st.cancels++;
     root.classList.remove('is-dragging'); stage.classList.remove('is-dragging');
@@ -60513,6 +60540,7 @@ function createScissorReveal(root){
     stopRaf();
     safe(() => scissor.focus({ preventScroll:true }));
     if (st.phase === 'return'){ st.phase = 'idle'; }
+    st.cancelledDrag = false;
     st.drag = { id:e.pointerId, x:e.clientX, startProgress:st.progress, moved:false };
     st.dragging = true;
     safe(() => scissor.setPointerCapture(e.pointerId));
@@ -60561,7 +60589,7 @@ function createScissorReveal(root){
 function createSpotlightCard(root){
   const ac = makeAC(); const card = root.closest('.ys273-card') || root;
   const face = $('#ys273ScFace', root), read = $('#ys273ScRead', root);
-  const st = { active:false, x:0, y:0, moves:0, leaves:0, enters:0, enabled:finePointer(), transitionMs:260, reduced:reducedMotion(), dead:false };
+  const st = { active:false, x:0, y:0, moves:0, leaves:0, enters:0, enabled:finePointer(), transitionMs:260, announced:'', reduced:reducedMotion(), dead:false };
   function paint(){
     if (st.dead) return;
     face.style.setProperty('--sc-x', st.x + 'px');
@@ -60570,7 +60598,11 @@ function createSpotlightCard(root){
     face.classList.toggle('is-on', st.active);
     face.classList.toggle('is-enabled', st.enabled);
     card.classList.toggle('is-reduced', st.reduced);
-    if (read) read.textContent = st.active ? T('聚光位置 ' + Math.round(st.x) + ', ' + Math.round(st.y), 'Spotlight at ' + Math.round(st.x) + ', ' + Math.round(st.y)) : T('将指针移到卡片上点亮局部聚光', 'Move the pointer over the card to light the spotlight');
+    const announce = st.active ? 'on' : 'off';
+    if (read && st.announced !== announce){
+      st.announced = announce;
+      read.textContent = st.active ? T('聚光已点亮', 'Spotlight on') : T('将指针移到卡片上点亮局部聚光', 'Move the pointer over the card to light the spotlight');
+    }
   }
   function move(e){
     if (e.pointerType === 'touch' || !st.enabled) return;
@@ -60603,7 +60635,7 @@ function createElasticTabs(root){
     { zh:'1 天', en:'1 day' },
     { zh:'7 天', en:'7 days' }
   ];
-  const st = { active:0, duration:360, clicks:0, keys:0, left:0, width:0, reduced:reducedMotion(), dead:false, inited:false };
+  const st = { active:0, duration:360, clicks:0, keys:0, left:0, width:0, indAnim:null, reduced:reducedMotion(), dead:false, inited:false };
   function reposition(){
     if (st.dead) return;
     const btn = btns[st.active]; if (!btn) return;
@@ -60626,7 +60658,10 @@ function createElasticTabs(root){
     if (ind) ind.dataset.active = String(st.active);
     root.classList.toggle('is-reduced', st.reduced);
     if (animate && !st.reduced){
-      try{ ind.animate([{ transform:'scaleX(.86)' }, { transform:'scaleX(1.06)' }, { transform:'scaleX(1)' }], { duration:st.duration, easing:'cubic-bezier(.34,1.56,.64,1)' }); }catch(_){}
+      try{
+        if (st.indAnim){ try{ st.indAnim.cancel(); }catch(_){} }
+        st.indAnim = ind.animate([{ transform:'scaleX(.86)' }, { transform:'scaleX(1.06)' }, { transform:'scaleX(1)' }], { duration:st.duration, easing:'cubic-bezier(.34,1.56,.64,1)' });
+      }catch(_){ st.indAnim = null; }
     }
     reposition();
     if (read) read.textContent = T('已选有效期：' + label, 'Selected expiry: ' + label);
@@ -60651,13 +60686,14 @@ function createElasticTabs(root){
     }, { signal: ac.signal });
   });
   let ro = null;
-  if (win.ResizeObserver){ ro = new ResizeObserver(() => reposition()); ro.observe(tabsEl); }
+  if (win.ResizeObserver){ ro = new ResizeObserver(() => reposition()); ro.observe(tabsEl); btns.forEach(b => ro.observe(b)); }
   win.addEventListener('resize', reposition, { signal: ac.signal });
+  if (doc.fonts && doc.fonts.ready && doc.fonts.ready.then) doc.fonts.ready.then(() => { if (!st.dead) reposition(); }, () => {});
   paint(false);
   requestAnimationFrame(() => { if (!st.dead){ paint(false); st.inited = true; } });
   return {
     root: card,
-    destroy(){ st.dead = true; ac.abort(); if (ro) ro.disconnect(); },
+    destroy(){ st.dead = true; ac.abort(); if (ro) ro.disconnect(); if (st.indAnim){ try{ st.indAnim.cancel(); }catch(_){} st.indAnim = null; } },
     configure(o){ if (!o) return; if (Number.isFinite(o.duration)) st.duration = clamp(Number(o.duration), 120, 900); paint(false); },
     setActive(i){ return setActive(i, false, false); },
     state(){ return { mounted:true, active:st.active, index:st.active, label:LABELS[st.active].zh, tabs:LABELS.map(x => x.zh), left:st.left, width:st.width, duration:st.duration, clicks:st.clicks, keys:st.keys, reduced:st.reduced, panelLabelledBy:panel ? panel.getAttribute('aria-labelledby') : '' }; }
@@ -60743,9 +60779,9 @@ function ensureShare273(){
           <div class="ys273-cardhead"><b>${escH(T('分享有效期弹性标签', 'Elastic expiry tabs'))}</b><span class="ys273-tag">elastic-tabs</span></div>
           <div id="ys273EtTabs" class="ys273-et-tabs" role="tablist" aria-label="${escH(T('分享有效期', 'Share expiry'))}">
             <span id="ys273EtInd" class="ys273-et-ind" aria-hidden="true"></span>
-            <button type="button" class="ys273-et-tab is-active" role="tab" id="ys273EtTab0" aria-selected="true" tabindex="0">${escH(T('1 小时', '1 hour'))}</button>
-            <button type="button" class="ys273-et-tab" role="tab" id="ys273EtTab1" aria-selected="false" tabindex="-1">${escH(T('1 天', '1 day'))}</button>
-            <button type="button" class="ys273-et-tab" role="tab" id="ys273EtTab2" aria-selected="false" tabindex="-1">${escH(T('7 天', '7 days'))}</button>
+            <button type="button" class="ys273-et-tab is-active" role="tab" id="ys273EtTab0" aria-controls="ys273EtPanel" aria-selected="true" tabindex="0">${escH(T('1 小时', '1 hour'))}</button>
+            <button type="button" class="ys273-et-tab" role="tab" id="ys273EtTab1" aria-controls="ys273EtPanel" aria-selected="false" tabindex="-1">${escH(T('1 天', '1 day'))}</button>
+            <button type="button" class="ys273-et-tab" role="tab" id="ys273EtTab2" aria-controls="ys273EtPanel" aria-selected="false" tabindex="-1">${escH(T('7 天', '7 days'))}</button>
           </div>
           <div id="ys273EtPanel" class="ys273-et-panel" role="tabpanel" aria-labelledby="ys273EtTab0" tabindex="0"></div>
           <div class="ys273-read" id="ys273EtRead" aria-live="polite"></div>
@@ -65303,7 +65339,7 @@ html[data-anim="off"] .ys268-ring-timer circle{ animation:none !important; }
 .ys273-kd-list{ display:flex; flex-direction:column; gap:5px; min-height:84px; min-width:0; }
 .ys273-kd-task{ position:relative; z-index:1; padding:8px; border:1px solid var(--rule-2); border-radius:8px; background:var(--paper); color:var(--ink); font-size:11px; cursor:grab; touch-action:none; user-select:none; outline:none; box-shadow:0 1px 2px rgba(0,0,0,.05); transition:transform var(--kd-dur,320ms) cubic-bezier(.2,.8,.2,1), box-shadow var(--kd-dur,320ms) ease, border-color var(--kd-dur,320ms) ease; will-change:transform; box-sizing:border-box; }
 .ys273-kd-task:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
-.ys273-kd-task.is-dragging{ z-index:5; cursor:grabbing; border-color:var(--seal); box-shadow:0 10px 20px rgba(0,0,0,.18); }
+.ys273-kd-task.is-dragging{ z-index:5; cursor:grabbing; border-color:var(--seal); box-shadow:0 10px 20px rgba(0,0,0,.18); transition:none !important; }
 .ys273-kd-placeholder{ height:32px; display:grid; place-items:center; border:1.5px dashed var(--seal); border-radius:8px; background:rgba(0,0,0,.02); color:var(--seal-deep); font-size:9.5px; }
 .ys273-card.is-reduced .ys273-kd-task{ transition:none !important; }
 

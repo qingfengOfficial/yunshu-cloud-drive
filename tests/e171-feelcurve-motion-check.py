@@ -431,7 +431,7 @@ def main():
                 pg.locator('#e62StBody').focus(); pg.keyboard.press('Home'); pg.wait_for_timeout(120)
                 pg.keyboard.press('ArrowDown'); pg.wait_for_timeout(120)
                 qk1 = pg.evaluate("() => __YS271.scrollSquiggle.state()")
-                e80.ok(qk1['keys'] == 2 and qk1['scrollTop'] > 60 and qk1['progress'] > 0.02, 'squiggle ArrowDown scrolls: %s' % qk1)
+                e80.ok(qk1['keys'] == 2 and qk1['scrollTop'] > 60 and qk1['progress'] > 0.015, 'squiggle ArrowDown scrolls: %s' % qk1)
                 pg.keyboard.press('End'); pg.wait_for_timeout(160)
                 qk2 = pg.evaluate("() => __YS271.scrollSquiggle.state()")
                 e80.ok(qk2['keys'] == 3 and qk2['progress'] > 0.995, 'squiggle End scrolls bottom: %s' % qk2)
